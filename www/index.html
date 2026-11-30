@@ -757,6 +757,15 @@ html.desk .wk .jt{position:static;background:none;color:#9cc4a8;padding:0;border
 .demo-pill{display:inline-block;margin-top:8px;font-size:12.5px;font-weight:800;letter-spacing:.02em;padding:4px 10px;border-radius:999px;background:rgba(240,196,106,.16);color:#f0c46a;box-shadow:inset 0 0 0 1px rgba(240,196,106,.35)}
 @keyframes deskIn{from{opacity:0;transform:translateY(14px) scale(.98)}}
 @keyframes deskOut{to{opacity:0;transform:translateY(8px) scale(.98)}}
+/* Pinned note from Riley or Paul, top of Today */
+.pinc{display:flex;flex-direction:column;gap:6px;width:100%;text-align:left;position:relative;margin-top:12px;background:var(--amber);border:1px solid var(--amberline);color:var(--amberink);border-radius:18px;padding:13px 16px 14px;font:inherit;box-shadow:0 1px 0 rgba(0,0,0,.03)}
+.pinc .pk{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;opacity:.85}
+.pinc .pk svg{flex:none;transform:rotate(30deg)}
+.pinc .pt{font-size:16.5px;font-weight:650;line-height:1.38;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.pinc.ed{cursor:pointer;padding-right:44px}
+.pinc .pen{position:absolute;top:12px;right:14px;color:var(--amberink);opacity:.7}
+html.desk .tcols>.pinc{grid-column:1/-1;margin:0 0 6px}
+.icb.on{background:var(--amber);color:var(--amberink)}
 </style>
 </head>
 <body>
