@@ -14,6 +14,8 @@
  *   Jobs      Job ID | Job name | GC | Address | Type | Status | Start date | Prevailing wage ($/hr) |
  *             Crew notes | Site contact | Phone | Email | Site access
  *   Scope     Job ID | Area | Scope | Product | Color | Sheen | Coats | Coverage | Qty
+ *   Pinned    Note | Posted by | Posted at   (row 2 only; empty Note = nothing pinned)
+ *             The app shows the note at the top of everyone's Today page. People with Can edit set or clear it.
  *   Schedule  Date | Through (optional last day) | Job | Start | one checkbox column per person, headed with their first name | Notes
  *             (a typed "Crew" column of names also still works)
  *             A row with Through covers every Mon-Fri from Date to Through, except days marked off
@@ -38,7 +40,7 @@ function doGet(e) {
     var data = shared_();
     var me = data.codes[code];
     if (me) {
-      out = { me: me, canEdit: !!data.editors[me], updated: data.updated, crew: data.crew, jobs: data.jobs, schedule: data.schedule };
+      out = { me: me, canEdit: !!data.editors[me], updated: data.updated, crew: data.crew, jobs: data.jobs, schedule: data.schedule, pinned: data.pinned || null };
       // Costs: everything for editors, only their own receipts for everyone else.
       if (data.editors[me]) out.receipts = data.receipts;
       else out.myReceipts = data.receipts.filter(function (r) { return r.by === me; }).map(function (r) { var c = {}; for (var k in r) c[k] = r[k]; delete c.by; return c; });
@@ -61,6 +63,7 @@ function save_(b) {
   if (b.action === 'rcpt') return saveReceipt_(b, data, me);  // anyone signed in can send receipts
   if (!data.editors[me]) return { ok: false, error: 'Only people with Can edit on the Crew tab can make this change.' };
   if (b.action === 'job' || b.action === 'scope') return saveJob_(b, data, me);
+  if (b.action === 'pin') return savePin_(b, me);
   var act = b.action, it = b.item || {}, isDay = /^\d{4}-\d{2}-\d{2}$/;
   if (['add', 'update', 'delete'].indexOf(act) < 0) return { ok: false, error: 'Unknown change.' };
   var lock = LockService.getScriptLock();
@@ -111,6 +114,26 @@ function save_(b) {
     range.setValues([vals]);
     if (col('date') >= 0) sh.getRange(row, col('date') + 1).setNote((act === 'add' ? 'Added' : 'Changed') + ' in the app by ' + who + ', ' + stamp);
     sortSchedule();
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
+/* Pinned note, from the app: {action:'pin', text}. Empty text clears it. Makes the Pinned tab the first time. */
+function savePin_(b, me) {
+  var ss = SpreadsheetApp.getActive(), text = String(b.text || '').replace(/\r/g, '').trim().slice(0, 600);
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { ok: false, error: 'Someone else is saving. Try again in a moment.' };
+  try {
+    var sh = ss.getSheetByName('Pinned');
+    if (!sh) {
+      sh = ss.insertSheet('Pinned');
+      var hr = sh.getRange(1, 1, 1, 3); hr.setValues([['Note', 'Posted by', 'Posted at']]); hr.setFontWeight('bold');
+      sh.setFrozenRows(1); sh.setColumnWidth(1, 460); sh.setColumnWidth(2, 140); sh.setColumnWidth(3, 160);
+    }
+    sh.getRange(2, 1, 1, 3).setValues([[text, text ? me : '', text ? new Date() : '']]);
+    sh.getRange(2, 1).setWrap(true);
+    sh.getRange(2, 3).setNumberFormat('ddd m/d h:mm am/pm');
+    onEdit();
     return { ok: true };
   } finally { lock.releaseLock(); }
 }
@@ -459,7 +482,10 @@ function build_() {
     receipts.push({ row: r._row, date: d, job: id, amount: Math.round(amt * 100) / 100, card: txt_(r, 'card'), cat: txt_(r, 'category'),
                     vendor: txt_(r, 'where'), notes: txt_(r, 'note'), by: txt_(r, 'entered by') });
   });
-  return { codes: codes, editors: editors, crew: crew, jobs: jobs, schedule: schedule, receipts: receipts, updated: updated || null };
+  // Pinned note: row 2 of the Pinned tab. An empty note means nothing is pinned.
+  var pinned = null, pr = rows_(ss, 'Pinned')[0];
+  if (pr && txt_(pr, 'note')) pinned = { text: txt_(pr, 'note'), by: txt_(pr, 'posted by'), at: pr['posted at'] instanceof Date ? pr['posted at'].toISOString() : '' };
+  return { codes: codes, editors: editors, crew: crew, jobs: jobs, schedule: schedule, receipts: receipts, pinned: pinned, updated: updated || null };
 }
 
 /* Rows as objects keyed by lowercase header. r._shown holds what the cell displays (used for times). */
