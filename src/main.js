@@ -36,7 +36,7 @@ function applyTheme(mode) {
 applyTheme(store.get('theme'));
 // Inside the Crew Hub Android app, which adds "CrewHubApp/<build>" to the browser name. The app keeps the sign-in for its home screen widgets.
 const APP = (/CrewHubApp\/(\d+)/.exec(navigator.userAgent) || [])[1] || '';
-const ANDROID = /Android/.test(navigator.userAgent);
+const ANDROID = /Android/i.test(navigator.userAgent) || navigator.userAgentData?.platform === 'Android';
 const APP_HOME = 'https://localhost/';  // the app's own sign-in and widget screens
 const APK_URL = 'https://github.com/rmurphin/crew-hub/raw/main/docs/app/CrewHub.apk';  // opens in Chrome from inside the app
 const installed = () => !!APP || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -357,7 +357,7 @@ function settings() {
     ${installed() || (ANDROID && !desk() && !DEMO) ? '' : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or ⋮ menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? '<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>' : '<li>In Chrome, tap the ⋮ menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>'}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION}${S.data?.updated ? ' · schedule ' + new Date(S.data.updated).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : ''}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} · build ${typeof __BUILD__ === 'string' ? __BUILD__.slice(4) : 'preview'}${S.data?.updated ? ' · schedule ' + new Date(S.data.updated).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : ''}</p></div></div>`);
 }
 
 /* ---------- weather (Open-Meteo, free, no key). Each job has geo [lat, lng] from the sheet script. ---------- */
@@ -1077,7 +1077,7 @@ function render2() {
   if (!S.key || S.bad || !S.me || !S.data) return linkScreen();
   $('#tabs').hidden = false; sideBar();
   if (desk() && S.tab === 'jobs') { document.querySelectorAll('#tabs button').forEach(b => b.toggleAttribute('aria-current', b.dataset.tab === 'jobs')); return deskJobs(); }
-  document.querySelectorAll('#tabs button').forEach((b, i) => { b.toggleAttribute('aria-current', false); if (b.dataset.tab === S.tab) { b.setAttribute('aria-current', 'page'); $('#tabs').style.setProperty('--ti', i); } });
+  document.querySelectorAll('#tabs button[data-tab]').forEach((b, i) => { b.toggleAttribute('aria-current', false); if (b.dataset.tab === S.tab) { b.setAttribute('aria-current', 'page'); $('#tabs').style.setProperty('--ti', i); } });
   if (S.job) jobScreen(); else if (S.tab === 'week') weekScreen(); else if (S.tab === 'jobs') jobsScreen(); else if (S.tab === 'cal') calScreen(); else todayScreen();
 }
 document.addEventListener('click', e => {
@@ -1212,4 +1212,13 @@ if (!splash || !waitLoad) { load(); loadWeather(); }
 if (APP && !PREVIEW) fetch('app/version.json', { cache: 'no-store' }).then(r => r.json()).then(v => {
   if (+v.build > +APP) { S.appUpd = v; setTimeout(() => toast('A new version of the Crew Hub app is ready.', { label: 'Update', fn: () => { location.href = APK_URL; } }), 5000); }
 }).catch(() => {});
-if (!PREVIEW && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!PREVIEW && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // A new version finished downloading: switch to it now. Right after opening, just reload; later, ask first so nothing typed is lost.
+  const had = !!navigator.serviceWorker.controller, born = Date.now();
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had) return;
+    if (Date.now() - born < 20000 && !$('#sheet .sheet')) location.reload();
+    else toast('The hub just updated.', { label: 'Reload', fn: () => location.reload() });
+  });
+}
