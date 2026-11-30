@@ -14,6 +14,10 @@
  *   Jobs      Job ID | Job name | GC | Address | Type | Status | Start date | Prevailing wage ($/hr) |
  *             Crew notes | Site contact | Phone | Email | Site access
  *   Scope     Job ID | Area | Scope | Product | Color | Sheen | Coats | Coverage | Qty
+ *   Reports   Date | Job | Sent by | Sent at | Crew | Progress | What got done | Held up by | What happened | Need tomorrow
+ *             Daily reports from the app, one per job per day. Anyone on that day's crew can send it; the sender or
+ *             someone with Can edit can change it. Everyone signed in sees reports from the last 60 days.
+ *             Progress lines read "Area › Scope: Started" or "...: Done", one per line.
  *   Pinned    Note | Posted by | Posted at   (row 2 only; empty Note = nothing pinned)
  *             The app shows the note at the top of everyone's Today page. People with Can edit set or clear it.
  *   Schedule  Date | Through (optional last day) | Job | Start | one checkbox column per person, headed with their first name | Notes
@@ -40,7 +44,7 @@ function doGet(e) {
     var data = shared_();
     var me = data.codes[code];
     if (me) {
-      out = { me: me, canEdit: !!data.editors[me], updated: data.updated, crew: data.crew, jobs: data.jobs, schedule: data.schedule, pinned: data.pinned || null };
+      out = { me: me, canEdit: !!data.editors[me], updated: data.updated, crew: data.crew, jobs: data.jobs, schedule: data.schedule, pinned: data.pinned || null, reports: data.reports || [] };
       // Costs: everything for editors, only their own receipts for everyone else.
       if (data.editors[me]) out.receipts = data.receipts;
       else out.myReceipts = data.receipts.filter(function (r) { return r.by === me; }).map(function (r) { var c = {}; for (var k in r) c[k] = r[k]; delete c.by; return c; });
@@ -61,6 +65,7 @@ function save_(b) {
   var data = build_(), me = data.codes[String(b.u || '').trim().toLowerCase()];
   if (!me) return { ok: false, error: 'This link no longer works.' };
   if (b.action === 'rcpt') return saveReceipt_(b, data, me);  // anyone signed in can send receipts
+  if (b.action === 'report') return saveReport_(b, data, me);  // anyone on that day's crew
   if (!data.editors[me]) return { ok: false, error: 'Only people with Can edit on the Crew tab can make this change.' };
   if (b.action === 'job' || b.action === 'scope') return saveJob_(b, data, me);
   if (b.action === 'pin') return savePin_(b, me);
@@ -117,6 +122,59 @@ function save_(b) {
     return { ok: true };
   } finally { lock.releaseLock(); }
 }
+
+/* Daily report, from the app: {action:'report', item:{job, date, crew[], progress[{area,scope,status}], notes, issues[], issueNote, need}}.
+   One row per job per day. Makes the Reports tab the first time. */
+var ISSUES = ['Weather', 'Waiting on GC', 'Other trades in the way', 'Site access', 'Short on material', 'Equipment', 'Injury or near miss'];
+function saveReport_(b, data, me) {
+  var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), it = b.item || {}, editor = !!data.editors[me];
+  var clip = function (v, n) { return String(v === undefined || v === null ? '' : v).replace(/\r/g, '').trim().slice(0, n || 1500); };
+  var job = data.jobs.filter(function (j) { return j.id === it.job; })[0];
+  if (!job) return { ok: false, error: 'That job is not on the Jobs tab anymore.' };
+  var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), week = Utilities.formatDate(new Date(Date.now() - 7 * 864e5), tz, 'yyyy-MM-dd');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(it.date || '') || it.date > today || it.date < week) return { ok: false, error: 'Reports can only be sent for the last week.' };
+  var onCrew = data.schedule.some(function (s) { return s.job === job.id && s.date === it.date && s.crew.indexOf(me) >= 0; });
+  if (!onCrew && !editor) return { ok: false, error: 'Only the crew on this job that day can send its report.' };
+  var names = data.crew.map(function (c) { return c.name; });
+  var crew = (it.crew || []).filter(function (n) { return names.indexOf(n) >= 0; });
+  if (!crew.length) return { ok: false, error: 'Tick who was on site.' };
+  var issues = (it.issues || []).filter(function (x) { return ISSUES.indexOf(x) >= 0; });
+  var progress = (it.progress || []).filter(function (p) { return p && (p.status === 'done' || p.status === 'prog') && clip(p.scope, 200); }).slice(0, 60)
+    .map(function (p) { return (clip(p.area, 120) ? clip(p.area, 120) + ' › ' : '') + clip(p.scope, 200) + ': ' + (p.status === 'done' ? 'Done' : 'Started'); }).join('\n');
+  var notes = clip(it.notes), need = clip(it.need, 600), issueNote = clip(it.issueNote, 800);
+  if (!notes && !progress) return { ok: false, error: 'Mark where you\'re at or write what got done.' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { ok: false, error: 'Someone else is saving. Try again in a moment.' };
+  try {
+    var sh = ss.getSheetByName('Reports'), H = ['Date', 'Job', 'Sent by', 'Sent at', 'Crew', 'Progress', 'What got done', 'Held up by', 'What happened', 'Need tomorrow'];
+    if (!sh) {
+      sh = ss.insertSheet('Reports');
+      var hr = sh.getRange(1, 1, 1, H.length); hr.setValues([H]); hr.setFontWeight('bold');
+      sh.setFrozenRows(1); [96, 220, 130, 140, 170, 280, 340, 170, 280, 240].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+    }
+    var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
+    var col = function (h) { return head.indexOf(h); };
+    var was = (data.reports || []).filter(function (r) { return r.job === job.id && r.date === it.date; })[0], row;
+    if (was) {
+      if (was.by !== me && !editor) return { ok: false, error: was.by.split(' ')[0] + ' already sent today\'s report for this job.' };
+      row = was.row;
+      var cur = sh.getRange(row, 1, 1, head.length).getValues()[0];
+      if (jobId(cur[col('job')]) !== job.id) return { ok: false, error: 'The Reports tab changed. Pull down to refresh and try again.' };
+    } else row = firstEmpty_(sh, ['date', 'job']);
+    var vals = head.map(function () { return ''; });
+    var put = function (h, v) { if (col(h) >= 0) vals[col(h)] = v; };
+    put('date', new Date(+it.date.slice(0, 4), +it.date.slice(5, 7) - 1, +it.date.slice(8, 10)));
+    put('job', job.id + ' · ' + job.name); put('sent by', was ? was.by : me); put('sent at', new Date());
+    put('crew', crew.map(function (n) { return n.split(' ')[0]; }).join(', ')); put('progress', progress); put('what got done', notes);
+    put('held up by', issues.join(', ')); put('what happened', issueNote); put('need tomorrow', need);
+    sh.getRange(row, 1, 1, head.length).setValues([vals]);
+    sh.getRange(row, 1, 1, head.length).setWrap(true);
+    if (was && was.by !== me) sh.getRange(row, 1).setNote('Changed in the app by ' + me.split(' ')[0] + ', ' + Utilities.formatDate(new Date(), tz, 'M/d h:mm a'));
+    onEdit();
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+function jobId(v) { var m = String(v || '').match(/[A-Za-z]+-\d+/); return m ? m[0].toUpperCase() : ''; }
 
 /* Pinned note, from the app: {action:'pin', text}. Empty text clears it. Makes the Pinned tab the first time. */
 function savePin_(b, me) {
@@ -485,7 +543,21 @@ function build_() {
   // Pinned note: row 2 of the Pinned tab. An empty note means nothing is pinned.
   var pinned = null, pr = rows_(ss, 'Pinned')[0];
   if (pr && txt_(pr, 'note')) pinned = { text: txt_(pr, 'note'), by: txt_(pr, 'posted by'), at: pr['posted at'] instanceof Date ? pr['posted at'].toISOString() : '' };
-  return { codes: codes, editors: editors, crew: crew, jobs: jobs, schedule: schedule, receipts: receipts, pinned: pinned, updated: updated || null };
+  // Daily reports from the last 60 days.
+  var reports = [], rsince = Utilities.formatDate(new Date(Date.now() - 60 * 864e5), tz, 'yyyy-MM-dd');
+  rows_(ss, 'Reports').forEach(function (r) {
+    var id = jobId(r.job), d = day(r.date);
+    if (!id || !d || d < rsince) return;
+    var list = function (k) { return txt_(r, k).split(/\s*,\s*/).filter(String); };
+    var progress = txt_(r, 'progress').split(/\n+/).map(function (l) {
+      var m = l.match(/^(.*?)\s*›\s*(.*?):\s*(Started|Done)\s*$/i) || l.match(/^()(.*?):\s*(Started|Done)\s*$/i);
+      return m ? { area: m[1].trim(), scope: m[2].trim(), status: /done/i.test(m[3]) ? 'done' : 'prog' } : null;
+    }).filter(Boolean);
+    reports.push({ row: r._row, job: id, date: d, by: txt_(r, 'sent by'), at: r['sent at'] instanceof Date ? r['sent at'].toISOString() : '',
+                   crew: list('crew').map(function (n) { var c = crew.filter(function (x) { return x.name.split(' ')[0].toLowerCase() === n.toLowerCase() || x.name.toLowerCase() === n.toLowerCase(); })[0]; return c ? c.name : n; }),
+                   progress: progress, notes: txt_(r, 'what got done'), issues: list('held up by'), issueNote: txt_(r, 'what happened'), need: txt_(r, 'need tomorrow') });
+  });
+  return { codes: codes, editors: editors, crew: crew, jobs: jobs, schedule: schedule, receipts: receipts, pinned: pinned, reports: reports, updated: updated || null };
 }
 
 /* Rows as objects keyed by lowercase header. r._shown holds what the cell displays (used for times). */
