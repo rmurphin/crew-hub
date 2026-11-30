@@ -163,16 +163,16 @@
     ${S.key ? "" : `<div class="lk">${LINK}<span>No link? Text Paul.</span></div>`}</div></div>`;
   }
   function todayScreen() {
-    let k = today(), mine = mineOn(k), all = rowsOn(k), off = all.find((r) => !r.job), next = null;
+    let pinBtn = canEdit() ? `<button class="icb${S.data?.pinned?.text ? " on" : ""}" data-act="pinedit" aria-label="Pinned note for the crew" title="Pinned note for the crew">${PUSHPIN}</button>` : "", k = today(), mine = mineOn(k), all = rowsOn(k), off = all.find((r) => !r.job), next = null;
     for (let i = 1; i <= 21 && !next; i++) {
       let d = addDays(k, i), m = mineOn(d);
       m.length && (next = { d, r: m });
     }
     let tmr = addDays(k, 1), tmrRows = mineOn(tmr), evening = (/* @__PURE__ */ new Date()).getHours() >= 15 && tmrRows.length, todayBlock = mine.length ? mine.map((r) => assignCard(r, "Today", !!evening)).join("") : `<div class="card calm${evening ? " sm" : " hero"}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || "No work today") : "Not scheduled today"}</div><div class="empty">${off ? "" : "Nothing on the schedule for you. Check with Riley if that seems wrong."}</div></div>`, tmrLabel = fmtDay(tmr, { weekday: "short", month: "short", day: "numeric" });
-    $("#app").innerHTML = `<header class="band tall">${TOPO("today")}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
+    $("#app").innerHTML = `<header class="band tall">${TOPO("today")}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="hi"><h1>Hi ${esc(first(S.me))}</h1><p>${fmtDay(k, { weekday: "long", month: "long", day: "numeric" })}</p>${DEMO ? '<span class="demo-pill">Demo \xB7 made-up company</span>' : updated()}</div></div></header>`;
     let colA = evening ? tmrRows.map((r) => assignCard(r, "Tomorrow \xB7 " + tmrLabel, !1)).join("") : todayBlock, colB = (evening ? '<div class="sec">Earlier today</div>' + todayBlock : tmrRows.length ? `<div class="sec">Tomorrow \xB7 ${tmrLabel}</div>` + tmrRows.map((r) => assignCard(r, fmtDay(tmr, { weekday: "long" }), !0)).join("") : next ? `<div class="sec">Next up \xB7 ${fmtDay(next.d, { weekday: "short", month: "short", day: "numeric" })}</div>` + next.r.map((r) => assignCard(r, fmtDay(next.d, { weekday: "long" }), !0)).join("") : "") + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>`;
-    $("#app").innerHTML += `<main class="w lift tcols"><div class="col">${colA}</div><div class="col">${colB}</div></main>`;
+    $("#app").innerHTML += `<main class="w lift tcols">${pinCard()}<div class="col">${colA}</div><div class="col">${colB}</div></main>`;
   }
   function daySection(d, rows) {
     return `<section class="day${d === today() ? " now" : ""}${S.changed.has(d) ? " chg" : ""}" data-date="${d}"><div class="dh">${fmtDay(d, { weekday: "long" })}<span>${fmtDay(d, { month: "short", day: "numeric" })}</span>${S.changed.has(d) ? '<strong class="ctag">Updated</strong>' : ""}${d === today() ? "<em>Today</em>" : ""}</div>
@@ -309,7 +309,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202611290316".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202611301819".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -343,7 +343,36 @@
       } catch {
       }
   }
-  var TIMES = ["5:00", "5:30", "6:00", "6:30", "7:00", "7:30", "8:00", "8:30", "9:00", "10:00", "11:00", "12:00", "13:00"].map((t) => (t.length < 5 ? "0" : "") + t), canEdit = () => !!S.data?.canEdit, PENCIL = I('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', 16), PLUS = I('<path d="M12 5v14M5 12h14"/>', 22);
+  var TIMES = ["5:00", "5:30", "6:00", "6:30", "7:00", "7:30", "8:00", "8:30", "9:00", "10:00", "11:00", "12:00", "13:00"].map((t) => (t.length < 5 ? "0" : "") + t), canEdit = () => !!S.data?.canEdit, PENCIL = I('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', 16), PUSHPIN = I('<path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 16v5"/>', 18);
+  function pinCard() {
+    let p = S.data?.pinned;
+    if (!p?.text) return "";
+    let when = p.at ? new Date(p.at).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "", body = `${`<span class="pk">${PUSHPIN}Pinned${p.by ? " \xB7 " + esc(first(p.by)) : ""}${when ? " \xB7 " + when : ""}</span>`}<span class="pt">${esc(p.text)}</span>`;
+    return canEdit() ? `<button class="pinc ed" data-act="pinedit" aria-label="Edit the pinned note">${body}<span class="pen" aria-hidden="true">${PENCIL}</span></button>` : `<div class="pinc">${body}</div>`;
+  }
+  function pinEditor(err, busy) {
+    let cur = S.pinDraft ?? S.data?.pinned?.text ?? "";
+    showSheet(`<div class="ov" data-act="pinclose"><div class="sheet ed" role="dialog" aria-modal="true" aria-labelledby="pinH">
+    <div class="sh"><h2 id="pinH">Pinned note</h2><button class="done" data-act="pinclose">Cancel</button></div>
+    <p class="empty" style="margin:0;font-size:14px">Shows at the top of everyone's Today page until you remove it.</p>
+    <label class="fl">Note<textarea id="pinT" rows="4" maxlength="600" placeholder="Safety meeting Friday 6:30 AM at the shop">${esc(cur)}</textarea></label>
+    ${err ? `<p class="ferr" role="alert">${esc(err)}</p>` : ""}
+    <div class="btns ${S.data?.pinned?.text ? "" : "one"}"><button class="btn go" data-act="pinsave"${busy ? " disabled" : ""}>${busy ? "Saving\u2026" : "Pin it"}</button>${S.data?.pinned?.text ? `<button class="btn del" data-act="pindel"${busy ? " disabled" : ""}>Remove</button>` : ""}</div>
+  </div></div>`), busy || setTimeout(() => $("#pinT")?.focus(), 250);
+  }
+  async function pinSave(text) {
+    if (text = String(text || "").trim(), !text && !S.data?.pinned?.text) return pinEditor("Type a note first.");
+    S.pinDraft = text, pinEditor("", !0);
+    let body = { u: S.key, action: "pin", text };
+    try {
+      let res;
+      if (DEMO ? (S.data.pinned = text ? { text, by: S.me, at: (/* @__PURE__ */ new Date()).toISOString() } : null, res = { ok: !0 }) : res = await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json()), !res.ok) throw new Error(res.error || "Could not save.");
+      S.pinDraft = null, closeSheet(), DEMO ? render() : await load(), toast(text ? "Pinned for the crew." : "Pinned note removed.");
+    } catch (e) {
+      pinEditor(S.offline || !navigator.onLine ? "No signal. Nothing was saved, try again when you have service." : e.message);
+    }
+  }
+  var PLUS = I('<path d="M12 5v14M5 12h14"/>', 22);
   function editor(src) {
     let e = S.ed = {
       row: src.row || null,
@@ -1199,6 +1228,12 @@
     }
     if (d.sidx !== void 0) return scopeForm(jobById(S.job), +d.sidx);
     if (d.rrow) return rcptForm((canEdit() ? S.data.receipts : S.data.myReceipts).find((r) => r.row === +d.rrow));
+    if (d.act === "pinedit")
+      return S.pinDraft = null, pinEditor();
+    if (d.act === "pinclose")
+      return S.pinDraft = null, closeSheet();
+    if (d.act === "pinsave") return pinSave($("#pinT")?.value);
+    if (d.act === "pindel") return pinSave("");
     if (d.act === "edclose" && (S.ed = null, closeSheet(), !d.job))
       return;
     if (d.edrow) return editor(JSON.parse(d.edrow));
