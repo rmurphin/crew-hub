@@ -14,7 +14,7 @@
  *   Hours     Date | Job | Person | In | Out | Lunch (min) | Hours | Type | Rate | Cost | Note | Flag | Changed by | Changed at
  *             One row per sign-in, made the first time someone signs in from the app. Type is PW or Reg; Rate is saved
  *             when the row is made (the job's prevailing wage, or the person's pay rate) so later rate changes don't
- *             rewrite the past. Flag "auto" = forgot to sign out, closed by autoSignOut(). Editors fix rows in the app.
+ *             rewrite the past. Job can also be "Drive time" or "Shop" (paid, not a job). Flag "auto" = forgot to sign out, closed by autoSignOut(). Editors fix rows in the app.
  *             People with Can edit ticked can add, change and delete schedule rows from the app.
  *   Jobs      Job ID | Job name | GC | Address | Type | Status | Start date | Prevailing wage ($/hr) |
  *             Crew notes | Site contact | Phone | Email | Site access | App color
@@ -620,7 +620,7 @@ function time_(s) {
 function hours_(ss) {
   var tz = ss.getSpreadsheetTimeZone(), hours = [], hsince = Utilities.formatDate(new Date(Date.now() - 400 * 864e5), tz, 'yyyy-MM-dd');
   rows_(ss, 'Hours').forEach(function (r) {
-    var id = jobId(r.job), d = r.date instanceof Date ? Utilities.formatDate(r.date, tz, 'yyyy-MM-dd') : (String(r.date || '').trim().match(/^\d{4}-\d{2}-\d{2}/) || [''])[0], who = txt_(r, 'person');
+    var id = hoursJob_(r.job), d = r.date instanceof Date ? Utilities.formatDate(r.date, tz, 'yyyy-MM-dd') : (String(r.date || '').trim().match(/^\d{4}-\d{2}-\d{2}/) || [''])[0], who = txt_(r, 'person');
     if (!id || !d || !who || d < hsince) return;
     hours.push({ row: r._row, date: d, job: id, who: who, in: time_(r._shown['in'] || r['in']), out: time_(r._shown.out || r.out), lunch: Number(r['lunch (min)']) || 0,
                  type: /^pw|prevail/i.test(txt_(r, 'type')) ? 'PW' : 'Reg', rate: Number(r.rate) || 0, note: txt_(r, 'note'), flag: txt_(r, 'flag').toLowerCase() });
@@ -650,12 +650,16 @@ function hoursRow_(e, head, me) {
   var span = e.out ? mins_(e.out) - mins_(e.in) : 0, h = e.out ? Math.max(0, span - (e.lunch || 0)) / 60 : '';
   var vals = head.map(function () { return ''; }), put = function (k, v) { var i = head.indexOf(k); if (i >= 0) vals[i] = v; };
   var p = e.date.split('-');
-  put('date', new Date(+p[0], +p[1] - 1, +p[2])); put('job', e.job); put('person', e.who); put('in', e['in']); put('out', e.out || '');
+  put('date', new Date(+p[0], +p[1] - 1, +p[2])); put('job', NONJOB[e.job] || e.job); put('person', e.who); put('in', e['in']); put('out', e.out || '');
   put('lunch (min)', e.out ? (e.lunch || 0) : ''); put('hours', h === '' ? '' : Math.round(h * 100) / 100); put('type', e.type === 'PW' ? 'PW' : 'Reg');
   put('rate', e.rate || 0); put('cost', h === '' ? '' : Math.round(h * (e.rate || 0) * 100) / 100); put('note', e.note || ''); put('flag', e.flag || '');
   put('changed by', me); put('changed at', new Date());
   return vals;
 }
+// Drive time and Shop are paid time that isn't a job. Saved in the Hours tab's Job column as DRIVE or SHOP.
+var NONJOB = { DRIVE: 'Drive time', SHOP: 'Shop' };
+function hoursJob_(v) { var t = String(v || '').trim(); if (/^drive/i.test(t)) return 'DRIVE'; if (/^shop/i.test(t)) return 'SHOP'; return jobId(t); }
+function isJob_(data, id) { return !!NONJOB[id] || data.jobs.some(function (j) { return j.id === id; }); }
 function rateFor_(data, who, job) {
   var j = data.jobs.filter(function (x) { return x.id === job; })[0];
   return j && j.pw ? { type: 'PW', rate: j.pw.rate } : { type: 'Reg', rate: data.pay[who] || 0 };
@@ -702,7 +706,7 @@ function shut_(e, t, rules, hours) {
 function saveClock_(b, data, me) {
   var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   var now = Utilities.formatDate(new Date(), tz, 'HH:mm'), rules = laborRules_();  // the server's clock, not the phone's
-  var job = data.jobs.filter(function (j) { return j.id === b.job; })[0];
+  var job = NONJOB[b.job] ? { id: b.job } : data.jobs.filter(function (j) { return j.id === b.job; })[0];
   if (b.op === 'in' && !job) return { ok: false, error: 'That job is not on the Jobs tab.' };
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) return { ok: false, error: 'Someone else is saving. Try again in a moment.' };
@@ -754,7 +758,7 @@ function saveHours_(b, data, me) {
   var names = data.crew.map(function (c) { return c.name; });
   if (b.op !== 'delete') {
     if (names.indexOf(it.who) < 0) return { ok: false, error: 'Pick who worked.' };
-    if (!data.jobs.some(function (j) { return j.id === it.job; })) return { ok: false, error: 'That job is not on the Jobs tab.' };
+    if (!isJob_(data, it.job)) return { ok: false, error: 'That job is not on the Jobs tab.' };
     if (!isDay.test(it.date || '') || mins_(it['in']) < 0 || (it.out && mins_(it.out) <= mins_(it['in']))) return { ok: false, error: 'Check the date and times.' };
   }
   var lock = LockService.getScriptLock();
