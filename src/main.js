@@ -588,8 +588,8 @@ function timesheet(who, w) {
   const line = (e, key) => { const j = jobById(e.job) || {}, open = !e.out, bad = e.row && needsLook(e), h = e.out ? worked(e) : 0, s = e.row && split.get(e);
     return `<div class="tl${bad ? ' bad' : ''}${e.row ? '' : ' new'}" style="--jc:${e.job ? jobColor(e.job) : 'var(--line)'}">
       <label class="tlj"><span class="tlk">Job</span><select data-tl="${key}|job" aria-label="Job">${e.row ? '' : opt('', 'Pick a job', !e.job)}${jobs.map(x => opt(x.id, x.name, x.id === e.job)).join('')}</select></label>
-      <label><span class="tlk">In</span><input type="time" data-tl="${key}|in" value="${e.in || ''}" aria-label="Signed in"></label>
-      <label><span class="tlk">Out</span><input type="time" data-tl="${key}|out" value="${e.out || ''}" aria-label="Signed out"></label>
+      <label><span class="tlk">In</span><input class="tin" data-tl="${key}|in" data-tpick value="${time12(e.in)}" placeholder="7:00 AM" inputmode="${TOUCH ? 'none' : 'text'}" autocomplete="off" aria-label="Signed in" aria-haspopup="listbox"></label>
+      <label><span class="tlk">Out</span><input class="tin" data-tl="${key}|out" data-tpick value="${time12(e.out)}" placeholder="${e.row && !e.out ? 'Still in' : '3:30 PM'}" inputmode="${TOUCH ? 'none' : 'text'}" autocomplete="off" aria-label="Signed out" aria-haspopup="listbox"></label>
       <label><span class="tlk">Lunch</span><select data-tl="${key}|lunch" aria-label="Unpaid lunch">${[0, 15, 30, 45, 60].map(m => opt(String(m), m ? m + 'm' : 'None', +m === (+e.lunch || 0))).join('')}</select></label>
       <div class="tlt"><span class="tlk">Total</span>${open && e.row ? `<span class="tson"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span>` : `<b>${e.out ? hm(h) : '–'}</b>`}${s?.ot ? `<small>${hm(s.ot)} OT</small>` : ''}</div>
       <label class="tlp"><span class="tlk">${e.type === 'PW' ? 'PW rate' : 'Rate'}</span><span class="amt sm"><i>$</i><input data-tl="${key}|rate" inputmode="decimal" value="${e.rate ? (+e.rate).toFixed(2) : ''}" placeholder="0.00" aria-label="Rate per hour" autocomplete="off"></span></label>
@@ -616,9 +616,42 @@ function timesheet(who, w) {
   if (foc) $(`[data-tl="${foc}"]`)?.focus();
 }
 // Save one changed field. A new line waits until it has a job, then it's added.
+// One box per time: tap it for a list in 15-minute steps, or type it ("7", "730a", "5:30 pm", "17:30").
+// A bare hour from 1 to 5 means afternoon, 6 to 11 means morning, which is how a work day runs.
+function parseT(v) {
+  v = String(v || '').trim().toLowerCase(); if (!v) return '';
+  const m = v.replace(/\s+/g, '').match(/^(\d{1,2})(?::?(\d{2}))?(a|am|p|pm)?$/); if (!m) return null;
+  let h = +m[1], mi = +(m[2] || 0); if (mi > 59 || h > 23) return null;
+  if (m[3]) { if (h < 1 || h > 12) return null; h = (h % 12) + (m[3][0] === 'p' ? 12 : 0); }
+  else if (h >= 1 && h <= 5) h += 12;
+  return pad(h) + ':' + pad(mi);
+}
+let tPop = null; const TOUCH = matchMedia('(pointer: coarse)').matches;
+function tpOpen(inp) {
+  tpClose(); const cur = parseT(inp.value) || (inp.dataset.tl.endsWith('|out') ? '15:30' : '07:00'), list = [];
+  for (let m = 4 * 60; m <= 21 * 60; m += 15) list.push(pad(Math.floor(m / 60)) + ':' + pad(m % 60));
+  const near = list.reduce((a, t) => Math.abs(mins(t) - mins(cur)) < Math.abs(mins(a) - mins(cur)) ? t : a, list[0]);
+  tPop = document.createElement('div'); tPop.className = 'tpop'; tPop.setAttribute('role', 'listbox');
+  tPop.innerHTML = list.map(t => `<button type="button" role="option" data-tval="${t}" aria-selected="${t === near}">${time12(t)}</button>`).join('');
+  document.body.appendChild(tPop); tPop._for = inp; tpPlace();
+  const sel = tPop.querySelector('[aria-selected=true]'); if (sel) tPop.scrollTop = sel.offsetTop - tPop.clientHeight / 2 + 20;
+  tPop.addEventListener('mousedown', e => e.preventDefault());  // keep the box focused while picking
+  tPop.addEventListener('click', e => { const b = e.target.closest('[data-tval]'); if (!b) return; const [k, f] = inp.dataset.tl.split('|'); inp.value = time12(b.dataset.tval); tpClose(); inp.blur(); tlSave(k, f, b.dataset.tval); });
+}
+function tpPlace() {
+  const inp = tPop._for, r = inp.getBoundingClientRect(), H = Math.min(260, innerHeight - 20), below = innerHeight - r.bottom > H + 8;
+  if (!inp.isConnected || r.bottom < 0 || r.top > innerHeight) return tpClose();
+  Object.assign(tPop.style, { left: Math.max(8, Math.min(r.left, innerWidth - Math.max(r.width, 130) - 8)) + 'px', top: (below ? r.bottom + 4 : Math.max(10, r.top - H - 4)) + 'px', width: Math.max(r.width, 130) + 'px', maxHeight: H + 'px' });
+}
+function tpClose() { tPop?.remove(); tPop = null; }
+document.addEventListener('focusin', e => { const el = e.target.closest?.('[data-tpick]'); if (el) { el.select(); tpOpen(el); } else if (!e.target.closest?.('.tpop')) tpClose(); });
+document.addEventListener('focusout', e => { if (e.target.closest?.('[data-tpick]')) setTimeout(() => { if (tPop && document.activeElement !== tPop._for) tpClose(); }, 0); });
+document.addEventListener('keydown', e => { if (e.target.closest?.('[data-tpick]')) { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } else if (e.key === 'Escape') tpClose(); else if (e.key !== 'Tab') tpClose(); } });
+document.addEventListener('scroll', e => { if (tPop && e.target !== tPop) tpPlace(); }, true); addEventListener('resize', () => tPop && tpPlace());
 async function tlSave(key, field, val) {
   const T = S.ts, d = T.drafts.find(x => x.key === key), e = d || (S.data.hours || []).find(x => x.row === +key);
   if (!e) return;
+  if (field === 'in' || field === 'out') { const t = parseT(val); if (t === null) { toast('Type a time like 7:30 AM or 330p.'); return timesheet(); } val = t; }
   const v = { who: e.who, job: e.job, date: e.date, in: e.in, out: e.out || '', lunch: String(e.lunch || 0), type: e.type, rate: e.rate ? String(e.rate) : '', note: e.note || '', [field]: val };
   if (field === 'job') { const r = rateFor(v.who, v.job); v.type = r.type; v.rate = String(r.rate || ''); }
   if (d) { Object.assign(d, v); if (!d.job) return timesheet(); }

@@ -922,6 +922,10 @@ html.desk .sheet.payw{max-width:1000px !important;width:min(1000px,calc(100vw - 
 html.desk .sheet.payw.tsw{width:85vw !important;max-width:85vw !important;height:85vh;max-height:85vh;padding:26px 32px 28px}
 html.desk .tsw .tlh,html.desk .tsw .tl{grid-template-columns:minmax(200px,2.2fr) 140px 140px 90px 70px 120px minmax(160px,2fr) 40px}
 .sheet.tsw{height:92vh;max-height:92vh}html.desk .sheet.tsw{grid-auto-rows:max-content}.tsp{flex:none;min-height:46px}
+.tl input.tin{cursor:pointer;font-weight:650}
+.tpop{position:fixed;z-index:200;overflow:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px -12px rgba(0,0,0,.35);padding:4px}
+.tpop button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);font:inherit;font-size:15px;font-variant-numeric:tabular-nums;padding:9px 12px;border-radius:8px;cursor:pointer}
+.tpop button:hover{background:var(--soft)}.tpop button[aria-selected=true]{background:var(--ink);color:var(--card);font-weight:750}
 .tsw>*{flex:none;grid-column:1/-1}
 .tsw .wk b{color:var(--ink)}.tsw .wk .mt{color:var(--mute)}.tsw .wk .jt{color:var(--green2)}
 .tsw .wk button:not(.jt){border:1px solid var(--line);background:var(--soft);color:var(--ink);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
