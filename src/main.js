@@ -327,7 +327,10 @@ async function clock(op, job) {
 }
 function previewClock(b) {  // preview only: what the sheet script does
   const list = S.data[canEdit() ? 'hours' : 'myHours'] ||= [], r = rules();
-  const close = (e, t) => { e.out = t; e.lunch = spanM(e) > r.lunchOver * 60 ? r.lunch : 0; return e; };
+  const close = (e, t) => {  // lunch once per day, like the sheet script
+    e.out = t; e.lunch = 0; const day = list.filter(h => h.who === e.who && h.date === e.date && h.out && h !== e);
+    if (day.reduce((n, h) => n + spanM(h), spanM(e)) > r.lunchOver * 60 && !day.some(h => h.lunch > 0)) e.lunch = r.lunch;
+    return e; };
   const open = list.find(e => e.who === S.me && !e.out && e.date === b.date);
   if (b.op === 'out') { if (!open) return { ok: false, error: 'You are not signed in.' }; return { ok: true, entry: close(open, b.time) }; }
   if (open) close(open, b.time);
@@ -489,35 +492,48 @@ function previewRates(b) {
   S.data.pay = b.item.pay; S.data.laborRules = b.item.rules;
   return { ok: true };
 }
-// Weekly payroll report (Mon-Sun). Placeholder layout until it's matched to the office's current report.
+// Weekly payroll report (Mon-Sun): a summary of everyone, then one page per person with each day's clock-ins,
+// the same fields as the Connecteam timesheet export. Prevailing wage lines show the job's address and wage.
+const hm = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + ':' + pad(m % 60); };
+const stateOf = a => (cleanAddr(a).match(/,\s*([A-Z]{2})\b(?:\s+\d{5})?\s*$/) || [])[1] || '';
 function payReport(w) {
   const end = addDays(w, 6), all = S.data.hours || [], split = otSplit(all), list = all.filter(e => e.date >= w && e.date <= end && e.out);
-  const ppl = {}, pwRows = {};
+  const ppl = {};
   for (const e of list) {
-    const s = split.get(e), P = ppl[e.who] ||= { reg: 0, ot: 0, pw: 0, pwot: 0, gross: 0, days: new Set() };
-    if (e.type === 'PW') { P.pw += s.reg; P.pwot += s.ot; const k = e.job + '|' + e.who + '|' + e.rate, R = pwRows[k] ||= { job: e.job, who: e.who, rate: e.rate, h: 0, ot: 0 }; R.h += s.reg; R.ot += s.ot; }
-    else { P.reg += s.reg; P.ot += s.ot; }
-    P.gross += (s.reg + s.ot * 1.5) * (+e.rate || 0); P.days.add(e.date);
+    const s = split.get(e), P = ppl[e.who] ||= { work: 0, brk: 0, reg: 0, ot: 0, pw: 0, gross: 0, rows: [] };
+    P.work += spanM(e) / 60; P.brk += (+e.lunch || 0) / 60; P.reg += s.reg; P.ot += s.ot; if (e.type === 'PW') P.pw += s.reg + s.ot;
+    P.gross += (s.reg + s.ot * 1.5) * (+e.rate || 0); P.rows.push(e);
   }
-  const names = Object.keys(ppl).sort(), T = names.reduce((t, n) => { for (const k of ['reg', 'ot', 'pw', 'pwot', 'gross']) t[k] += ppl[n][k]; return t; }, { reg: 0, ot: 0, pw: 0, pwot: 0, gross: 0 });
-  const n2 = h => h ? hrs2(h) : '–', range = `${fmtDay(w, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+  const names = Object.keys(ppl).sort(), days = [...Array(7)].map((_, i) => addDays(w, 6 - i));
+  const range = `${fmtDay(w, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric', year: 'numeric' })}`;
   const open = all.filter(e => e.date >= w && e.date <= end && needsLook(e)).length;
+  const person = n => { const p = ppl[n], paid = p.reg + p.ot;
+    const stat = [[hm(p.work), 'Work hours'], ['0:00', 'Paid breaks'], [hm(paid), 'Total paid hours'], [hm(p.reg), 'Regular'], [hm(p.ot), 'Overtime'], [hm(p.brk), 'Unpaid breaks'], [hm(p.pw), 'Prevailing wage hrs']];
+    const body = days.map(d => { const rs = p.rows.filter(e => e.date === d).sort((a, b) => mins(b.in) - mins(a.in)), dl = fmtDay(d, { weekday: 'short' }) + ' ' + (+d.slice(5, 7)) + '/' + (+d.slice(8));
+      if (!rs.length) return `<tr class="nd"><td>${dl}</td><td colspan="9">–</td></tr>`;
+      const tot = rs.reduce((t, e) => t + worked(e), 0);
+      return rs.map((e, i) => { const j = jobById(e.job) || {}, pw = e.type === 'PW';
+        return `<tr${i ? ' class="cont"' : ''}>${i ? '' : `<td rowspan="${rs.length}">${dl}<small>Day total ${hm(tot)}</small></td>`}<td>${esc(j.name || e.job)}<small>${esc(e.job)}</small></td><td>${time12(e.in)}</td><td>${time12(e.out)}</td><td>${hm(spanM(e) / 60)}${e.lunch ? `<small>−${e.lunch}m lunch</small>` : ''}</td>
+          <td>${pw ? `<b>Yes</b><small>${usd(e.rate)}/hr</small>` : 'No'}</td><td>${esc(j.type || '–')}</td><td>${esc(stateOf(j.address) || '–')}</td><td class="ad">${pw ? esc(cleanAddr(j.address)) || '–' : '–'}</td><td class="ad">${esc(e.note || '') || '–'}${e.flag === 'auto' ? ' (auto sign-out)' : ''}</td></tr>`; }).join(''); }).join('');
+    return `<section class="prp"><div class="prh"><div><b>${esc(n)}</b><span>Timesheet · ${(S.data.pay || {})[n] ? usd(S.data.pay[n]) + '/hr regular' : 'no pay rate set'}</span></div><div class="prr"><b>${range}</b><span>MP Northwest</span></div></div>
+      <div class="prst">${stat.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+      <div class="prw"><table class="prt prd"><thead><tr><th>Day</th><th>Job</th><th>Clock in</th><th>Clock out</th><th>Total</th><th>Prevailing</th><th>Work type</th><th>State</th><th>Address</th><th>Manager notes</th></tr></thead><tbody>${body}</tbody></table></div></section>`; };
+  const T = names.reduce((t, n) => { for (const k of ['reg', 'ot', 'pw', 'brk', 'gross']) t[k] += ppl[n][k]; return t; }, { reg: 0, ot: 0, pw: 0, brk: 0, gross: 0 });
   showSheet(`<div class="ov" data-act="close"><div class="sheet ed payw" role="dialog" aria-modal="true" aria-labelledby="pH">
     <div class="sh"><h2 id="pH">Payroll report</h2><button class="done" data-act="close">Done</button></div>
     ${open ? `<p class="hint warnh">${WARN}<span>${open} entr${open > 1 ? 'ies need' : 'y needs'} a look this week before you send it. Fix ${open > 1 ? 'them' : 'it'} on the Labor page.</span></p>` : ''}
     <div class="payrep">
-      <div class="prh"><div><b>MP Northwest</b><span>Payroll hours</span></div><div class="prr"><b>${range}</b><span>Week ending ${fmtDay(end, { weekday: 'long' })}</span></div></div>
-      <table class="prt"><thead><tr><th>Employee</th><th>Reg</th><th>OT</th><th>PW</th><th>PW OT</th><th>Total</th><th>Gross</th></tr></thead>
-      <tbody>${names.map(n => { const p = ppl[n]; return `<tr><td>${esc(n)}<small>${p.days.size} day${p.days.size > 1 ? 's' : ''} · ${(S.data.pay || {})[n] ? usd(S.data.pay[n]) + '/hr' : 'no rate'}</small></td><td>${n2(p.reg)}</td><td>${n2(p.ot)}</td><td>${n2(p.pw)}</td><td>${n2(p.pwot)}</td><td><b>${hrs2(p.reg + p.ot + p.pw + p.pwot)}</b></td><td>${money(p.gross)}</td></tr>`; }).join('')}</tbody>
-      <tfoot><tr><td>Total</td><td>${n2(T.reg)}</td><td>${n2(T.ot)}</td><td>${n2(T.pw)}</td><td>${n2(T.pwot)}</td><td><b>${hrs2(T.reg + T.ot + T.pw + T.pwot)}</b></td><td><b>${money(T.gross)}</b></td></tr></tfoot></table>
-      ${Object.keys(pwRows).length ? `<div class="prs">Prevailing wage detail</div><table class="prt pwt"><thead><tr><th>Job</th><th>Employee</th><th>Rate</th><th>Hrs</th><th>OT</th></tr></thead><tbody>${Object.values(pwRows).sort((a, b) => a.job.localeCompare(b.job) || a.who.localeCompare(b.who)).map(r => `<tr><td>${esc(r.job)}<small>${esc(jobById(r.job)?.name || '')}</small></td><td>${esc(r.who)}</td><td>${usd(r.rate)}</td><td>${hrs2(r.h)}</td><td>${n2(r.ot)}</td></tr>`).join('')}</tbody></table>` : ''}
-      <p class="prf">From MPNW Crew Hub sign-ins. OT is over 40 hrs in the week. Gross is an estimate before taxes and deductions; OT at 1.5× the entry's rate.</p>
+      <section class="prp"><div class="prh"><div><b>MP Northwest</b><span>Payroll summary</span></div><div class="prr"><b>${range}</b><span>${names.length} employee${names.length === 1 ? '' : 's'}</span></div></div>
+      <div class="prw"><table class="prt"><thead><tr><th>Employee</th><th>Regular</th><th>Overtime</th><th>Total paid</th><th>Unpaid breaks</th><th>PW hrs</th><th>Gross est.</th></tr></thead>
+      <tbody>${names.map(n => { const p = ppl[n]; return `<tr><td>${esc(n)}</td><td>${hm(p.reg)}</td><td>${hm(p.ot)}</td><td><b>${hm(p.reg + p.ot)}</b></td><td>${hm(p.brk)}</td><td>${p.pw ? hm(p.pw) : '–'}</td><td>${money(p.gross)}</td></tr>`; }).join('')}</tbody>
+      <tfoot><tr><td>Total</td><td>${hm(T.reg)}</td><td>${hm(T.ot)}</td><td><b>${hm(T.reg + T.ot)}</b></td><td>${hm(T.brk)}</td><td>${T.pw ? hm(T.pw) : '–'}</td><td><b>${money(T.gross)}</b></td></tr></tfoot></table></div>
+      <p class="prf">Hours as h:mm. Overtime is over 40 hrs in the week, paid at 1.5×. Prevailing wage lines show the job's wage and address. Gross is an estimate before taxes and deductions.</p></section>
+      ${names.map(person).join('')}
     </div>
-    <p class="hint">Sample layout. It will match your current payroll report once you share it.</p>
     <div class="btns one"><button class="btn go" data-act="pprint">${CLIP}Save as PDF</button></div>
+    <p class="empty" style="margin:2px 0 0;font-size:13px;text-align:center">One page for the summary, then one per person.</p>
   </div></div>`);
 }
-
 /* ---------- screens ---------- */
 function linkScreen() {
   if (APP && !DEMO && (!S.key || S.bad)) return location.replace(APP_HOME + (S.bad ? '#bad' : '#signin'));

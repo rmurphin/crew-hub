@@ -652,7 +652,15 @@ function rateFor_(data, who, job) {
   var j = data.jobs.filter(function (x) { return x.id === job; })[0];
   return j && j.pw ? { type: 'PW', rate: j.pw.rate } : { type: 'Reg', rate: data.pay[who] || 0 };
 }
-function closeOut_(e, t, rules) { e.out = t; var span = mins_(t) - mins_(e['in']); e.lunch = span > rules.lunchOver * 60 ? rules.lunch : 0; return e; }
+// Lunch is once per person per day (like Connecteam's unpaid break): when the day's time on the clock passes the
+// threshold and no lunch has been taken out yet that day, it comes out of the entry being closed.
+function closeOut_(e, t, rules, all) {
+  e.out = t; e.lunch = 0;
+  var day = (all || []).filter(function (h) { return h.who === e.who && h.date === e.date && h.out && h !== e && h.row !== e.row; });
+  var span = mins_(t) - mins_(e['in']) + day.reduce(function (n, h) { return n + mins_(h.out) - mins_(h['in']); }, 0);
+  if (span > rules.lunchOver * 60 && !day.some(function (h) { return h.lunch > 0; })) e.lunch = rules.lunch;
+  return e;
+}
 
 /* {action:'clock', op:'in'|'out', job, date, time}: a person signs themselves in or out, today only.
    Signing in while already in on another job signs them out of that one first. */
@@ -668,10 +676,10 @@ function saveClock_(b, data, me) {
     var open = data.hours.filter(function (h) { return h.who === me && !h.out && h.date === today; })[0];
     if (b.op === 'out') {
       if (!open) return { ok: false, error: 'You are not signed in.' };
-      closeOut_(open, now, rules); sh.getRange(open.row, 1, 1, head.length).setValues([hoursRow_(open, head, me)]);
+      closeOut_(open, now, rules, data.hours); sh.getRange(open.row, 1, 1, head.length).setValues([hoursRow_(open, head, me)]);
       onEdit(); return { ok: true, entry: open };
     }
-    if (open) { closeOut_(open, now, rules); sh.getRange(open.row, 1, 1, head.length).setValues([hoursRow_(open, head, me)]); }
+    if (open) { closeOut_(open, now, rules, data.hours); sh.getRange(open.row, 1, 1, head.length).setValues([hoursRow_(open, head, me)]); }
     var r = rateFor_(data, me, job.id), e = { date: today, job: job.id, who: me, 'in': now, out: '', lunch: 0, type: r.type, rate: r.rate, note: '', flag: '' };
     sh.appendRow(hoursRow_(e, head, me)); e.row = sh.getLastRow();
     onEdit(); return { ok: true, entry: e };
@@ -732,7 +740,7 @@ function autoSignOut() {
   data.hours.forEach(function (e) {
     if (e.out || (e.date === today && now < rules.close)) return;
     var t = mins_(rules.close) > mins_(e['in']) ? rules.close : Utilities.formatDate(new Date(), tz, 'HH:mm');
-    closeOut_(e, t, rules); e.flag = 'auto'; sh.getRange(e.row, 1, 1, head.length).setValues([hoursRow_(e, head, 'Auto sign-out')]); n++;
+    closeOut_(e, t, rules, data.hours); e.flag = 'auto'; sh.getRange(e.row, 1, 1, head.length).setValues([hoursRow_(e, head, 'Auto sign-out')]); n++;
   });
   if (n) onEdit();
 }
