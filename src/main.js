@@ -157,6 +157,14 @@ function demoLabor(d) {
   const now = new Date().getHours() * 60 + new Date().getMinutes();
   if (wd0 % 6 && now > 430 && now < 19 * 60) people.filter(p => p !== me).forEach((who, i) => add(t, who, i ? 'D-103' : 'D-101', 415 + i * 17, 0));
   d.hours = out;
+  // PTO: balances set 8 weeks ago, a sick day each for two people, and a request waiting for the office.
+  const wk8 = addDays(mondayOf(t), -56), nextFri = addDays(mondayOf(t), 11);
+  d.pto = people.map((who, i) => ({ row: 4000 + i, date: wk8, who, hours: [16, 9.5, 22, 4][i % 4], kind: 'Balance', status: 'Approved', note: 'Balance set in the app', by: 'Alex Rivera' }));
+  d.pto.push({ row: 4100, date: addDays(mondayOf(t), -12), who: people[1], hours: 8, kind: 'Used', status: 'Approved', note: 'Sick', by: 'Alex Rivera' },
+    { row: 4101, date: addDays(mondayOf(t), -3 - 7 * 2), who: people[2], hours: 4, kind: 'Used', status: 'Approved', note: 'Dentist', by: 'Alex Rivera' },
+    { row: 4102, date: addDays(nextFri, -1), who: me, hours: 8, kind: 'Used', status: 'Requested', note: 'Kid has surgery', by: '' },
+    { row: 4103, date: nextFri, who: me, hours: 8, kind: 'Used', status: 'Requested', note: 'Kid has surgery', by: '' },
+    { row: 4104, date: addDays(mondayOf(t), 15), who: people[3] || people[0], hours: 8, kind: 'Used', status: 'Requested', note: 'Doctor appointment', by: '' });
 }
 async function load(manual) {
   if (!S.key) return render();
@@ -166,7 +174,7 @@ async function load(manual) {
     const r = await fetch(DEMO ? 'demo.json' : PREVIEW ? DATA_URL : DATA_URL + '?u=' + encodeURIComponent(S.key), { cache: 'no-store' });
     if (!r.ok) throw new Error('http');
     let d = await r.json(); if (DEMO) { d = demoDates(d); demoLabor(d); }
-    if (DEMO) { d.me = d.demoUser; d.canEdit = !/[?&]crew\b/.test(location.search); if (!d.canEdit) { d.myHours = (d.hours || []).filter(h => h.who === d.me).map(({ rate, ...h }) => h); delete d.hours; delete d.pay; } }
+    if (DEMO) { d.me = d.demoUser; d.canEdit = !/[?&]crew\b/.test(location.search); if (!d.canEdit) { d.myHours = (d.hours || []).filter(h => h.who === d.me).map(({ rate, ...h }) => h); d.myPto = (d.pto || []).filter(p => p.who === d.me); delete d.hours; delete d.pay; delete d.pto; } }
     else if (__PREVIEW__) { d.me = (d.mockKeys || {})[S.key] || null; d.canEdit = (d.mockEditors || []).includes(d.me); if (!d.canEdit) { d.myReceipts = (d.receipts || []).filter(r => r.by === d.me); delete d.receipts; } } // preview only: sample data carries test codes
     S.offline = false;
     if (!d.me) { S.bad = true; S.me = S.data = null; store.set('me', null); store.set('data', null); }
@@ -300,7 +308,7 @@ function rpSection(j) {  // job page: recent reports, newest first
 // Each sign-in is one row on the sheet's Hours tab. The rate is saved on the row when it's made (the job's prevailing
 // wage, or the person's own pay rate), so changing a rate later never rewrites past months.
 const CLOCK = I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 18);
-const RULES0 = { ot: true, lunch: 30, lunchOver: 5, close: '19:00', burden: 0, shopSubs: ['Shop work', 'Office work', 'Social media'] };
+const RULES0 = { ot: true, lunch: 30, lunchOver: 5, close: '19:00', burden: 0, shopSubs: ['Shop work', 'Office work', 'Social media'], ptoCarry: 40 };
 const rules = () => ({ ...RULES0, ...(S.data?.laborRules || {}) });
 const hoursAll = () => canEdit() ? (S.data?.hours || []) : (S.data?.myHours || []);
 const mins = t => { const [h, m] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
@@ -481,6 +489,7 @@ function laborScreen() {
     ${near.length ? `<div class="sec">Close to 40 hrs this week${rules().ot ? '' : ' · overtime off'}</div><div class="card lnear">${near.map(([n, h]) => `<button class="lr${h >= 40 ? ' warn' : ''}" data-tsfix="${esc(n)}|${today()}"><span class="ln"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(first(n))}<small>${hm(h)} this week${h >= 40 && !rules().ot ? ' · signed out at 40' : ''}</small></span></span><em>${nearTxt(h)}</em></button>`).join('')}</div>` : ''}
     ${thisMonth && live.length ? `<div class="sec">On the clock now</div><div class="card">${live.map(e => `<button class="lr" data-tsfix="${esc(e.who)}|${e.date}"><span class="ln"><i class="av" style="background:${avColor(e.who)}">${esc(e.who[0])}</i><span>${esc(first(e.who))}<small>${jdot(e.job)}${esc(jobById(e.job)?.name || e.job)} · since ${time12(e.in)}</small></span></span><span class="lh live"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span></button>`).join('')}</div>` : ''}
     <button class="btn lrb tsb" data-act="tsopen">${PENCIL}Edit timesheets</button>
+    ${ptoLabor()}
     <div class="sec">Payroll reports</div>${payList}
     <button class="btn lrb" data-act="lrates">${DOLLAR}Pay rates and rules</button></div><div class="col">
     <div class="sec">By job</div><div class="card">${Object.keys(jobs).length ? Object.entries(jobs).sort((a, b) => b[1].c - a[1].c).map(([id, v]) => { const j = jobById(id);
@@ -510,6 +519,7 @@ function laborDesk({ m0, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs,
       ${fix.length ? `<section class="dpan warn"><h2>${WARN}Needs a look <span>${fix.length}</span></h2>${fix.map(e => `<button class="drow" data-tsfix="${esc(e.who)}|${e.date}"><b>${esc(first(e.who))}</b><span>${fmtDay(e.date, { weekday: 'short', month: 'short', day: 'numeric' })} · ${e.flag === 'auto' ? `forgot to sign out, closed ${time12(e.out)}` : 'still signed in'}</span><em>Fix</em></button>`).join('')}</section>` : ''}
       ${near.length ? `<section class="dpan dnear"><h2>Close to 40 hrs <span>${near.length}</span></h2><p class="dsub">${nearSub}.</p>${near.map(([n, h]) => `<button class="drow" data-tsfix="${esc(n)}|${today()}"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><b>${esc(first(n))}</b><span>${hm(h)} this week</span><em class="${h >= 40 ? 'over' : ''}">${nearTxt(h)}</em></button>`).join('')}</section>` : ''}
       <section class="dpan"><h2>On the clock now <span>${thisMonth ? live.length : 0}</span></h2>${thisMonth && live.length ? live.map(e => `<button class="drow" data-tsfix="${esc(e.who)}|${e.date}"><i class="av" style="background:${avColor(e.who)}">${esc(e.who[0])}</i><b>${esc(first(e.who))}</b><span>${jdot(e.job)}${esc(jobById(e.job)?.name || e.job)}</span><em class="live"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></em></button>`).join('') : '<p class="dempty">Nobody is signed in right now.</p>'}</section>
+      ${ptoLabor(true)}
       <section class="dpan"><h2>Payroll reports</h2>${weeksRows ? `<table class="dtab"><tbody>${weeksRows}</tbody></table>` : '<p class="dempty">No payroll weeks yet.</p>'}</section>
     </div><div class="dcol wide">
       <section class="dpan"><h2>By job</h2>${jobRows ? `<table class="dtab"><thead><tr><th>Job</th><th>Pay</th><th class="n">Hours</th><th class="n">Cost</th><th class="n">Share</th></tr></thead><tbody>${jobRows}</tbody></table>` : '<p class="dempty">No hours yet this month.</p>'}</section>
@@ -610,6 +620,7 @@ function ratesForm() {
       <label class="rr"><span>Unpaid lunch<small>Taken out at sign-out on shifts over ${esc(f.lunchOver)} hrs</small></span><select data-rf="lunch|">${[0, 15, 30, 45, 60].map(m => opt(String(m), m ? m + ' min' : 'None', String(m) === f.lunch)).join('')}</select></label>
       <label class="rr"><span>Auto sign-out<small>Closes forgotten clocks and flags them for you</small></span><input type="time" data-rf="close|" value="${esc(f.close)}"></label>
       <label class="rr"><span>Shop sign-in options<small>Separate with commas. Crew pick one when they sign in to Shop.</small></span><input class="rsub" data-rf="shopSubs|" value="${esc(f.shopSubs)}" autocomplete="off"></label>
+      <label class="rr"><span>PTO carry-over<small>Unused PTO that carries into the new year. Washington requires at least 40</small></span><span class="amt sm"><input data-rf="ptoCarry|" inputmode="decimal" value="${esc(f.ptoCarry)}" autocomplete="off"><i class="u">hrs</i></span></label>
       <label class="rr"><span>Cost markup<small>Payroll taxes, workers comp. 0 = wages only</small></span><span class="amt sm"><input data-rf="burden|" inputmode="decimal" value="${esc(f.burden)}" autocomplete="off"><i class="u">%</i></span></label>
     </div>
     ${f.err ? `<p class="ferr" role="alert">${esc(f.err)}</p>` : ''}
@@ -620,7 +631,7 @@ async function ratesSave() {
   const f = S.rf, num = x => String(x || '').replace(/[$,%\s]/g, '');
   for (const [k, x] of [...Object.entries(f.pay), ['burden', f.burden]]) if (num(x) !== '' && !(+num(x) >= 0)) { f.err = 'Rates should be numbers, like 29.50.'; return ratesForm(); }
   const item = { pay: Object.fromEntries(Object.entries(f.pay).map(([k, x]) => [k, +num(x) || 0])),
-    rules: { ot: f.ot === 'true', lunch: +f.lunch || 0, lunchOver: +f.lunchOver || 5, close: f.close || '19:00', burden: +num(f.burden) || 0, shopSubs: String(f.shopSubs || '').split(/\s*,\s*/).filter(Boolean) } };
+    rules: { ot: f.ot === 'true', lunch: +f.lunch || 0, lunchOver: +f.lunchOver || 5, close: f.close || '19:00', burden: +num(f.burden) || 0, shopSubs: String(f.shopSubs || '').split(/\s*,\s*/).filter(Boolean), ptoCarry: Math.max(0, +num(f.ptoCarry) || 0) } };
   f.busy = true; ratesForm();
   try {
     const body = { u: S.key, action: 'rates', item };
@@ -639,9 +650,10 @@ const hm = h => { const m = Math.round(h * 60); return Math.floor(m / 60) + ':' 
 const stateOf = a => (cleanAddr(a).match(/,\s*([A-Z]{2})\b(?:\s+\d{5})?\s*$/) || [])[1] || '';
 function payReport(w) {
   const end = addDays(w, 6), all = S.data.hours || [], split = otSplit(all), list = all.filter(e => e.date >= w && e.date <= end && e.out);
-  const ppl = {};
+  const ppl = {}, blank = () => ({ work: 0, brk: 0, reg: 0, ot: 0, pw: 0, gross: 0, pto: 0, rows: [] });
+  for (const p of (S.data.pto || []).filter(p => p.kind === 'Used' && p.status === 'Approved' && p.date >= w && p.date <= end)) { const P = ppl[p.who] ||= blank(); P.pto += p.hours; P.gross += p.hours * weekRateOf(p.who, w).rate; }
   for (const e of list) {
-    const s = split.get(e), P = ppl[e.who] ||= { work: 0, brk: 0, reg: 0, ot: 0, pw: 0, gross: 0, rows: [] };
+    const s = split.get(e), P = ppl[e.who] ||= blank();
     P.work += spanM(e) / 60; P.brk += (+e.lunch || 0) / 60; P.reg += s.reg; P.ot += s.ot; if (e.type === 'PW') P.pw += s.reg + s.ot;
     P.gross += (s.reg + s.ot * 1.5) * (+e.rate || 0); P.rows.push(e);
   }
@@ -649,34 +661,146 @@ function payReport(w) {
   const range = `${fmtDay(w, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric', year: 'numeric' })}`;
   const open = all.filter(e => e.date >= w && e.date <= end && needsLook(e)).length;
   const person = n => { const p = ppl[n], paid = p.reg + p.ot;
-    const stat = [[hm(p.work), 'Work hours'], ['0:00', 'Paid breaks'], [hm(paid), 'Total paid hours'], [hm(p.reg), 'Regular'], [hm(p.ot), 'Overtime'], [hm(p.brk), 'Unpaid breaks'], [hm(p.pw), 'Prevailing wage hrs']];
-    const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(w, i)).filter((d, i) => i < 5 || p.rows.some(e => e.date === d));  // Mon-Fri, plus a weekend day only if worked
-    const body = days.map(d => { const rs = p.rows.filter(e => e.date === d).sort((a, b) => mins(a.in) - mins(b.in)), dl = fmtDay(d, { weekday: 'short' }) + ' ' + (+d.slice(5, 7)) + '/' + (+d.slice(8));
-      if (!rs.length) return `<tr class="nd"><td>${dl}</td><td colspan="9">No hours</td></tr>`;
-      const tot = rs.reduce((t, e) => t + worked(e), 0);
+    const stat = [[hm(p.work), 'Work hours'], [hm(p.pto), 'PTO (paid)'], [hm(paid + p.pto), 'Total paid hours'], [hm(p.reg), 'Regular'], [hm(p.ot), 'Overtime'], [hm(p.brk), 'Unpaid breaks'], [hm(p.pw), 'Prevailing wage hrs']];
+    const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(w, i)).filter((d, i) => i < 5 || p.rows.some(e => e.date === d) || ptoUsedOn(n, d).length);  // Mon-Fri, plus a weekend day only if worked
+    const body = days.map(d => { const rs = p.rows.filter(e => e.date === d).sort((a, b) => mins(a.in) - mins(b.in)), dl = fmtDay(d, { weekday: 'short' }) + ' ' + (+d.slice(5, 7)) + '/' + (+d.slice(8)), off = ptoUsedOn(n, d);
+      if (!rs.length && !off.length) return `<tr class="nd"><td>${dl}</td><td colspan="9">No hours</td></tr>`;
+      const tot = rs.reduce((t, e) => t + worked(e), 0) + off.reduce((t, x) => t + x.hours, 0), span = rs.length + off.length;
+      const ptoRows = off.map((x, i) => `<tr class="jr ptor${i + rs.length ? ' cont' : ''}" style="--jc:#0e9f8a">${i + rs.length ? '' : `<td rowspan="${span}">${dl}<small>Day total ${hm(tot)}</small></td>`}<td class="jcell"><i class="jsw"></i>PTO<small>Paid sick leave</small></td><td>–</td><td>–</td><td>${hm(x.hours)}</td><td>No</td><td>–</td><td>–</td><td class="ad">–</td><td class="ad">${esc(x.note || '') || '–'}</td></tr>`).join('');
       return rs.map((e, i) => { const j = jobById(e.job) || {}, pw = e.type === 'PW';
-        return `<tr class="jr${i ? ' cont' : ''}" style="--jc:${jobColor(e.job)}">${i ? '' : `<td rowspan="${rs.length}">${dl}<small>Day total ${hm(tot)}</small></td>`}<td class="jcell"><i class="jsw"></i>${esc(j.name || e.job)}${e.sub ? ` · ${esc(e.sub)}` : ''}${j.nonjob ? '' : `<small>${esc(e.job)}</small>`}</td><td>${time12(e.in)}</td><td>${time12(e.out)}</td><td>${hm(spanM(e) / 60)}${e.lunch ? `<small>−${e.lunch}m lunch</small>` : ''}</td>
-          <td>${pw ? `<b>Yes</b><small>${usd(e.rate)}/hr</small>` : 'No'}</td><td>${esc(j.type || '–')}</td><td>${esc(stateOf(j.address) || '–')}</td><td class="ad">${pw ? esc(cleanAddr(j.address)) || '–' : '–'}</td><td class="ad">${esc(e.note || '') || '–'}${e.flag === 'auto' ? ' (auto sign-out)' : ''}</td></tr>`; }).join(''); }).join('');
+        return `<tr class="jr${i ? ' cont' : ''}" style="--jc:${jobColor(e.job)}">${i ? '' : `<td rowspan="${span}">${dl}<small>Day total ${hm(tot)}</small></td>`}<td class="jcell"><i class="jsw"></i>${esc(j.name || e.job)}${e.sub ? ` · ${esc(e.sub)}` : ''}${j.nonjob ? '' : `<small>${esc(e.job)}</small>`}</td><td>${time12(e.in)}</td><td>${time12(e.out)}</td><td>${hm(spanM(e) / 60)}${e.lunch ? `<small>−${e.lunch}m lunch</small>` : ''}</td>
+          <td>${pw ? `<b>Yes</b><small>${usd(e.rate)}/hr</small>` : 'No'}</td><td>${esc(j.type || '–')}</td><td>${esc(stateOf(j.address) || '–')}</td><td class="ad">${pw ? esc(cleanAddr(j.address)) || '–' : '–'}</td><td class="ad">${esc(e.note || '') || '–'}${e.flag === 'auto' ? ' (auto sign-out)' : ''}</td></tr>`; }).join('') + ptoRows; }).join('');
     return `<section class="prp"><div class="prh"><div><b>${esc(n)}</b><span>Timesheet · ${(() => { const wr = weekRateOf(n, w); return wr.rate ? usd(wr.rate) + '/hr regular' : 'no pay rate set'; })()}</span></div><div class="prr"><b>${range}</b><span>MP Northwest</span></div></div>
       <div class="prst">${stat.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
       <div class="prk">${[...new Set(p.rows.map(e => e.job + '\u0000' + (e.sub || '')))].map(k => { const [id, sub] = k.split('\u0000'); return `<span style="--jc:${jobColor(id)}"><i class="jsw"></i>${esc(lineName({ job: id, sub }))} <b>${hm(p.rows.filter(e => e.job === id && (e.sub || '') === sub).reduce((t, e) => t + worked(e), 0))}</b></span>`; }).join('')}</div>
       <div class="prw"><table class="prt prd"><thead><tr><th>Day</th><th>Job</th><th>Clock in</th><th>Clock out</th><th>Total</th><th>Prevailing</th><th>Job type</th><th>State</th><th>Address</th><th>Manager notes</th></tr></thead><tbody>${body}</tbody></table></div></section>`; };
-  const T = names.reduce((t, n) => { for (const k of ['reg', 'ot', 'pw', 'brk', 'gross']) t[k] += ppl[n][k]; return t; }, { reg: 0, ot: 0, pw: 0, brk: 0, gross: 0 });
+  const T = names.reduce((t, n) => { for (const k of ['reg', 'ot', 'pw', 'brk', 'gross', 'pto']) t[k] += ppl[n][k]; return t; }, { reg: 0, ot: 0, pw: 0, brk: 0, gross: 0, pto: 0 });
   showSheet(`<div class="ov" data-act="close"><div class="sheet ed lpop payw" role="dialog" aria-modal="true" aria-labelledby="pH">
     <div class="sh"><h2 id="pH">${S.fromTs ? `<button class="shb" data-act="tsback" aria-label="Back to timesheets">${L}</button>` : ''}Payroll report</h2><button class="done" data-act="${S.fromTs ? 'tsclose' : 'close'}">Done</button></div>
     ${(() => { const left = names.filter(x => !reviewed(w, x)); return left.length ? `<p class="hint warnh">${WARN}<span>Not reviewed yet: ${left.map(x => esc(first(x))).join(', ')}. <button class="sgnw" data-act="${S.fromTs ? 'tsback' : 'tsopen'}">Review in timesheets</button></span></p>` : `<p class="hint okh">${CHECK}<span>Everyone is reviewed. Save the PDF and send it.</span></p>`; })()}
     ${open ? `<p class="hint warnh">${WARN}<span>${open} entr${open > 1 ? 'ies need' : 'y needs'} a look this week before you send it. Fix ${open > 1 ? 'them' : 'it'} in timesheets.</span></p>` : ''}
     <div class="payrep">
       <section class="prp"><div class="prh"><div><b>MP Northwest</b><span>Payroll summary</span></div><div class="prr"><b>${range}</b><span>${names.length} employee${names.length === 1 ? '' : 's'}</span></div></div>
-      <div class="prw"><table class="prt"><thead><tr><th>Employee</th><th>Regular</th><th>Overtime</th><th>Total paid</th><th>Unpaid breaks</th><th>PW hrs</th><th>Gross est.</th></tr></thead>
-      <tbody>${names.map(n => { const p = ppl[n]; return `<tr><td>${esc(n)}</td><td>${hm(p.reg)}</td><td>${hm(p.ot)}</td><td><b>${hm(p.reg + p.ot)}</b></td><td>${hm(p.brk)}</td><td>${p.pw ? hm(p.pw) : '–'}</td><td>${money(p.gross)}</td></tr>`; }).join('')}</tbody>
-      <tfoot><tr><td>Total</td><td>${hm(T.reg)}</td><td>${hm(T.ot)}</td><td><b>${hm(T.reg + T.ot)}</b></td><td>${hm(T.brk)}</td><td>${T.pw ? hm(T.pw) : '–'}</td><td><b>${money(T.gross)}</b></td></tr></tfoot></table></div>
-      <p class="prf">Hours as h:mm. Overtime is over 40 hrs in the week, paid at 1.5×. Prevailing wage lines show the job's wage and address. Gross is an estimate before taxes and deductions.</p></section>
+      <div class="prw"><table class="prt"><thead><tr><th>Employee</th><th>Regular</th><th>Overtime</th><th>PTO</th><th>Total paid</th><th>Unpaid breaks</th><th>PW hrs</th><th>Gross est.</th></tr></thead>
+      <tbody>${names.map(n => { const p = ppl[n]; return `<tr><td>${esc(n)}</td><td>${hm(p.reg)}</td><td>${hm(p.ot)}</td><td>${p.pto ? hm(p.pto) : '–'}</td><td><b>${hm(p.reg + p.ot + p.pto)}</b></td><td>${hm(p.brk)}</td><td>${p.pw ? hm(p.pw) : '–'}</td><td>${money(p.gross)}</td></tr>`; }).join('')}</tbody>
+      <tfoot><tr><td>Total</td><td>${hm(T.reg)}</td><td>${hm(T.ot)}</td><td>${T.pto ? hm(T.pto) : '–'}</td><td><b>${hm(T.reg + T.ot + T.pto)}</b></td><td>${hm(T.brk)}</td><td>${T.pw ? hm(T.pw) : '–'}</td><td><b>${money(T.gross)}</b></td></tr></tfoot></table></div>
+      <p class="prf">Hours as h:mm. Overtime is over 40 hrs in the week, paid at 1.5×. Prevailing wage lines show the job's wage and address. PTO is paid sick leave at the regular rate and doesn't count toward overtime. Gross is an estimate before taxes and deductions.</p></section>
       ${names.map(person).join('')}
     </div>
     <div class="btns one"><button class="btn go" data-act="pprint">${CLIP}Save as PDF</button></div>
     <p class="empty" style="margin:2px 0 0;font-size:13px;text-align:center">One page for the summary, then one per person.</p>
   </div></div>`);
+}
+/* ---------- PTO (Washington paid sick leave): 1 hr for every 40 hrs worked ----------
+   Everyone sees their balance and asks for time off; people with Can edit approve, add time off and set balances. */
+const PLANE = I('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M9 15l2 2 4-4"/>', 18);
+const ptoAll = () => (canEdit() ? S.data?.pto : S.data?.myPto) || [];
+const hrsH = h => (Math.round(h * 10) / 10).toString() + (Math.abs(h - 1) < .001 ? ' hr' : ' hrs');
+// Same math as the sheet script: the last set balance, plus hours worked after it / 40, minus approved time off after it, carry-over cap each new year.
+function ptoCalc(who) {
+  const mine = ptoAll().filter(p => p.who === who), set = mine.filter(p => p.kind === 'Balance').sort((a, b) => a.date.localeCompare(b.date) || a.row - b.row).pop();
+  const from = set?.date || '', ev = [];
+  let bal = set ? +set.hours : 0, earned = 0, used = 0;
+  for (const h of hoursAll()) if (h.who === who && h.out && h.date > from) ev.push([h.date, worked(h) / 40]);
+  for (const p of mine) if (p.kind === 'Used' && p.status === 'Approved' && p.date > from) ev.push([p.date, -p.hours]);
+  ev.sort((a, b) => a[0].localeCompare(b[0]));
+  let yr = (from || ev[0]?.[0] || '').slice(0, 4); const cap = +(rules().ptoCarry ?? 40);
+  for (const [d, x] of ev) { if (d.slice(0, 4) !== yr) { yr = d.slice(0, 4); bal = Math.min(bal, cap); } bal += x; if (x > 0) earned += x; else used -= x; }
+  if (yr && yr < today().slice(0, 4)) bal = Math.min(bal, cap);
+  return { bal, earned, used, since: from, pending: mine.filter(p => p.kind === 'Used' && p.status === 'Requested').reduce((t, p) => t + p.hours, 0) };
+}
+// The sheet's numbers when it sent them (it sees every hour, the crew's phones only see three weeks); the demo works them out here.
+const ptoBal = who => (DEMO || __PREVIEW__) ? ptoCalc(who) : (canEdit() ? S.data?.ptoBal?.[who] : who === S.me && S.data?.myPtoBal) || ptoCalc(who);
+const ptoPending = () => canEdit() ? (S.data?.pto || []).filter(p => p.kind === 'Used' && p.status === 'Requested').sort((a, b) => a.date.localeCompare(b.date)) : [];
+const ptoUsedOn = (who, d) => ptoAll().filter(p => p.who === who && p.date === d && p.kind === 'Used' && p.status === 'Approved');
+// Requests in a row (same person, back-to-back days, same note) show as one.
+function ptoGroups(list) {
+  const out = [];
+  for (const p of list.slice().sort((a, b) => a.who.localeCompare(b.who) || a.date.localeCompare(b.date))) {
+    const g = out[out.length - 1], last = g?.rows[g.rows.length - 1];
+    if (g && g.who === p.who && g.status === p.status && g.note === p.note && (addDays(last.date, 1) === p.date || (addDays(last.date, 3) === p.date && fromKey(last.date).getDay() === 5))) g.rows.push(p);
+    else out.push({ who: p.who, status: p.status, note: p.note, rows: [p] });
+  }
+  return out.map(g => ({ ...g, from: g.rows[0].date, to: g.rows[g.rows.length - 1].date, hours: g.rows.reduce((t, p) => t + p.hours, 0) }));
+}
+const ptoRange = g => g.from === g.to ? fmtDay(g.from, { weekday: 'short', month: 'short', day: 'numeric' }) : `${fmtDay(g.from, { weekday: 'short', month: 'short', day: 'numeric' })} – ${fmtDay(g.to, { weekday: 'short', month: 'short', day: 'numeric' })}`;
+const ptoStat = s => `<span class="pts ${s === 'Approved' ? 'ok' : s === 'Denied' ? 'no' : 'wait'}">${s === 'Requested' ? 'Waiting' : s}</span>`;
+// Today screen: everyone's own balance and a way to ask for time off.
+function ptoCard() {
+  const b = ptoBal(S.me); if (!b) return '';
+  return `<button class="rbtn ptc" data-act="ptome">${PLANE}<span><b>Time off · ${hrsH(Math.max(0, b.bal))} PTO</b><small>${b.pending ? `${hrsH(b.pending)} waiting for approval` : 'Ask for a day off, see what you have'}</small></span></button>`;
+}
+async function ptoPost(body, msg) {
+  const res = (__PREVIEW__ || DEMO) ? previewPto(body) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify({ u: S.key, action: 'pto', ...body }) }).then(r => r.json());
+  if (!res.ok) throw new Error(res.error || 'Could not save.');
+  if (!(__PREVIEW__ || DEMO)) await load(); buzz(); if (msg) toast(msg);
+}
+function previewPto(b) {
+  const list = S.data[canEdit() ? 'pto' : 'myPto'] ||= [], row = () => 5000 + Math.floor(Math.random() * 1e5);
+  if (b.op === 'request' || b.op === 'add') { let d = b.from; const to = b.to && b.to > b.from ? b.to : b.from;
+    for (let n = 0; d <= to && n < 31; n++, d = addDays(b.from, n)) if (fromKey(d).getDay() % 6 || d === b.from) list.push({ row: row(), date: d, who: b.op === 'add' ? b.who : S.me, hours: +b.hours, kind: 'Used', status: b.op === 'add' ? 'Approved' : 'Requested', note: b.note || '', by: b.op === 'add' ? S.me : '' }); }
+  else if (b.op === 'setbal') list.push({ row: row(), date: today(), who: b.who, hours: +b.hours, kind: 'Balance', status: 'Approved', note: 'Balance set in the app', by: S.me });
+  else for (const x of b.rows || []) { const k = list.findIndex(p => p.row === x.row); if (k < 0) continue; if (b.op === 'cancel' || b.op === 'delete') list.splice(k, 1); else { list[k].status = b.op === 'approve' ? 'Approved' : 'Denied'; list[k].by = S.me; } }
+  return { ok: true };
+}
+// One person's time off: the balance, how it's earned, and their requests. For the crew it's their own; editors open anyone's.
+function ptoSheet(who = S.me) {
+  const P = S.pt = S.pt && S.pt.who === who ? S.pt : { who, ask: false, from: addDays(today(), 1), to: '', hours: '8', note: '', setv: '', add: false, busy: false, err: '', del: null };
+  const ed = canEdit(), mine = who === S.me, b = ptoBal(who) || { bal: 0, earned: 0, used: 0, pending: 0 };
+  const list = ptoGroups(ptoAll().filter(p => p.who === who && p.kind === 'Used' && p.date >= addDays(today(), -120))).sort((a, b) => b.from.localeCompare(a.from));
+  const opt = (v, l, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
+  const form = P.ask || P.add ? `<div class="card ptf"><div class="sec" style="margin-top:0">${P.add ? `Add time off for ${esc(first(who))}` : 'Ask for time off'}</div>
+      <div class="f2"><label class="fl">First day<input type="date" data-pt="from" value="${P.from}"${P.add ? '' : ` min="${today()}"`}></label><label class="fl">Last day<input type="date" data-pt="to" value="${P.to}" min="${P.from}" placeholder="Same day"></label></div>
+      <div class="f2"><label class="fl">Hours each day<select data-pt="hours">${['2', '4', '6', '8', '10'].map(h => opt(h, h + ' hrs', h === P.hours)).join('')}</select></label><div class="ptn">${(() => { const n = ptoDays(P.from, P.to).length; return n ? `<b>${hrsH(n * +P.hours)}</b> over ${n} work day${n > 1 ? 's' : ''}${n * +P.hours > b.bal + .001 ? `<small class="warnt">More than ${mine ? 'you have' : 'they have'} (${hrsH(Math.max(0, b.bal))})</small>` : ''}` : ''; })()}</div></div>
+      <label class="fl">Note${P.add ? '' : ' for the office'} (optional)<input data-pt="note" value="${esc(P.note)}" placeholder="${P.add ? 'Like: sick day' : 'Like: doctor appointment'}" maxlength="200" autocomplete="off"></label>
+      ${P.err ? `<p class="ferr" role="alert">${esc(P.err)}</p>` : ''}
+      <div class="btns"><button class="btn go" data-act="ptsend"${P.busy ? ' disabled' : ''}>${P.busy ? 'Saving…' : P.add ? 'Add time off' : 'Send request'}</button><button class="btn" data-act="ptcancelform">Cancel</button></div></div>` : '';
+  showSheet(`<div class="ov" data-act="ptclose"><div class="sheet ed lpop" role="dialog" aria-modal="true" aria-labelledby="ptH">
+    <div class="sh"><h2 id="ptH">${!mine && S.ptBack ? `<button class="shb" data-act="ptback" aria-label="Back to everyone">${L}</button>` : ''}${mine ? 'Time off' : esc(who)}</h2><button class="done" data-act="ptclose">Done</button></div>
+    <div class="pth"><div><b>${hrsH(Math.max(0, b.bal))}</b><span>PTO available${b.pending ? ` · ${hrsH(b.pending)} waiting` : ''}</span></div>${PLANE}</div>
+    <p class="sub ptx">Earned at 1 hr for every 40 hrs worked (Washington paid sick leave). ${b.since ? `Since the balance was set on ${fmtDay(b.since, { month: 'short', day: 'numeric' })}: ` : ''}${hrsH(b.earned)} earned, ${hrsH(b.used)} used.${+(rules().ptoCarry ?? 40) ? ` Up to ${rules().ptoCarry ?? 40} hrs carry over to the new year.` : ''}</p>
+    ${form || `<div class="btns ${ed ? '' : 'one'}">${mine || !ed ? '<button class="btn go" data-act="ptask">' + PLUS + 'Ask for time off</button>' : `<button class="btn go" data-act="ptadd">${PLUS}Add time off</button>`}${ed ? `<label class="btn ptset"><span>Set balance</span><span class="amt sm"><input data-ptset inputmode="decimal" value="${esc(P.setv)}" placeholder="${(Math.round(b.bal * 100) / 100).toFixed(2)}" aria-label="New balance in hours" autocomplete="off"><i class="u">hrs</i></span></label>` : ''}</div>`}
+    ${ed && P.setv !== '' ? `<div class="btns one"><button class="btn go" data-act="ptsetsave"${P.busy ? ' disabled' : ''}>Set ${esc(first(who))}'s balance to ${hrsH(+P.setv || 0)} as of today</button></div>` : ''}
+    <div class="sec">${mine ? 'Your time off' : 'Time off'}</div>
+    <div class="card ptl">${list.length ? list.map(g => { const k = g.rows.map(r => r.row).join(','), can = (ed) || (mine && g.status === 'Requested');
+      return `<div class="ptr"><span class="ptd">${ptoRange(g)}<small>${hrsH(g.hours)}${g.note ? ' · ' + esc(g.note) : ''}</small></span>${ptoStat(g.status)}${ed && g.status === 'Requested' ? `<button class="pbtn ok" data-ptok="${k}">Approve</button><button class="pbtn" data-ptno="${k}">Deny</button>` : ''}${can && !(ed && g.status === 'Requested') ? `<button class="tlx${P.del === k ? ' arm' : ''}" data-ptdel="${k}" aria-label="${mine && !ed ? 'Cancel this request' : 'Delete'}">${P.del === k ? (mine && !ed ? 'Cancel it?' : 'Delete?') : TRASH}</button>` : ''}</div>`; }).join('') : `<div class="empty">No time off yet.</div>`}</div>
+  </div></div>`);
+}
+const ptoDays = (a, b) => { const out = []; if (!a) return out; const to = b && b > a ? b : a; for (let d = a, n = 0; d <= to && n < 31; n++, d = addDays(a, n)) if (fromKey(d).getDay() % 6 || d === a) out.push(d); return out; };
+async function ptoSend() {
+  const P = S.pt; P.err = !P.from ? 'Pick the first day.' : ptoDays(P.from, P.to).length > 15 ? 'That is more than 3 weeks. Split it into smaller requests.' : '';
+  if (P.err) return ptoSheet(P.who);
+  P.busy = true; ptoSheet(P.who);
+  try { await ptoPost({ op: P.add ? 'add' : 'request', who: P.who, from: P.from, to: P.to, hours: +P.hours, note: P.note.trim() }, P.add ? 'Time off added.' : 'Sent. The office will approve it.');
+    Object.assign(P, { ask: false, add: false, busy: false, note: '', to: '' }); ptoSheet(P.who); render(); }
+  catch (err) { P.busy = false; P.err = err.message; ptoSheet(P.who); }
+}
+async function ptoDecide(keys, op) {
+  const want = String(keys).split(',').map(Number), rows = ptoAll().filter(p => want.includes(p.row)).map(p => ({ row: p.row, who: p.who, date: p.date }));
+  S.pt && (S.pt.del = null);
+  try { await ptoPost({ op, rows }, op === 'approve' ? 'Approved.' : op === 'deny' ? 'Denied.' : op === 'cancel' ? 'Request cancelled.' : 'Deleted.'); }
+  catch (err) { toast(err.message); }
+  if (S.pt && $('#sheet .ptl') && !$('#sheet .ptall')) ptoSheet(S.pt.who); else if ($('#sheet .ptall')) ptoAdmin(); render();
+}
+// Editors: everyone's balance, and requests waiting.
+function ptoAdmin() {
+  S.pt = null; S.ptBack = true;
+  const pend = ptoGroups(ptoPending()), crew = (S.data.crew || []).map(c => c.name);
+  showSheet(`<div class="ov" data-act="ptclose"><div class="sheet ed lpop ptall" role="dialog" aria-modal="true" aria-labelledby="paH">
+    <div class="sh"><h2 id="paH">Time off</h2><button class="done" data-act="ptclose">Done</button></div>
+    <p class="sub">Everyone earns 1 hr of PTO for every 40 hrs worked (Washington paid sick leave). Tap a person to set their balance or add time off.</p>
+    ${pend.length ? `<div class="sec">Waiting for you <span class="ptcount">${pend.length}</span></div><div class="card ptl">${pend.map(ptoReqRow).join('')}</div>` : ''}
+    <div class="sec">PTO balances</div>
+    <div class="card">${crew.map(n => { const b = ptoBal(n) || { bal: 0, pending: 0 }; return `<button class="lr" data-ptwho="${esc(n)}"><span class="ln"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(n)}<small>${b.since ? 'Set ' + fmtDay(b.since, { month: 'short', day: 'numeric' }) : 'Balance not set yet'}${b.pending ? ` · ${hrsH(b.pending)} waiting` : ''}</small></span></span><span class="lh">${hrs(Math.max(0, b.bal))}<small>hrs</small></span></button>`; }).join('')}</div>
+  </div></div>`);
+}
+const ptoReqRow = g => { const k = g.rows.map(r => r.row).join(','), b = ptoBal(g.who);
+  return `<div class="ptr"><i class="av" style="background:${avColor(g.who)}">${esc(g.who[0])}</i><span class="ptd"><b>${esc(first(g.who))}</b> · ${ptoRange(g)}<small>${hrsH(g.hours)}${g.note ? ' · ' + esc(g.note) : ''}${b && g.hours > b.bal + .001 ? ` · <span class="warnt">has ${hrsH(Math.max(0, b.bal))}</span>` : ''}</small></span><button class="pbtn ok" data-ptok="${k}">Approve</button><button class="pbtn" data-ptno="${k}">Deny</button></div>`; };
+// Labor page: requests waiting, and the way in to everyone's balances.
+function ptoLabor(deskMode) {
+  const pend = ptoGroups(ptoPending());
+  if (deskMode) return `<section class="dpan${pend.length ? ' dpto' : ''}"><h2>Time off${pend.length ? ` <span>${pend.length}</span>` : ''}</h2>${pend.length ? `<div class="ptl">${pend.map(ptoReqRow).join('')}</div>` : '<p class="dempty">No requests waiting.</p>'}<button class="drow" data-act="ptadmin">${PLANE}<b>PTO balances</b><span>Set balances, add time off</span></button></section>`;
+  return `<div class="sec">Time off${pend.length ? ` · ${pend.length} waiting` : ''}</div><div class="card">${pend.length ? `<div class="ptl">${pend.map(ptoReqRow).join('')}</div>` : ''}<button class="lr" data-act="ptadmin"><span class="ln">${PLANE}<span>PTO balances<small>Everyone's hours, set balances, add time off</small></span></span></button></div>`;
 }
 // Live timesheet for one person and one week: the payroll report's page, to date, where every line can be fixed.
 // Tap a line to change it, + on a day to add one, arrows for other weeks, the names along the top for other people.
@@ -694,10 +818,12 @@ function timesheet(who, w) {
   const rows = all.filter(e => e.who === n && e.date >= wk && e.date <= end);
   const p = { work: 0, brk: 0, reg: 0, ot: 0, pw: 0, gross: 0 };
   for (const e of rows) { if (!e.out) continue; const s = split.get(e); p.work += spanM(e) / 60; p.brk += (+e.lunch || 0) / 60; p.reg += s.reg; p.ot += s.ot; if (e.type === 'PW') p.pw += s.reg + s.ot; p.gross += (s.reg + s.ot * 1.5) * (+e.rate || 0); }
-  const look = rows.filter(needsLook).length, pay = (S.data.pay || {})[n];
+  const offs = ptoAll().filter(x => x.who === n && x.kind === 'Used' && x.status === 'Approved' && x.date >= wk && x.date <= end), ptoH = offs.reduce((t, x) => t + x.hours, 0);
+  p.gross += ptoH * weekRateOf(n, wk).rate;
+  const look = rows.filter(needsLook).length;
   const range = `${fmtDay(wk, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric', year: 'numeric' })}`;
-  const stat = [[hm(p.reg), 'Regular'], [hm(p.ot), 'Overtime'], [hm(p.reg + p.ot), 'Total paid hours'], [hm(p.brk), 'Unpaid breaks'], [hm(p.pw), 'Prevailing wage hrs'], [money0(p.gross), 'Gross est.']];
-  const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(wk, i)).filter((d, i) => i < 5 || rows.some(e => e.date === d) || T.drafts.some(x => x.date === d));
+  const stat = [[hm(p.reg), 'Regular'], [hm(p.ot), 'Overtime'], [hm(p.reg + p.ot + ptoH), ptoH ? `Total paid, with ${hm(ptoH)} PTO` : 'Total paid hours'], [hm(p.brk), 'Unpaid breaks'], [hm(p.pw), 'Prevailing wage hrs'], [money0(p.gross), 'Gross est.']];
+  const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(wk, i)).filter((d, i) => i < 5 || rows.some(e => e.date === d) || T.drafts.some(x => x.date === d) || offs.some(x => x.date === d));
   const opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
   // One editable line. Saved lines save each change as it's made; a new line saves once it has a job.
   const line = (e, key) => { const j = jobById(e.job) || {}, open = !e.out, bad = (e.row || e.tmp) && needsLook(e), h = e.out ? worked(e) : 0, s = (e.row || e.tmp) && split.get(e);
@@ -713,8 +839,8 @@ function timesheet(who, w) {
       ${copyBtn(e, key)}${j.pw || j.type || j.address || e.flag ? `<div class="tlm">${[String(e.flag || '').startsWith('set:') && `Time set by ${first(e.who)}, tapped at ${time12(e.flag.slice(4))}`, e.flag === 'cap40' && 'Signed out at 40 hrs (overtime is off)', matchNote(e), j.type, stateOf(j.address), e.type === 'PW' && cleanAddr(j.address)].filter(Boolean).map(esc).join(' · ')}</div>` : ''}</div>`; };
   const body = days.map(d => { const rs = rows.filter(e => e.date === d).sort((a, b) => mins(a.in) - mins(b.in)), dr = T.drafts.filter(x => x.date === d), tot = rs.reduce((t, e) => t + worked(e), 0), fut = d > today();
     return `<section class="tday${fut ? ' fut' : ''}"><div class="tdh"><b>${fmtDay(d, { weekday: 'short' })} <span>${+d.slice(5, 7)}/${+d.slice(8)}</span></b>
-      <em>${rs.length ? (tot || rs.every(e => e.out) ? hm(tot) : 'On the clock') : fut ? '' : d === today() ? 'Not signed in yet' : 'No hours'}</em>${fut ? '' : `<button class="tsadd" data-tladd="${d}" aria-label="Add hours on ${fmtDay(d, { weekday: 'long' })}">${PLUS}</button>`}</div>
-      ${rs.map(e => line(e, lineKey(e))).join('')}${dr.map(x => line(x, x.key)).join('')}</section>`; }).join('');
+      <em>${rs.length ? (tot || rs.every(e => e.out) ? hm(tot) : 'On the clock') : offs.some(x => x.date === d) ? 'Time off' : fut ? '' : d === today() ? 'Not signed in yet' : 'No hours'}</em>${fut ? '' : `<button class="tsadd" data-tladd="${d}" aria-label="Add hours on ${fmtDay(d, { weekday: 'long' })}">${PLUS}</button>`}</div>
+      ${rs.map(e => line(e, lineKey(e))).join('')}${dr.map(x => line(x, x.key)).join('')}${offs.filter(x => x.date === d).map(x => `<button class="tpto" data-ptwho="${esc(n)}">${PLANE}<b>PTO · ${hrsH(x.hours)}</b><span>${esc(x.note || 'Paid sick leave')}</span></button>`).join('')}</section>`; }).join('');
   const box = $('#sheet .sheet'), top = box?.scrollTop || 0, foc = document.activeElement?.dataset?.tl;
   T.drawing = true; try { showSheet(`<div class="ov" data-act="tsclose"><div class="sheet ed lpop payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
     <div class="sh"><h2 id="tH">Timesheets</h2><button class="done" data-act="tsclose">Done</button></div>
@@ -970,7 +1096,7 @@ function todayScreen() {
   const colB = (evening ? `<div class="sec">Earlier today</div>` + todayBlock
       : tmrRows.length ? `<div class="sec">Tomorrow · ${tmrLabel}</div>` + tmrRows.map(r => assignCard(r, fmtDay(tmr, { weekday: 'long' }), true)).join('')
       : next ? `<div class="sec">Next up · ${fmtDay(next.d, { weekday: 'short', month: 'short', day: 'numeric' })}</div>` + next.r.map(r => assignCard(r, fmtDay(next.d, { weekday: 'long' }), true)).join('') : '')
-    + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>`;
+    + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>` + ptoCard();
   // Two columns on a computer; on a phone the columns just stack. Office people on a computer also see every crew's day.
   const board = desk() && canEdit() ? crewsToday(all) : '';
   $('#app').innerHTML += `<main class="w lift tcols">${pinCard()}<div class="col">${colA}</div><div class="col">${board}${colB}</div></main>`;
@@ -1724,8 +1850,8 @@ function sideBar() {
   nav.querySelectorAll('button[data-tab]').forEach(b => { b.title = b.textContent.trim(); });
   // Payroll badge: how many people from last week still need a review.
   const lb = nav.querySelector('[data-tab=labor]');
-  if (lb) { const w = addDays(mondayOf(today()), -7), n = S.data ? weekPeople(w).filter(x => !reviewed(w, x)).length : 0; let bd = lb.querySelector('.nbd');
-    if (!n) { bd?.remove(); lb.title = 'Labor'; } else { if (!bd) { lb.insertAdjacentHTML('beforeend', '<i class="nbd"></i>'); bd = lb.querySelector('.nbd'); } bd.textContent = n; lb.title = `Labor · ${n} to review for payroll`; } }
+  if (lb) { const w = addDays(mondayOf(today()), -7), np = S.data ? ptoGroups(ptoPending()).length : 0, n = S.data ? weekPeople(w).filter(x => !reviewed(w, x)).length + np : 0; let bd = lb.querySelector('.nbd');
+    if (!n) { bd?.remove(); lb.title = 'Labor'; } else { if (!bd) { lb.insertAdjacentHTML('beforeend', '<i class="nbd"></i>'); bd = lb.querySelector('.nbd'); } bd.textContent = n; lb.title = `Labor · ${n - np ? `${n - np} to review for payroll` : ''}${n - np && np ? ', ' : ''}${np ? `${np} time-off request${np > 1 ? 's' : ''}` : ''}`; } }
 }
 const setSlim = on => { document.documentElement.classList.toggle('slim', on); const b = $('#tabs .scol'); if (b) { b.title = b.ariaLabel = on ? 'Expand the sidebar' : 'Collapse the sidebar'; } };
 setSlim(store.get('slim') ?? innerWidth < 1240);  // narrow computer windows start with the icon-only sidebar
@@ -1956,6 +2082,19 @@ document.addEventListener('click', e => {
   if (d.act === 'tsprev' || d.act === 'tsnext') return timesheet(null, addDays(S.ts.w, d.act === 'tsprev' ? -7 : 7));
   if (d.act === 'tsnow') return timesheet(null, mondayOf(today()));
   if (d.act === 'tsopen') { S.ts = null; return timesheet(); }
+  if (d.act === 'ptome') { S.pt = null; S.ptBack = false; return ptoSheet(S.me); }
+  if (d.act === 'ptadmin') return ptoAdmin();
+  if (d.act === 'ptback') return ptoAdmin();
+  if (d.act === 'ptclose') { S.pt = null; S.ptBack = false; return closeSheet(); }
+  if (d.act === 'ptask' || d.act === 'ptadd') { Object.assign(S.pt, { ask: d.act === 'ptask', add: d.act === 'ptadd', err: '', from: d.act === 'ptadd' ? today() : addDays(today(), 1), to: '' }); return ptoSheet(S.pt.who); }
+  if (d.act === 'ptcancelform') { Object.assign(S.pt, { ask: false, add: false, err: '' }); return ptoSheet(S.pt.who); }
+  if (d.act === 'ptsend') return ptoSend();
+  if (d.act === 'ptsetsave') { const P = S.pt, v = +String(P.setv).replace(/[^\d.]/g, ''); if (!(v >= 0)) return; P.busy = true; ptoSheet(P.who);
+    return ptoPost({ op: 'setbal', who: P.who, hours: v }, `${first(P.who)}'s balance is ${hrsH(v)}.`).then(() => { P.setv = ''; }).catch(err => toast(err.message)).finally(() => { P.busy = false; ptoSheet(P.who); render(); }); }
+  if (d.ptwho) { S.pt = null; return ptoSheet(d.ptwho); }
+  if (d.ptok) return ptoDecide(d.ptok, 'approve');
+  if (d.ptno) return ptoDecide(d.ptno, 'deny');
+  if (d.ptdel) { const P = S.pt; if (P.del !== d.ptdel) { P.del = d.ptdel; clearTimeout(P.dt); P.dt = setTimeout(() => { if (S.pt === P && P.del === d.ptdel) { P.del = null; ptoSheet(P.who); } }, 3000); return ptoSheet(P.who); } return ptoDecide(d.ptdel, canEdit() ? 'delete' : 'cancel'); }
   if (d.act === 'hadd') { if (!$('#sheet .ov')) S.lsheet = null; return hoursForm(null); }
   if (d.act === 'hclose') { const back = S.hf?.back; S.hf = null; return backTo(back); }
   if (d.act === 'hsave') return hoursSave(false);
@@ -2041,6 +2180,7 @@ const hField = e => { const el = e.target.closest('[data-hf]'); if (!el || !S.hf
   if (e.type === 'change' || k === 'job' || k === 'who') { const pos = el.selectionStart; drawHours(); const n = $(`[data-hf="${k}"]`); if (n && e.type === 'input' && n.setSelectionRange && pos != null) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } } };
 document.addEventListener('change', e => { const el = e.target.closest('[data-wrate]'); if (!el || !S.ts) return; const [who, w] = el.dataset.wrate.split('|'); weekRateSet(who, w, el.value); });
 document.addEventListener('change', e => { const el = e.target.closest('[data-tl]'); if (!el || !S.ts || S.ts.drawing || !el.isConnected) return; const [k, f] = el.dataset.tl.split('|'); tlSave(k, f, el.value); });
+document.addEventListener('input', e => { const el = e.target.closest('[data-pt],[data-ptset]'); if (!el || !S.pt) return; if (el.matches('[data-ptset]')) { const had = S.pt.setv !== ''; S.pt.setv = el.value; if (had !== (el.value !== '')) { const pos = el.selectionStart; ptoSheet(S.pt.who); const n = $('[data-ptset]'); n?.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } return; } S.pt[el.dataset.pt] = el.value; if (el.tagName === 'SELECT' || el.type === 'date') { if (el.dataset.pt === 'from' && S.pt.to && S.pt.to < el.value) S.pt.to = ''; ptoSheet(S.pt.who); } });
 document.addEventListener('input', e => { if (!S.sf) return; if (e.target.matches('[data-sn]')) S.sf.note = e.target.value; else if (e.target.matches('[data-sq2]')) { S.sf.q = e.target.value; const pos = e.target.selectionStart; signSheet(S.sf.mode); const q = $('[data-sq2]'); q.focus(); q.setSelectionRange(pos, pos); } });
 document.addEventListener('change', e => { const el = e.target.closest?.('[data-tpick=sign]'); if (!el || !S.sf) return; const t = parseT(el.value); if (!t || t > nowHM() || t < (el.dataset.tmin || '04:00')) { toast(t > nowHM() ? "Can't sign in for a time that hasn't happened yet." : 'Type a time like 7:00 AM or 7a.'); } else S.sf.at = t; signSheet(S.sf.mode); });
 document.addEventListener('input', hField); document.addEventListener('change', hField);
