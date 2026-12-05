@@ -890,6 +890,35 @@ html.desk .sheet.payw{max-width:1000px !important;width:min(1000px,calc(100vw - 
 .tgh.bad{background:var(--amber);color:var(--amberink);box-shadow:inset 0 0 0 1px var(--amberline)}.tgh svg{width:13px;height:13px}
 .tgt b{font-size:14px}
 @media(max-width:700px){.tgn span{display:none}.tgn .av{width:30px;height:30px}.tgh{min-width:0;width:100%;padding:6px 2px;font-size:12px}.tgt0 td,.tgt0 th{padding-left:2px;padding-right:2px}.tgc small{display:none}}
+/* Person timesheet: same look as Everyone, every line edited in place. */
+.tph{display:flex;align-items:center;gap:10px;margin-bottom:12px}.tph .av{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-weight:800;font-size:16px}
+.tph b{display:block;font-size:17px;font-weight:850}.tph span{display:block;font-size:13px;color:var(--mute)}.tph>div{flex:1}
+.tsv{display:flex !important;align-items:center;gap:4px;color:var(--green2) !important;font-weight:750}
+.tlh,.tl{display:grid;grid-template-columns:minmax(150px,2fr) 128px 128px 76px 60px 100px minmax(100px,1.2fr) 38px;gap:6px;align-items:center}
+.tlh{margin-top:14px;padding:0 8px 6px 12px;border-bottom:1px solid var(--line);font-size:10.5px;font-weight:750;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+.tday{padding:8px 0 4px;border-bottom:1px solid var(--line)}
+.tdh{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 2px}.tdh b{font-size:14px;font-weight:850}.tdh b span{font-weight:600;color:var(--mute)}.tdh em{flex:1;font-style:normal;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.tday.fut{opacity:.45}
+.tl{position:relative;padding:6px 8px 6px 12px;margin:4px 0 6px;border-radius:10px;background:color-mix(in srgb,var(--jc) 10%,var(--card));box-shadow:inset 4px 0 0 var(--jc)}
+.tl.new{box-shadow:inset 4px 0 0 var(--jc),inset 0 0 0 1px var(--line)}
+.tl.bad{background:var(--amber);box-shadow:inset 4px 0 0 #d97706,inset 0 0 0 1px var(--amberline)}
+.tl label{display:block;min-width:0}.tlk{display:none}
+.tl select,.tl input{width:100%;height:38px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;padding:0 8px;font-variant-numeric:tabular-nums}
+.tl select:focus,.tl input:focus{outline:2px solid var(--green2);outline-offset:-1px}
+.tlj select{font-weight:750}
+.tl .amt.sm{width:auto;display:flex;align-items:center;height:38px;border:1px solid var(--line);border-radius:9px;background:var(--card);padding-left:8px}.tl .amt.sm input{border:0;height:36px;padding-left:2px;background:none}.tl .amt.sm i{font-style:normal;color:var(--mute)}
+.tlt{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.tlt .tson{font-size:13px;gap:4px}.tlt b{font-size:15px;font-weight:850}.tlt small{display:block;font-size:11px;color:var(--amberink);font-weight:700}
+.tlx{width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:9px;background:none;color:var(--mute);cursor:pointer;font:inherit;font-size:11px;font-weight:800}
+.tlx:hover{background:color-mix(in srgb,var(--ink) 7%,transparent)}.tlx.arm{width:auto;padding:0 8px;background:#c2410c;color:#fff;justify-self:end;white-space:nowrap}
+.tlm{grid-column:1/-1;font-size:12px;color:var(--mute);margin:-1px 0 1px 2px}
+.tl.bad .tln input::placeholder{color:var(--amberink);opacity:1}
+@media(max-width:860px){.tlh{display:none}
+  .tl{grid-template-columns:1fr 1fr 1fr;gap:8px 8px;padding:10px 10px 10px 14px}
+  .tlk{display:block;font-size:11px;font-weight:750;color:var(--mute);margin:0 0 3px 2px}
+  .tlx{position:absolute;top:12px;right:6px}.tl .tlj{grid-column:1/-1;padding-right:104px}.tl .tlj .tlk{display:none}
+  .tlt{position:absolute;top:12px;right:46px;height:42px;display:flex;flex-direction:column;justify-content:center;align-items:flex-end}.tlt .tlk{display:none}.tlt b{font-size:17px}
+  .tlp{grid-column:1/2}.tln{grid-column:2/4}
+  .tl select,.tl input{font-size:16px;height:42px}.tl .amt.sm{height:42px}.tl .amt.sm input{height:40px}}
 .tsw>*{flex:none;grid-column:1/-1}
 .tsw .wk b{color:var(--ink)}.tsw .wk .mt{color:var(--mute)}.tsw .wk .jt{color:var(--green2)}
 .tsw .wk button:not(.jt){border:1px solid var(--line);background:var(--soft);color:var(--ink);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}

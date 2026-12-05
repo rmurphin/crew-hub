@@ -571,50 +571,90 @@ function tsPeople() {
   return [...set].filter(Boolean).sort((a, b) => a.localeCompare(b));
 }
 function timesheet(who, w) {
-  const T = S.ts ||= {}; if (who) T.who = who; if (w) T.w = w;
-  T.w ||= mondayOf(today());
+  const T = S.ts ||= {}; if (who) { if (who !== T.who) T.drafts = []; T.who = who; } if (w) { T.w = w; T.drafts = []; }
+  T.w ||= mondayOf(today()); T.drafts ||= [];
   if (!T.who) return tsWeek();
   S.lsheet = 'ts|' + T.who;
-  const n = T.who, wk = T.w, end = addDays(wk, 6), now = mondayOf(today()) === wk, all = S.data.hours || [], split = otSplit(all);
+  const n = T.who, wk = T.w, end = addDays(wk, 6), now = mondayOf(today()) === wk, all = S.data.hours || [], split = otSplit(all), jobs = S.data.jobs || [];
   const rows = all.filter(e => e.who === n && e.date >= wk && e.date <= end);
   const p = { work: 0, brk: 0, reg: 0, ot: 0, pw: 0, gross: 0 };
   for (const e of rows) { if (!e.out) continue; const s = split.get(e); p.work += spanM(e) / 60; p.brk += (+e.lunch || 0) / 60; p.reg += s.reg; p.ot += s.ot; if (e.type === 'PW') p.pw += s.reg + s.ot; p.gross += (s.reg + s.ot * 1.5) * (+e.rate || 0); }
   const look = rows.filter(needsLook).length, pay = (S.data.pay || {})[n];
   const range = `${fmtDay(wk, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric', year: 'numeric' })}`;
-  const stat = [[hm(p.work), 'Work hours'], [hm(p.reg + p.ot), 'Total paid hours'], [hm(p.reg), 'Regular'], [hm(p.ot), 'Overtime'], [hm(p.brk), 'Unpaid breaks'], [hm(p.pw), 'Prevailing wage hrs'], [money0(p.gross), 'Gross est.']];
-  const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(wk, i)).filter((d, i) => i < 5 || rows.some(e => e.date === d));
-  const addB = d => d <= today() ? `<button class="tsadd" data-hadd="${d}" aria-label="Add hours on ${fmtDay(d, { weekday: 'long' })}">${PLUS}</button>` : '';
-  const body = days.map(d => { const rs = rows.filter(e => e.date === d).sort((a, b) => mins(a.in) - mins(b.in)), dl = fmtDay(d, { weekday: 'short' }) + ' ' + (+d.slice(5, 7)) + '/' + (+d.slice(8));
-    if (!rs.length) return `<tr class="nd${d > today() ? ' fut' : ''}"><td>${dl}${addB(d)}</td><td colspan="8">${d > today() ? '' : d === today() ? 'Not signed in yet' : 'No hours'}</td></tr>`;
-    const tot = rs.reduce((t, e) => t + worked(e), 0);
-    return rs.map((e, i) => { const j = jobById(e.job) || {}, pw = e.type === 'PW', bad = needsLook(e);
-      return `<tr class="jr ts${i ? ' cont' : ''}${bad ? ' bad' : ''}" data-hrow="${e.row}" style="--jc:${jobColor(e.job)}">${i ? '' : `<td rowspan="${rs.length}">${dl}<small>${tot || rs.every(e => e.out) ? 'Day total ' + hm(tot) : 'On the clock'}</small>${addB(d)}</td>`}
-        <td class="jcell"><i class="jsw"></i>${esc(j.name || e.job)}<small>${esc(e.job)}</small></td>
-        <td>${time12(e.in)}</td><td>${e.out ? time12(e.out) + (e.flag === 'auto' ? '<small class="wn">Auto 7 PM</small>' : '') : `<span class="tson"><i class="cdot"></i>On the clock</span>`}</td>
-        <td>${e.out ? hm(worked(e)) : `<span data-tick="${e.in}">${dur(spanM(e))}</span>`}${e.lunch ? `<small>−${e.lunch}m lunch</small>` : ''}</td>
-        <td>${pw ? `<b>Yes</b><small>${usd(e.rate)}/hr</small>` : 'No'}</td><td>${esc(j.type || '–')}</td><td>${esc(stateOf(j.address) || '–')}</td>
-        <td class="ad">${esc(e.note || '') || '–'}<button class="tsed" data-hrow="${e.row}" aria-label="Fix ${esc(fmtDay(d, { weekday: 'long' }))} at ${esc(j.name || e.job)}">${PENCIL}</button></td></tr>`; }).join(''); }).join('');
-  // Phones get the same lines as cards, one day at a time; the full table is for wider screens.
-  const mob = days.map(d => { const rs = rows.filter(e => e.date === d).sort((a, b) => mins(a.in) - mins(b.in)), tot = rs.reduce((t, e) => t + worked(e), 0);
-    return `<div class="tmd${d > today() ? ' fut' : ''}"><div class="tmh"><b>${fmtDay(d, { weekday: 'short', month: 'numeric', day: 'numeric' })}</b><span>${rs.length ? (tot || rs.every(e => e.out) ? 'Day total ' + hm(tot) : 'On the clock') : d > today() ? '' : d === today() ? 'Not signed in yet' : 'No hours'}</span>${addB(d)}</div>
-      ${rs.map(e => { const j = jobById(e.job) || {}, pw = e.type === 'PW';
-        return `<button class="tme${needsLook(e) ? ' bad' : ''}" data-hrow="${e.row}" style="--jc:${jobColor(e.job)}"><span class="tmj"><b>${esc(j.name || e.job)}</b><small>${time12(e.in)} – ${e.out ? time12(e.out) : 'still in'}${e.lunch ? ` · −${e.lunch}m lunch` : ''}</small>
-          <small>${pw ? `<b class="pwy">PW ${usd(e.rate)}/hr</b> · ` : ''}${esc(j.type || 'No job type')}${stateOf(j.address) ? ' · ' + esc(stateOf(j.address)) : ''}</small>${e.flag === 'auto' ? '<small class="wn">Forgot to sign out. Closed at 7 PM.</small>' : ''}${e.note ? `<small class="nt">${esc(e.note)}</small>` : ''}</span>
-          <span class="tmt">${e.out ? hm(worked(e)) : `<span class="tson"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span>`}${PENCIL}</span></button>`; }).join('')}</div>`; }).join('');
-  showSheet(`<div class="ov" data-act="tsclose"><div class="sheet ed payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
+  const stat = [[hm(p.reg), 'Regular'], [hm(p.ot), 'Overtime'], [hm(p.reg + p.ot), 'Total paid hours'], [hm(p.brk), 'Unpaid breaks'], [hm(p.pw), 'Prevailing wage hrs'], [money0(p.gross), 'Gross est.']];
+  const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(wk, i)).filter((d, i) => i < 5 || rows.some(e => e.date === d) || T.drafts.some(x => x.date === d));
+  const opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
+  // One editable line. Saved lines save each change as it's made; a new line saves once it has a job.
+  const line = (e, key) => { const j = jobById(e.job) || {}, open = !e.out, bad = e.row && needsLook(e), h = e.out ? worked(e) : 0, s = e.row && split.get(e);
+    return `<div class="tl${bad ? ' bad' : ''}${e.row ? '' : ' new'}" style="--jc:${e.job ? jobColor(e.job) : 'var(--line)'}">
+      <label class="tlj"><span class="tlk">Job</span><select data-tl="${key}|job" aria-label="Job">${e.row ? '' : opt('', 'Pick a job', !e.job)}${jobs.map(x => opt(x.id, x.name, x.id === e.job)).join('')}</select></label>
+      <label><span class="tlk">In</span><input type="time" data-tl="${key}|in" value="${e.in || ''}" aria-label="Signed in"></label>
+      <label><span class="tlk">Out</span><input type="time" data-tl="${key}|out" value="${e.out || ''}" aria-label="Signed out"></label>
+      <label><span class="tlk">Lunch</span><select data-tl="${key}|lunch" aria-label="Unpaid lunch">${[0, 15, 30, 45, 60].map(m => opt(String(m), m ? m + 'm' : 'None', +m === (+e.lunch || 0))).join('')}</select></label>
+      <div class="tlt"><span class="tlk">Total</span>${open && e.row ? `<span class="tson"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span>` : `<b>${e.out ? hm(h) : '–'}</b>`}${s?.ot ? `<small>${hm(s.ot)} OT</small>` : ''}</div>
+      <label class="tlp"><span class="tlk">${e.type === 'PW' ? 'PW rate' : 'Rate'}</span><span class="amt sm"><i>$</i><input data-tl="${key}|rate" inputmode="decimal" value="${e.rate ? (+e.rate).toFixed(2) : ''}" placeholder="0.00" aria-label="Rate per hour" autocomplete="off"></span></label>
+      <label class="tln"><span class="tlk">Note</span><input data-tl="${key}|note" value="${esc(e.note || '')}" placeholder="${bad ? (e.flag === 'auto' ? 'Forgot to sign out. Closed at 7 PM.' : 'Still signed in. Set the sign-out.') : 'Add a note'}" autocomplete="off" aria-label="Manager note"></label>
+      <button class="tlx${T.del === key ? ' arm' : ''}" data-tldel="${key}" aria-label="${T.del === key ? 'Tap again to delete' : 'Delete this line'}" title="Delete">${T.del === key ? 'Delete?' : TRASH}</button>
+      ${j.pw || j.type || j.address ? `<div class="tlm">${[j.type, stateOf(j.address), e.type === 'PW' && cleanAddr(j.address)].filter(Boolean).map(esc).join(' · ')}</div>` : ''}</div>`; };
+  const body = days.map(d => { const rs = rows.filter(e => e.date === d).sort((a, b) => mins(a.in) - mins(b.in)), dr = T.drafts.filter(x => x.date === d), tot = rs.reduce((t, e) => t + worked(e), 0), fut = d > today();
+    return `<section class="tday${fut ? ' fut' : ''}"><div class="tdh"><b>${fmtDay(d, { weekday: 'short' })} <span>${+d.slice(5, 7)}/${+d.slice(8)}</span></b>
+      <em>${rs.length ? (tot || rs.every(e => e.out) ? hm(tot) : 'On the clock') : fut ? '' : d === today() ? 'Not signed in yet' : 'No hours'}</em>${fut ? '' : `<button class="tsadd" data-tladd="${d}" aria-label="Add hours on ${fmtDay(d, { weekday: 'long' })}">${PLUS}</button>`}</div>
+      ${rs.map(e => line(e, e.row)).join('')}${dr.map(x => line(x, x.key)).join('')}</section>`; }).join('');
+  const box = $('#sheet .sheet'), top = box?.scrollTop || 0, foc = document.activeElement?.dataset?.tl;
+  T.drawing = true; try { showSheet(`<div class="ov" data-act="tsclose"><div class="sheet ed payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
     <div class="sh"><h2 id="tH">Timesheets</h2><button class="done" data-act="tsclose">Done</button></div>
     <div class="tsp" role="tablist" aria-label="Person"><button role="tab" aria-selected="false" data-tsw="">${PEOPLE_I}Everyone</button>${tsPeople().map(x => `<button role="tab" aria-selected="${x === n}" data-tsw="${esc(x)}"><i class="av" style="background:${avColor(x)}">${esc(x[0])}</i>${esc(first(x))}</button>`).join('')}</div>
     <div class="wk tswk"><button data-act="tsprev" aria-label="Previous week">${L}</button><b>${range}<br>${now ? '<span class="mt">This week, to date</span>' : '<button class="jt" data-act="tsnow">Back to this week</button>'}</b><button data-act="tsnext" aria-label="Next week"${now ? ' disabled' : ''}>${R}</button></div>
-    ${look ? `<p class="hint warnh">${WARN}<span>${look} line${look > 1 ? 's need' : ' needs'} a real sign-out time. Tap ${look > 1 ? 'them' : 'it'} to fix.</span></p>` : ''}
-    <div class="payrep tsr"><section class="prp"><div class="prh"><div><b>${esc(n)}</b><span>Timesheet · ${pay ? usd(pay) + '/hr regular' : 'no pay rate set'}</span></div><div class="prr"><b>${range}</b><span>${now ? 'Live, to date' : 'MP Northwest'}</span></div></div>
-      <div class="prst">${stat.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
-      ${rows.length ? `<div class="prk">${[...new Set(rows.map(e => e.job))].map(id => `<span style="--jc:${jobColor(id)}"><i class="jsw"></i>${esc(jobById(id)?.name || id)} <b>${hm(rows.filter(e => e.job === id).reduce((t, e) => t + worked(e), 0))}</b></span>`).join('')}</div>` : ''}
-      <div class="tsm">${mob}</div><div class="prw tst"><table class="prt prd tsd"><thead><tr><th>Day</th><th>Job</th><th>Clock in</th><th>Clock out</th><th>Total</th><th>Prevailing</th><th>Job type</th><th>State</th><th>Manager notes</th></tr></thead><tbody>${body}</tbody></table></div></section></div>
-    <p class="tsn">Tap any line to change the times, job, lunch, rate or note. Changes show up in the payroll report right away.</p>
-    <div class="btns one"><button class="btn" data-hadd="${now ? today() : addDays(wk, 4)}">${PLUS}Add hours for ${esc(first(n))}</button></div>
-  </div></div>`);
+    ${look ? `<p class="hint warnh">${WARN}<span>${look} line${look > 1 ? 's need' : ' needs'} a real sign-out time. It's marked in yellow below.</span></p>` : ''}
+    <div class="payrep tsr tgw"><div class="tph"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><div><b>${esc(n)}</b><span>${pay ? usd(pay) + '/hr regular' : 'No pay rate set'} · ${now ? 'live, to date' : range}</span></div><span class="tsv" aria-live="polite">${T.saved ? `${CHECK}Saved` : ''}</span></div>
+      <div class="prst tgs">${stat.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+      <div class="tlh" aria-hidden="true"><span>Job</span><span>In</span><span>Out</span><span>Lunch</span><span>Total</span><span>Rate</span><span>Note</span><span></span></div>
+      ${body}</div>
+    <p class="tsn">Changes save as you make them. Prevailing wage and the rate come from the job, and you can change a line's rate here.</p>
+  </div></div>`); } finally { T.drawing = false; }
+  const nb = $('#sheet .sheet'); if (nb && top) nb.scrollTop = top;
+  if (foc) $(`[data-tl="${foc}"]`)?.focus();
+}
+// Save one changed field. A new line waits until it has a job, then it's added.
+async function tlSave(key, field, val) {
+  const T = S.ts, d = T.drafts.find(x => x.key === key), e = d || (S.data.hours || []).find(x => x.row === +key);
+  if (!e) return;
+  const v = { who: e.who, job: e.job, date: e.date, in: e.in, out: e.out || '', lunch: String(e.lunch || 0), type: e.type, rate: e.rate ? String(e.rate) : '', note: e.note || '', [field]: val };
+  if (field === 'job') { const r = rateFor(v.who, v.job); v.type = r.type; v.rate = String(r.rate || ''); }
+  if (d) { Object.assign(d, v); if (!d.job) return timesheet(); }
+  const err = hoursCheck(v); if (err) { toast(err); return timesheet(); }
+  const body = { u: S.key, action: 'hours', op: d ? 'add' : 'update', row: d ? null : e.row, item: { ...v, lunch: +v.lunch || 0, rate: +v.rate || 0, flag: field === 'out' || field === 'in' ? '' : (e.flag || '') } };
+  try {
+    const res = (__PREVIEW__ || DEMO) ? previewHours(body) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
+    if (!res.ok) throw new Error(res.error || 'Could not save.');
+    if (d) T.drafts = T.drafts.filter(x => x !== d);
+    if (!(__PREVIEW__ || DEMO)) await load();
+    T.saved = true; clearTimeout(T.st); T.st = setTimeout(() => { T.saved = false; $('.tsv') && ($('.tsv').innerHTML = ''); }, 2200);
+    setTimeout(timesheet);  // after the tap or Tab lands, so the next field keeps focus
+  } catch (x) { toast(x.message || 'Could not save. Check your signal.'); timesheet(); }
+}
+async function tlDelete(key) {
+  const T = S.ts; if (T.del !== key) { T.del = key; clearTimeout(T.dt); T.dt = setTimeout(() => { if (T.del === key) { T.del = null; timesheet(); } }, 3000); return timesheet(); }
+  T.del = null;
+  if (String(key).startsWith('d')) { T.drafts = T.drafts.filter(x => x.key !== key); return timesheet(); }
+  const body = { u: S.key, action: 'hours', op: 'delete', row: +key };
+  try {
+    const res = (__PREVIEW__ || DEMO) ? previewHours(body) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
+    if (!res.ok) throw new Error(res.error || 'Could not delete.');
+    if (!(__PREVIEW__ || DEMO)) await load();
+    toast('Line deleted.'); timesheet();
+  } catch (x) { toast(x.message || 'Could not delete.'); }
+}
+function tlAdd(date) {
+  const T = S.ts, r = rules(), same = (S.data.hours || []).filter(e => e.who === T.who).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const job = rowsOn(date).find(x => x.job && (x.crew || []).includes(T.who))?.job || same?.job || '';
+  const rr = job ? rateFor(T.who, job) : { type: 'Reg', rate: '' };
+  T.drafts.push({ key: 'd' + Date.now(), who: T.who, date, job, in: '07:00', out: date < today() ? '15:30' : '', lunch: r.lunch, type: rr.type, rate: rr.rate, note: '' });
+  if (job) { const x = T.drafts[T.drafts.length - 1]; return tlSave(x.key, 'job', job); }
+  timesheet();
 }
 // Everyone's week at a glance: a row per person, each day's paid hours, darker the longer the day. Tap a row to open that timesheet.
+const TRASH = I('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', 17), CHECK = I('<path d="M5 12.5l4.5 4.5L19 7"/>', 16);
 const PEOPLE_I = I('<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14c2.4.1 4 1.6 4.5 4.5"/>', 18);
 function tsWeek() {
   const T = S.ts, wk = T.w, end = addDays(wk, 6), now = mondayOf(today()) === wk, all = S.data.hours || [], split = otSplit(all);
@@ -1618,6 +1658,8 @@ document.addEventListener('click', e => {
   if (d.rfot && S.rf) { S.rf.ot = d.rfot === '1' ? 'true' : 'false'; return ratesForm(); }
   if (d.hadd) { S.hdate = d.hadd; const r = hoursForm(null); S.hdate = null; return r; }
   if (d.act === 'tsclose') { S.lsheet = null; S.ts = null; return closeSheet(); }
+  if (d.tladd) return tlAdd(d.tladd);
+  if (d.tldel) return tlDelete(d.tldel);
   if (d.tsw !== undefined) { if (!d.tsw) { S.ts.who = null; return tsWeek(); } return timesheet(d.tsw); }
   if (d.act === 'tsprev' || d.act === 'tsnext') return timesheet(null, addDays(S.ts.w, d.act === 'tsprev' ? -7 : 7));
   if (d.act === 'tsnow') return timesheet(null, mondayOf(today()));
@@ -1704,6 +1746,7 @@ document.addEventListener('input', fField);
 const hField = e => { const el = e.target.closest('[data-hf]'); if (!el || !S.hf) return; const k = el.dataset.hf, v = S.hf.v; v[k] = el.value; S.hf.del = false; S.hf.err = '';
   if (k === 'job' || k === 'who') { const r = rateFor(v.who, v.job); v.type = r.type; v.rate = r.rate ? String(r.rate) : v.rate; }
   if (e.type === 'change' || k === 'job' || k === 'who') { const pos = el.selectionStart; drawHours(); const n = $(`[data-hf="${k}"]`); if (n && e.type === 'input' && n.setSelectionRange && pos != null) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } } };
+document.addEventListener('change', e => { const el = e.target.closest('[data-tl]'); if (!el || !S.ts || S.ts.drawing || !el.isConnected) return; const [k, f] = el.dataset.tl.split('|'); tlSave(k, f, el.value); });
 document.addEventListener('input', hField); document.addEventListener('change', hField);
 document.addEventListener('input', e => { const el = e.target.closest('[data-rf]'); if (!el || !S.rf) return; const [k, key] = el.dataset.rf.split('|'); if (key) S.rf[k][key] = el.value; else S.rf[k] = el.value; S.rf.err = ''; });
 document.addEventListener('change', e => { const el = e.target.closest('select[data-rf]'); if (el && S.rf) { S.rf[el.dataset.rf.split('|')[0]] = el.value; } });
