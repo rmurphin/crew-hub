@@ -934,7 +934,13 @@ main.dlab{padding:20px 0 40px}
 .sgsum{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;background:var(--soft)}.sgsum span{display:flex;align-items:center;gap:8px}.sgsum .jsw{width:10px;height:10px;border-radius:3px;background:var(--jc)}.sgsum small{color:var(--mute);font-size:13px}
 .fl .opt{font-weight:500;color:var(--mute);font-size:12px;margin-left:4px}
 html.desk .sheet.sgn>*{grid-column:1/-1}
-.sheet.sgn>*{flex:none}.sgn .fl input{width:100%}
+.sheet.sgn>*{flex:none}.sgn .fl{display:flex;flex-direction:column}.sgn .fl input{width:100%;box-sizing:border-box}
+.crec{flex-basis:100%;list-style:none;margin:4px 0 0;padding:8px 0 0;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.crec li{display:flex;align-items:center;gap:10px;font-size:14px}.crec .jsw{flex:none;width:10px;height:10px;border-radius:3px;background:var(--jc)}
+.crec li>span{flex:1;min-width:0}.crec b{display:block;font-size:14px !important;font-weight:750 !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.crec small{font-size:12.5px !important}
+.crec em{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums;opacity:1 !important}
+.clk.done{flex-wrap:wrap}
+.sgt{font-weight:750 !important}.sgtn{align-self:end;font-size:13px;color:var(--mute);padding-bottom:4px}.sgtn b{color:var(--amberink);font-weight:750}.sgtn .sgnw{display:inline;margin-left:6px;border:0;background:none;color:var(--green2);font:inherit;font-weight:750;text-decoration:underline;cursor:pointer;padding:0}
 /* Timesheets live in the app, so they follow its theme (the printed report stays white paper). */
 .payw .payrep.tsr{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);border-radius:18px}
 .tsr .prh{border-bottom-color:var(--ink)}.tsr .prh span,.tsr .prt th,.tsr .prt td small,.tsr .prst span,.tsr .prk,.tmh span{color:var(--mute)}

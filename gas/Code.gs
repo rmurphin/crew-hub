@@ -682,8 +682,14 @@ function saveClock_(b, data, me) {
       closeOut_(open, now, rules, data.hours); sh.getRange(open.row, 1, 1, head.length).setValues([hoursRow_(open, head, me)]);
       onEdit(); return { ok: true, entry: open };
     }
-    if (open) { closeOut_(open, now, rules, data.hours); sh.getRange(open.row, 1, 1, head.length).setValues([hoursRow_(open, head, me)]); }
-    var r = rateFor_(data, me, job.id), e = { date: today, job: job.id, who: me, 'in': now, out: '', lunch: 0, type: r.type, rate: r.rate, note: String(b.note || '').slice(0, 200), flag: '' };
+    // Forgot to tap at the start: the person can set an earlier time today. It's kept, and flagged so the office sees it.
+    var at = now, flag = '';
+    if (/^\d{2}:\d{2}$/.test(b.at || '') && b.at < now) {
+      if (b.at < '04:00' || (open && b.at < open['in'])) return { ok: false, error: 'That time is too early. Pick a later one.' };
+      at = b.at; flag = 'set:' + now;
+    }
+    if (open) { closeOut_(open, at, rules, data.hours); sh.getRange(open.row, 1, 1, head.length).setValues([hoursRow_(open, head, me)]); }
+    var r = rateFor_(data, me, job.id), e = { date: today, job: job.id, who: me, 'in': at, out: '', lunch: 0, type: r.type, rate: r.rate, note: String(b.note || '').slice(0, 200), flag: flag };
     sh.appendRow(hoursRow_(e, head, me)); e.row = sh.getLastRow();
     onEdit(); return { ok: true, entry: e };
   } finally { lock.releaseLock(); }
