@@ -575,7 +575,7 @@ function daySection(d, rows) {
 }
 // Each job keeps one color everywhere on the calendar (bars, legend, day list). Mid tones read on light and dark.
 // Same list and order as the sheet script, which gives every job its own color once and saves it (Jobs tab, App color).
-const PALETTE = ['#22a861', '#2f7be0', '#eba312', '#ec5b37', '#8b5cf6', '#0ea5a5', '#e0418f', '#7fae12', '#b5793a', '#4f6bd8', '#1f4e9c', '#6b7a8f'];
+const PALETTE = ['#22a861', '#2f7be0', '#eba312', '#ec5b37', '#8b5cf6', '#0ea5a5', '#e0418f', '#7fae12', '#b5793a', '#4f6bd8', '#1f4e9c', '#6b7a8f', '#821717', '#824417', '#826717', '#678217', '#3b8217', '#17823b', '#178270', '#176782', '#174482', '#201782', '#551782', '#821770', '#da6262', '#da9462', '#dabc62', '#bcda62', '#8ada62', '#62da8a', '#62dac6', '#62bcda', '#6294da', '#6c62da', '#a862da', '#da62c6', '#914646', '#916546', '#917e46', '#7e9146', '#5f9146', '#46915f', '#469184', '#467e91', '#466591', '#4c4691', '#714691', '#914684'];
 const jobColor = id => { const c = jobById(id)?.color; if (c) return c; const ids = [...new Set((S.data?.schedule || []).filter(r => r.job).map(r => r.job))].sort(); const i = ids.indexOf(id); return i < 0 ? '#8a938c' : PALETTE[i % PALETTE.length]; };
 function calScreen() {
   const m0 = S.month, first = fromKey(m0), start = mondayOf(m0), mm = m0.slice(0, 7);

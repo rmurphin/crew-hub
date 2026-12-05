@@ -756,7 +756,7 @@ function installLaborTriggers() {
 /* Every job gets its own color in the app (calendar, Labor page, payroll report). A job without one gets the
    palette color fewest open jobs are using, saved to the Jobs tab's App color column so it never changes on its own.
    The first time, jobs keep the colors they already had (scheduled jobs in job-number order). Same list as the app. */
-var JOB_PALETTE = ['#22a861', '#2f7be0', '#eba312', '#ec5b37', '#8b5cf6', '#0ea5a5', '#e0418f', '#7fae12', '#b5793a', '#4f6bd8', '#1f4e9c', '#6b7a8f'];
+var JOB_PALETTE = ['#22a861', '#2f7be0', '#eba312', '#ec5b37', '#8b5cf6', '#0ea5a5', '#e0418f', '#7fae12', '#b5793a', '#4f6bd8', '#1f4e9c', '#6b7a8f', '#821717', '#824417', '#826717', '#678217', '#3b8217', '#17823b', '#178270', '#176782', '#174482', '#201782', '#551782', '#821770', '#da6262', '#da9462', '#dabc62', '#bcda62', '#8ada62', '#62da8a', '#62dac6', '#62bcda', '#6294da', '#6c62da', '#a862da', '#da62c6', '#914646', '#916546', '#917e46', '#7e9146', '#5f9146', '#46915f', '#469184', '#467e91', '#466591', '#4c4691', '#714691', '#914684'];
 function jobColors_(ss, jobs, schedule) {
   var missing = jobs.filter(function (j) { return !j.color; });
   if (!missing.length) return;
