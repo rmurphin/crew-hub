@@ -393,12 +393,13 @@ function laborScreen() {
       ${rules().burden ? `<p class="lnote">Includes a ${rules().burden}% markup for payroll taxes and insurance.</p>` : ''}</div>
     ${fix.length ? `<div class="sec">Needs a look</div><div class="card lfix">${fix.map(e => `<button class="lr warn" data-hrow="${e.row}"><span class="ln">${WARN}<span>${esc(first(e.who))} · ${fmtDay(e.date, { weekday: 'short', month: 'short', day: 'numeric' })}<small>${e.flag === 'auto' ? `Forgot to sign out. Closed at ${time12(e.out)}.` : 'Still signed in from an earlier day.'} ${esc(jobById(e.job)?.name || e.job)}</small></span></span><em>Fix</em></button>`).join('')}</div>` : ''}
     ${thisMonth && live.length ? `<div class="sec">On the clock now</div><div class="card">${live.map(e => `<button class="lr" data-hrow="${e.row}"><span class="ln"><i class="av" style="background:${avColor(e.who)}">${esc(e.who[0])}</i><span>${esc(first(e.who))}<small>${jdot(e.job)}${esc(jobById(e.job)?.name || e.job)} · since ${time12(e.in)}</small></span></span><span class="lh live"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span></button>`).join('')}</div>` : ''}
+    <button class="btn lrb tsb" data-act="tsopen">${PENCIL}Edit timesheets</button>
     <div class="sec">Payroll reports</div>${payList}
     <button class="btn lrb" data-act="lrates">${DOLLAR}Pay rates and rules</button></div><div class="col">
     <div class="sec">By job</div><div class="card">${Object.keys(jobs).length ? Object.entries(jobs).sort((a, b) => b[1].c - a[1].c).map(([id, v]) => { const j = jobById(id);
       return row(`data-lsheet="job|${id}"`, jdot(id).replace('class="sw"', 'class="sw big"'), esc(j?.name || id), j?.pw ? `<span class="pill pwp">PW ${usd(j.pw.rate)}/hr</span>` : 'Regular', v.h, v.c); }).join('') : '<div class="empty">No hours yet this month.</div>'}</div>
     <div class="sec">By person</div><div class="card">${Object.keys(ppl).length ? Object.entries(ppl).sort((a, b) => b[1].h - a[1].h).map(([n, v]) =>
-      row(`data-lsheet="who|${esc(n)}"`, `<i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>`, esc(n), [(S.data.pay || {})[n] ? usd(S.data.pay[n]) + '/hr' : 'No pay rate yet', v.pw && hrs(v.pw) + ' PW', v.ot && hrs(v.ot) + ' OT'].filter(Boolean).join(' · '), v.h, v.c)).join('') : '<div class="empty">No hours yet this month.</div>'}</div>
+      row(`data-tsp="${esc(n)}"`, `<i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>`, esc(n), [(S.data.pay || {})[n] ? usd(S.data.pay[n]) + '/hr' : 'No pay rate yet', v.pw && hrs(v.pw) + ' PW', v.ot && hrs(v.ot) + ' OT'].filter(Boolean).join(' · '), v.h, v.c)).join('') : '<div class="empty">No hours yet this month.</div>'}</div>
   </div></main>`;
 }
 // A list of entries for one job or one person this month, each one tappable to fix.
@@ -420,7 +421,7 @@ function laborList(kind, key) {
 function hoursForm(e) {
   const pre = S.lsheet ? S.lsheet.split('|') : [], r = rules();
   const v = e ? { ...e, lunch: String(e.lunch || 0), rate: e.rate ? (+e.rate).toFixed(2) : '' }
-    : { who: pre[0] === 'who' ? pre[1] : '', job: pre[0] === 'job' ? pre[1] : '', date: today(), in: '07:00', out: '15:30', lunch: String(r.lunch), type: 'Reg', rate: '', note: '' };
+    : { who: pre[0] === 'who' || pre[0] === 'ts' ? pre[1] : '', job: pre[0] === 'job' ? pre[1] : '', date: S.hdate || today(), in: '07:00', out: '15:30', lunch: String(r.lunch), type: 'Reg', rate: '', note: '' };
   if (!e && v.job) Object.assign(v, rateFor(v.who, v.job), { rate: String(rateFor(v.who, v.job).rate || '') });
   S.hf = { row: e?.row || null, v, del: false, busy: false, err: '', back: S.lsheet };
   drawHours();
@@ -467,7 +468,7 @@ async function hoursSave(del) {
     if (!res.ok) throw new Error(res.error || 'Could not save.');
     S.hf = null;
     if (__PREVIEW__ || DEMO) render(); else await load();
-    if (f.back) laborList(...f.back.split('|')); else closeSheet();
+    backTo(f.back);
     buzz(); toast(del ? 'Deleted.' : 'Hours saved.');
   } catch (err) { f.busy = false; f.err = !navigator.onLine ? 'No signal. Nothing was saved, try again when you have service.' : err.message; drawHours(); }
 }
@@ -562,6 +563,57 @@ function payReport(w) {
     <p class="empty" style="margin:2px 0 0;font-size:13px;text-align:center">One page for the summary, then one per person.</p>
   </div></div>`);
 }
+// Live timesheet for one person and one week: the payroll report's page, to date, where every line can be fixed.
+// Tap a line to change it, + on a day to add one, arrows for other weeks, the names along the top for other people.
+function tsPeople() {
+  const set = new Set((S.data.crew || []).map(c => c.name));
+  for (const e of S.data.hours || []) set.add(e.who);
+  return [...set].filter(Boolean).sort((a, b) => a.localeCompare(b));
+}
+function timesheet(who, w) {
+  const T = S.ts ||= {}; if (who) T.who = who; if (w) T.w = w;
+  T.w ||= mondayOf(today()); T.who ||= tsPeople()[0] || '';
+  S.lsheet = 'ts|' + T.who;
+  const n = T.who, wk = T.w, end = addDays(wk, 6), now = mondayOf(today()) === wk, all = S.data.hours || [], split = otSplit(all);
+  const rows = all.filter(e => e.who === n && e.date >= wk && e.date <= end);
+  const p = { work: 0, brk: 0, reg: 0, ot: 0, pw: 0, gross: 0 };
+  for (const e of rows) { if (!e.out) continue; const s = split.get(e); p.work += spanM(e) / 60; p.brk += (+e.lunch || 0) / 60; p.reg += s.reg; p.ot += s.ot; if (e.type === 'PW') p.pw += s.reg + s.ot; p.gross += (s.reg + s.ot * 1.5) * (+e.rate || 0); }
+  const look = rows.filter(needsLook).length, pay = (S.data.pay || {})[n];
+  const range = `${fmtDay(wk, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+  const stat = [[hm(p.work), 'Work hours'], [hm(p.reg + p.ot), 'Total paid hours'], [hm(p.reg), 'Regular'], [hm(p.ot), 'Overtime'], [hm(p.brk), 'Unpaid breaks'], [hm(p.pw), 'Prevailing wage hrs'], [money0(p.gross), 'Gross est.']];
+  const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(wk, i)).filter((d, i) => i < 5 || rows.some(e => e.date === d));
+  const addB = d => d <= today() ? `<button class="tsadd" data-hadd="${d}" aria-label="Add hours on ${fmtDay(d, { weekday: 'long' })}">${PLUS}</button>` : '';
+  const body = days.map(d => { const rs = rows.filter(e => e.date === d).sort((a, b) => mins(a.in) - mins(b.in)), dl = fmtDay(d, { weekday: 'short' }) + ' ' + (+d.slice(5, 7)) + '/' + (+d.slice(8));
+    if (!rs.length) return `<tr class="nd${d > today() ? ' fut' : ''}"><td>${dl}${addB(d)}</td><td colspan="8">${d > today() ? '' : d === today() ? 'Not signed in yet' : 'No hours'}</td></tr>`;
+    const tot = rs.reduce((t, e) => t + worked(e), 0);
+    return rs.map((e, i) => { const j = jobById(e.job) || {}, pw = e.type === 'PW', bad = needsLook(e);
+      return `<tr class="jr ts${i ? ' cont' : ''}${bad ? ' bad' : ''}" data-hrow="${e.row}" style="--jc:${jobColor(e.job)}">${i ? '' : `<td rowspan="${rs.length}">${dl}<small>Day total ${hm(tot)}</small>${addB(d)}</td>`}
+        <td class="jcell"><i class="jsw"></i>${esc(j.name || e.job)}<small>${esc(e.job)}</small></td>
+        <td>${time12(e.in)}</td><td>${e.out ? time12(e.out) + (e.flag === 'auto' ? '<small class="wn">Auto 7 PM</small>' : '') : `<span class="tson"><i class="cdot"></i>On the clock</span>`}</td>
+        <td>${e.out ? hm(worked(e)) : `<span data-tick="${e.in}">${dur(spanM(e))}</span>`}${e.lunch ? `<small>−${e.lunch}m lunch</small>` : ''}</td>
+        <td>${pw ? `<b>Yes</b><small>${usd(e.rate)}/hr</small>` : 'No'}</td><td>${esc(j.type || '–')}</td><td>${esc(stateOf(j.address) || '–')}</td>
+        <td class="ad">${esc(e.note || '') || '–'}<button class="tsed" data-hrow="${e.row}" aria-label="Fix ${esc(fmtDay(d, { weekday: 'long' }))} at ${esc(j.name || e.job)}">${PENCIL}</button></td></tr>`; }).join(''); }).join('');
+  // Phones get the same lines as cards, one day at a time; the full table is for wider screens.
+  const mob = days.map(d => { const rs = rows.filter(e => e.date === d).sort((a, b) => mins(a.in) - mins(b.in)), tot = rs.reduce((t, e) => t + worked(e), 0);
+    return `<div class="tmd${d > today() ? ' fut' : ''}"><div class="tmh"><b>${fmtDay(d, { weekday: 'short', month: 'numeric', day: 'numeric' })}</b><span>${rs.length ? 'Day total ' + hm(tot) : d > today() ? '' : d === today() ? 'Not signed in yet' : 'No hours'}</span>${addB(d)}</div>
+      ${rs.map(e => { const j = jobById(e.job) || {}, pw = e.type === 'PW';
+        return `<button class="tme${needsLook(e) ? ' bad' : ''}" data-hrow="${e.row}" style="--jc:${jobColor(e.job)}"><span class="tmj"><b>${esc(j.name || e.job)}</b><small>${time12(e.in)} – ${e.out ? time12(e.out) : 'still in'}${e.lunch ? ` · −${e.lunch}m lunch` : ''}</small>
+          <small>${pw ? `<b class="pwy">PW ${usd(e.rate)}/hr</b> · ` : ''}${esc(j.type || 'No job type')}${stateOf(j.address) ? ' · ' + esc(stateOf(j.address)) : ''}</small>${e.flag === 'auto' ? '<small class="wn">Forgot to sign out. Closed at 7 PM.</small>' : ''}${e.note ? `<small class="nt">${esc(e.note)}</small>` : ''}</span>
+          <span class="tmt">${e.out ? hm(worked(e)) : `<span class="tson"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span>`}${PENCIL}</span></button>`; }).join('')}</div>`; }).join('');
+  showSheet(`<div class="ov" data-act="tsclose"><div class="sheet ed payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
+    <div class="sh"><h2 id="tH">Timesheets</h2><button class="done" data-act="tsclose">Done</button></div>
+    <div class="tsp" role="tablist" aria-label="Person">${tsPeople().map(x => `<button role="tab" aria-selected="${x === n}" data-tsw="${esc(x)}"><i class="av" style="background:${avColor(x)}">${esc(x[0])}</i>${esc(first(x))}</button>`).join('')}</div>
+    <div class="wk tswk"><button data-act="tsprev" aria-label="Previous week">${L}</button><b>${range}<br>${now ? '<span class="mt">This week, to date</span>' : '<button class="jt" data-act="tsnow">Back to this week</button>'}</b><button data-act="tsnext" aria-label="Next week"${now ? ' disabled' : ''}>${R}</button></div>
+    ${look ? `<p class="hint warnh">${WARN}<span>${look} line${look > 1 ? 's need' : ' needs'} a real sign-out time. Tap ${look > 1 ? 'them' : 'it'} to fix.</span></p>` : ''}
+    <div class="payrep tsr"><section class="prp"><div class="prh"><div><b>${esc(n)}</b><span>Timesheet · ${pay ? usd(pay) + '/hr regular' : 'no pay rate set'}</span></div><div class="prr"><b>${range}</b><span>${now ? 'Live, to date' : 'MP Northwest'}</span></div></div>
+      <div class="prst">${stat.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+      ${rows.length ? `<div class="prk">${[...new Set(rows.map(e => e.job))].map(id => `<span style="--jc:${jobColor(id)}"><i class="jsw"></i>${esc(jobById(id)?.name || id)} <b>${hm(rows.filter(e => e.job === id).reduce((t, e) => t + worked(e), 0))}</b></span>`).join('')}</div>` : ''}
+      <div class="tsm">${mob}</div><div class="prw tst"><table class="prt prd tsd"><thead><tr><th>Day</th><th>Job</th><th>Clock in</th><th>Clock out</th><th>Total</th><th>Prevailing</th><th>Job type</th><th>State</th><th>Manager notes</th></tr></thead><tbody>${body}</tbody></table></div></section></div>
+    <p class="tsn">Tap any line to change the times, job, lunch, rate or note. Changes show up in the payroll report right away.</p>
+    <div class="btns one"><button class="btn" data-hadd="${now ? today() : addDays(wk, 4)}">${PLUS}Add hours for ${esc(first(n))}</button></div>
+  </div></div>`);
+}
+const backTo = b => !b ? closeSheet() : b.startsWith('ts|') ? timesheet() : laborList(...b.split('|'));
 /* ---------- screens ---------- */
 function linkScreen() {
   if (APP && !DEMO && (!S.key || S.bad)) return location.replace(APP_HOME + (S.bad ? '#bad' : '#signin'));
@@ -1510,7 +1562,7 @@ function render2() {
   if (S.job) jobScreen(); else if (S.tab === 'week') weekScreen(); else if (S.tab === 'jobs') jobsScreen(); else if (S.tab === 'cal') calScreen(); else if (S.tab === 'labor' && canEdit()) laborScreen(); else todayScreen();
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('button, .ov'); if (!b) return; const d = b.dataset;
+  const b = e.target.closest('button, .ov, tr[data-hrow]'); if (!b) return; const d = b.dataset;
   if (b.classList.contains('ov') && e.target !== b) return;
   if (d.act === 'sclose') { closeSheet(); S.sAll = null; return; }
   if (d.jf) { S.jf = d.jf; $('.jlist').innerHTML = deskList(); return; }
@@ -1530,12 +1582,19 @@ document.addEventListener('click', e => {
   if (d.act === 'fclose') { S.form = null; closeSheet(); return; }
   if (d.clock) { const [op, jb] = d.clock.split('|'); return clock(op, jb); }
   if (d.hrow) { if (!$('#sheet .ov') || !S.lsheet) S.lsheet = null; const e = hoursAll().find(x => x.row === +d.hrow); return e && canEdit() ? hoursForm(e) : undefined; }
+  if (d.tsp) { const mm = S.lmonth.slice(0, 7), ds = (S.data.hours || []).filter(e => e.who === d.tsp && e.date.startsWith(mm)).map(e => e.date).sort(); S.ts = null; return timesheet(d.tsp, mondayOf(ds.length ? ds[ds.length - 1] : today())); }
   if (d.lsheet) { const i = d.lsheet.indexOf('|'); return laborList(d.lsheet.slice(0, i), d.lsheet.slice(i + 1)); }
   if (d.payweek) return payReport(d.payweek);
   if (d.htype && S.hf) { S.hf.v.type = d.htype; const j = jobById(S.hf.v.job); S.hf.v.rate = String(d.htype === 'PW' ? (j?.pw?.rate ?? S.hf.v.rate) : ((S.data.pay || {})[S.hf.v.who] ?? S.hf.v.rate)); return drawHours(); }
   if (d.rfot && S.rf) { S.rf.ot = d.rfot === '1' ? 'true' : 'false'; return ratesForm(); }
+  if (d.hadd) { S.hdate = d.hadd; const r = hoursForm(null); S.hdate = null; return r; }
+  if (d.act === 'tsclose') { S.lsheet = null; S.ts = null; return closeSheet(); }
+  if (d.tsw) return timesheet(d.tsw);
+  if (d.act === 'tsprev' || d.act === 'tsnext') return timesheet(null, addDays(S.ts.w, d.act === 'tsprev' ? -7 : 7));
+  if (d.act === 'tsnow') return timesheet(null, mondayOf(today()));
+  if (d.act === 'tsopen') { S.ts = null; return timesheet(); }
   if (d.act === 'hadd') { if (!$('#sheet .ov')) S.lsheet = null; return hoursForm(null); }
-  if (d.act === 'hclose') { const back = S.hf?.back; S.hf = null; return back ? laborList(...back.split('|')) : closeSheet(); }
+  if (d.act === 'hclose') { const back = S.hf?.back; S.hf = null; return backTo(back); }
   if (d.act === 'hsave') return hoursSave(false);
   if (d.act === 'hdel') { if (S.hf.del) return hoursSave(true); S.hf.del = true; return drawHours(); }
   if (d.act === 'lclose') { S.lsheet = null; return closeSheet(); }
