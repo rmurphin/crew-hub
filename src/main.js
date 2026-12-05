@@ -1484,6 +1484,7 @@ let sheetT = 0;
 function showSheet(html) {
   clearTimeout(sheetT); const box = $('#sheet'), fresh = !box.firstChild || box.querySelector('.ov.out');
   box.innerHTML = html; document.documentElement.classList.add('locked');
+  const sh = box.querySelector('.sheet'); if (sh) { const bar = sh.querySelector(':scope>.sh'); if (bar) sh.style.setProperty('--shh', bar.offsetHeight + 'px'); sh.addEventListener('scroll', () => sh.classList.toggle('scrolled', sh.scrollTop > 4), { passive: true }); }
   if (fresh && motionOK.matches) box.querySelector('.ov').classList.add('anim');
 }
 function closeSheet() {

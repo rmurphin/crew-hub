@@ -960,6 +960,17 @@ html.desk .lpop .tgt0{font-size:15px}html.desk .lpop .tgt0 th{font-size:12px}htm
 html.desk .lpop .payrep:not(.tsr){font-size:15px;padding:20px}html.desk .lpop .prt{font-size:14px}html.desk .lpop .prt th{font-size:11px}html.desk .lpop .prt td small{font-size:12px}html.desk .lpop .prh b{font-size:19px}html.desk .lpop .prh span{font-size:14px}html.desk .lpop .prk{font-size:14px}
 html.desk .lpop .tsn{font-size:14.5px}
 }
+/* Pop-ups: the title bar with Done/Cancel stays pinned at the top while the content scrolls,
+   and a form's Save button stays pinned at the bottom. */
+.sheet{--pt:18px}html.desk .sheet{--pt:22px}@media screen{html.desk .sheet.lpop{--pt:28px}}
+.sheet>.sh,.sheet>.sbar{position:sticky;top:calc(-1 * var(--pt));z-index:6;background:var(--card);padding:8px 0 8px;transition:box-shadow .15s}
+.sheet.scrolled>.sh,.sheet.scrolled>.sbar{box-shadow:0 1px 0 var(--line),0 8px 12px -10px rgba(0,0,0,.25)}
+.sheet.ed>.btns{position:sticky;bottom:calc(-18px - var(--sab));z-index:5;background:var(--card);margin-bottom:calc(-18px - var(--sab));padding:10px 0 calc(18px + var(--sab));box-shadow:0 -1px 0 var(--line)}
+html.desk .sheet.ed>.btns{bottom:-24px;margin-bottom:-24px;padding-bottom:22px}
+@media screen{html.desk .sheet.lpop.ed>.btns{bottom:-30px;margin-bottom:-30px;padding-bottom:26px}}
+.sheet.payw>.btns{margin-bottom:0}
+.tsw .tlh{position:sticky;top:calc(var(--shh,56px) - var(--pt));z-index:4;background:var(--card)}
+.tsw .tgt0 thead th{position:sticky;top:calc(var(--shh,56px) - var(--pt));z-index:4;background:var(--card)}
 /* Timesheets live in the app, so they follow its theme (the printed report stays white paper). */
 .payw .payrep.tsr{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);border-radius:18px}
 .tsr .prh{border-bottom-color:var(--ink)}.tsr .prh span,.tsr .prt th,.tsr .prt td small,.tsr .prst span,.tsr .prk,.tmh span{color:var(--mute)}
