@@ -864,6 +864,32 @@ html.desk .sheet.payw{max-width:1000px !important;width:min(1000px,calc(100vw - 
 .prd td.jcell{box-shadow:inset 4px 0 0 var(--jc);padding-left:10px !important}
 .jsw{display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--jc);margin-right:6px;vertical-align:0}
 .prd td.jcell small{margin-left:15px}
+/* Timesheets live in the app, so they follow its theme (the printed report stays white paper). */
+.payw .payrep.tsr{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);border-radius:18px}
+.tsr .prh{border-bottom-color:var(--ink)}.tsr .prh span,.tsr .prt th,.tsr .prt td small,.tsr .prst span,.tsr .prk,.tmh span{color:var(--mute)}
+.tsr .prst div{background:var(--soft)}.tsr .prt th{border-bottom-color:var(--line)}.tsr .prt td{border-bottom-color:var(--line)}
+.tsr .prd tr.jr td:not([rowspan]){background:color-mix(in srgb,var(--jc) 12%,var(--card))}
+.tsr .tsd tr.ts:hover td:not([rowspan]){background:color-mix(in srgb,var(--jc) 20%,var(--card))}
+.tsr .prd td[rowspan]{border-right-color:var(--line)}.tsr .prd tr.nd td{color:var(--mute)}.tsr .prd tr.nd td:first-child{color:var(--ink)}
+.tsr .tsd tr.bad td:not([rowspan]),.tsr .tme.bad{background:var(--amber) !important}
+.tsr .tme{background:color-mix(in srgb,var(--jc) 12%,var(--card));color:var(--ink)}.tsr .tmj small,.tsr .tmt svg,.tsr .tsed{color:var(--mute)}.tsr .tmj .pwy{color:var(--ink)}
+.tsr .tmd{border-top-color:var(--line)}.tsr .tmd.fut .tmh b,.tsr .tsd tr.fut td{color:color-mix(in srgb,var(--mute) 55%,transparent) !important}
+.tsr .tsadd{background:var(--card);border-color:var(--line);color:var(--green2)}.tsr .tson{color:var(--green2)}.tsr small.wn,.tgw small.wn{color:var(--amberink)}
+.tsp button svg{margin-left:6px}
+.tgs{grid-template-columns:repeat(3,1fr) !important}html.desk .tgs{grid-template-columns:repeat(6,1fr) !important}.tsr .prst.tgs div:last-child{grid-column:auto}
+.tgt0{min-width:0}.tgt0 th{text-align:center !important}.tgt0 th small{display:block;font-weight:600;text-transform:none;letter-spacing:0}.tgt0 th.td{color:var(--green2)}
+.tgt0 th:first-child{text-align:left !important}.tgt0 th:last-child,.tgt0 td.tgt{text-align:right !important}
+.tgr{cursor:pointer}.tgr:hover td{background:var(--soft)}
+.tgn button{display:flex;align-items:center;gap:8px;border:0;background:none;color:var(--ink);font:inherit;font-weight:750;font-size:13.5px;padding:0;text-align:left;cursor:pointer}
+.tgn .av{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:#fff;font-style:normal;font-weight:800;font-size:12.5px}
+.tgn small{display:block;font-size:11.5px;font-weight:700}
+.tgc{text-align:center !important;padding:6px 2px !important}.tgc.fut{opacity:.4}.tgc small{display:block;font-size:10.5px}
+.tgh{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:46px;padding:6px 6px;border-radius:8px;font-weight:800;font-size:13px;font-variant-numeric:tabular-nums}
+.tgh.l1{background:color-mix(in srgb,#22a861 14%,var(--card))}.tgh.l2{background:color-mix(in srgb,#22a861 28%,var(--card))}.tgh.l3{background:color-mix(in srgb,#22a861 45%,var(--card))}.tgh.l4{background:#1f8f53;color:#fff}
+.tgh.lv{background:var(--tint);color:var(--green2);box-shadow:inset 0 0 0 1px var(--tintline)}.tgh .cdot{width:7px;height:7px}
+.tgh.bad{background:var(--amber);color:var(--amberink);box-shadow:inset 0 0 0 1px var(--amberline)}.tgh svg{width:13px;height:13px}
+.tgt b{font-size:14px}
+@media(max-width:700px){.tgn span{display:none}.tgn .av{width:30px;height:30px}.tgh{min-width:0;width:100%;padding:6px 2px;font-size:12px}.tgt0 td,.tgt0 th{padding-left:2px;padding-right:2px}.tgc small{display:none}}
 .tsw>*{flex:none;grid-column:1/-1}
 .tsw .wk b{color:var(--ink)}.tsw .wk .mt{color:var(--mute)}.tsw .wk .jt{color:var(--green2)}
 .tsw .wk button:not(.jt){border:1px solid var(--line);background:var(--soft);color:var(--ink);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:none}
