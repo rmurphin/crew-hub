@@ -124,6 +124,31 @@ function demoDates(d) {
   const walk = o => { if (Array.isArray(o)) return o.map(walk); if (o && typeof o === 'object') { for (const k in o) o[k] = walk(o[k]); return o; } return fix(o); };
   return walk(d);
 }
+// Demo only: made-up sign-in history for the last 9 weeks, relative to today, and the demo person on a job today.
+function demoLabor(d) {
+  const t = today(), wd0 = fromKey(t).getDay(), me = d.demoUser;
+  if (wd0 % 6 && !d.schedule.some(r => r.date === t && r.crew.includes(me))) d.schedule.push({ date: t, job: 'D-101', crew: [me, 'Sam Ortiz'], start: '07:00', notes: '', row: 999 });
+  if (d.hours || !d.pay) return;
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
+  const pw = Object.fromEntries(d.jobs.map(j => [j.id, j.pw?.rate || 0])), people = Object.keys(d.pay), out = [], hmS = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+  let row = 2, forgot = false;
+  const add = (date, who, job, a, b, flag, lunch) => out.push({ row: row++, date, job, who, in: hmS(a), out: b ? hmS(b) : '', lunch: b && (lunch ?? b - a > 300) ? 30 : 0,
+    type: pw[job] ? 'PW' : 'Reg', rate: pw[job] || d.pay[who], note: '', flag: flag || '' });
+  for (let n = 63; n >= 1; n--) {
+    const date = addDays(t, -n), wd = fromKey(date).getDay(); if (!(wd % 6)) continue;
+    for (const who of people) {
+      if (rnd() < .12) continue;
+      const job = pick(n > 21 ? ['D-098', 'D-098', 'D-101', 'D-103'] : ['D-101', 'D-102', 'D-103', 'D-103']), st = (job === 'D-102' ? 390 : 420) + Math.floor(rnd() * 14) - 8;
+      const stop = st + pick(wd === 5 ? [450, 480, 600, 630] : [510, 510, 525, 540, 495, 570, 600]) + Math.floor(rnd() * 12) - 6;
+      if (!forgot && who === people[people.length - 1] && n <= 7 && n >= 2) { forgot = true; add(date, who, job, st, 19 * 60, 'auto'); continue; }
+      if (rnd() < .22) { const mid = st + pick([150, 180, 210, 240]), other = pick(['D-101', 'D-102', 'D-103'].filter(x => x !== job)); add(date, who, job, st, mid, '', false); add(date, who, other, mid + 20, stop + 20, '', true); continue; }
+      add(date, who, job, st, stop);
+    }
+  }
+  const now = new Date().getHours() * 60 + new Date().getMinutes();
+  if (wd0 % 6 && now > 430 && now < 19 * 60) people.filter(p => p !== me).forEach((who, i) => add(t, who, i ? 'D-103' : 'D-101', 415 + i * 17, 0));
+  d.hours = out;
+}
 async function load(manual) {
   if (!S.key) return render();
   if (DEMO && S.data) { render(); if (manual) toast('Demo: nothing to refresh. Your changes stay until you close it.'); return; }
@@ -131,7 +156,7 @@ async function load(manual) {
   try {
     const r = await fetch(DEMO ? 'demo.json' : PREVIEW ? DATA_URL : DATA_URL + '?u=' + encodeURIComponent(S.key), { cache: 'no-store' });
     if (!r.ok) throw new Error('http');
-    let d = await r.json(); if (DEMO) d = demoDates(d);
+    let d = await r.json(); if (DEMO) { d = demoDates(d); demoLabor(d); }
     if (DEMO) { d.me = d.demoUser; d.canEdit = true; }
     else if (__PREVIEW__) { d.me = (d.mockKeys || {})[S.key] || null; d.canEdit = (d.mockEditors || []).includes(d.me); if (!d.canEdit) { d.myReceipts = (d.receipts || []).filter(r => r.by === d.me); delete d.receipts; } } // preview only: sample data carries test codes
     S.offline = false;
