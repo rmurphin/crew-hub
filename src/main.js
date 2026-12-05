@@ -266,7 +266,7 @@ function rpSection(j) {  // job page: recent reports, newest first
 // Each sign-in is one row on the sheet's Hours tab. The rate is saved on the row when it's made (the job's prevailing
 // wage, or the person's own pay rate), so changing a rate later never rewrites past months.
 const CLOCK = I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 18);
-const RULES0 = { ot: true, lunch: 30, lunchOver: 6, close: '18:00', burden: 0 };
+const RULES0 = { ot: true, lunch: 30, lunchOver: 5, close: '19:00', burden: 0 };
 const rules = () => ({ ...RULES0, ...(S.data?.laborRules || {}) });
 const hoursAll = () => canEdit() ? (S.data?.hours || []) : (S.data?.myHours || []);
 const mins = t => { const [h, m] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
@@ -279,17 +279,17 @@ const dur = m => (m >= 60 ? Math.floor(m / 60) + 'h ' : '') + (m % 60) + 'm';
 const money0 = n => '$' + Math.round(+n || 0).toLocaleString('en-US');
 const myOpen = () => hoursAll().find(e => e.who === S.me && !e.out && e.date === today());
 const rateFor = (who, job) => { const j = jobById(job); return j?.pw ? { type: 'PW', rate: j.pw.rate } : { type: 'Reg', rate: +(S.data?.pay || {})[who] || 0 }; };
-// Overtime (when on): past 8 hours in a day or 40 straight-time hours in a Mon-Sun week, paid at 1.5x.
+// Overtime (when on): past 40 hours in a Mon-Sun week, paid at 1.5x. No daily overtime.
 function otSplit(list) {
   const on = rules().ot, out = new Map(), by = {};
   for (const e of list) if (e.out) (by[e.who] ||= []).push(e);
   for (const k in by) {
-    let wk = '', wkReg = 0, day = '', dayH = 0;
+    let wk = '', wkReg = 0;
     for (const e of by[k].sort((a, b) => a.date.localeCompare(b.date) || mins(a.in) - mins(b.in))) {
       const h = worked(e), w = mondayOf(e.date);
-      if (w !== wk) { wk = w; wkReg = 0; } if (e.date !== day) { day = e.date; dayH = 0; }
-      const reg = on ? Math.min(h, Math.max(0, 8 - dayH), Math.max(0, 40 - wkReg)) : h;
-      dayH += h; wkReg += reg; out.set(e, { reg, ot: h - reg });
+      if (w !== wk) { wk = w; wkReg = 0; }
+      const reg = on ? Math.min(h, Math.max(0, 40 - wkReg)) : h;
+      wkReg += reg; out.set(e, { reg, ot: h - reg });
     }
   }
   return out;
@@ -452,20 +452,18 @@ function previewHours(b) {
 function ratesForm() {
   const r = rules(), pay = S.data.pay || {};
   S.rf = S.rf || { pay: Object.fromEntries((S.data.crew || []).map(c => [c.name, pay[c.name] ? (+pay[c.name]).toFixed(2) : ''])),
-    pw: Object.fromEntries((S.data.jobs || []).filter(j => j.pw).map(j => [j.id, (+j.pw.rate).toFixed(2)])), ...Object.fromEntries(Object.entries(r).map(([k, x]) => [k, String(x)])), err: '', busy: false };
+    ...Object.fromEntries(Object.entries(r).map(([k, x]) => [k, String(x)])), err: '', busy: false };
   const f = S.rf, opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
   const money_in = (k, key, v) => `<span class="amt sm"><i>$</i><input data-rf="${k}|${esc(key)}" inputmode="decimal" value="${esc(v)}" placeholder="—" autocomplete="off"><i class="u">/hr</i></span>`;
   showSheet(`<div class="ov" data-act="rclose"><div class="sheet ed" role="dialog" aria-modal="true" aria-labelledby="rH">
     <div class="sh"><h2 id="rH">Pay rates and rules</h2><button class="done" data-act="rclose">Cancel</button></div>
-    <p class="sub">Only you and others with Can edit see this. Changes apply to new hours; past entries keep the rate they were saved with.</p>
+    <p class="sub">Only you and others with Can edit see this. New rates apply to new sign-ins; past hours keep the rate they were saved with.</p>
     <div class="sec" style="margin-top:6px">Regular pay, per person</div>
     <div class="card rl">${(S.data.crew || []).map(c => `<label class="rr"><i class="av" style="background:${avColor(c.name)}">${esc(c.name[0])}</i><span>${esc(c.name)}<small>${esc(c.role || '')}</small></span>${money_in('pay', c.name, f.pay[c.name])}</label>`).join('')}</div>
-    <div class="sec">Prevailing wage, per job</div>
-    <div class="card rl">${(S.data.jobs || []).filter(j => f.pw[j.id] !== undefined).map(j => `<label class="rr">${jdot(j.id)}<span>${esc(j.name)}<small>${esc(j.id)}</small></span>${money_in('pw', j.id, f.pw[j.id])}</label>`).join('') || '<div class="empty">No prevailing wage jobs.</div>'}
-      <p class="lnote">To make a job prevailing wage, set its rate in Edit job.</p></div>
+    <p class="lnote">Prevailing wage comes from each job's Job info page. Whoever signs into that job gets its rate.</p>
     <div class="sec">Rules</div>
     <div class="card rl">
-      <div class="rr"><span>Overtime<small>Over 8 hrs a day or 40 a week at 1.5×</small></span><div class="seg2 mini" role="group" aria-label="Overtime"><button data-rfot="1" aria-pressed="${f.ot === 'true'}">On</button><button data-rfot="0" aria-pressed="${f.ot !== 'true'}">Off</button></div></div>
+      <div class="rr"><span>Overtime<small>Over 40 hrs in a week (Mon–Sun) at 1.5×</small></span><div class="seg2 mini" role="group" aria-label="Overtime"><button data-rfot="1" aria-pressed="${f.ot === 'true'}">On</button><button data-rfot="0" aria-pressed="${f.ot !== 'true'}">Off</button></div></div>
       <label class="rr"><span>Unpaid lunch<small>Taken out at sign-out on shifts over ${esc(f.lunchOver)} hrs</small></span><select data-rf="lunch|">${[0, 15, 30, 45, 60].map(m => opt(String(m), m ? m + ' min' : 'None', String(m) === f.lunch)).join('')}</select></label>
       <label class="rr"><span>Auto sign-out<small>Closes forgotten clocks and flags them for you</small></span><input type="time" data-rf="close|" value="${esc(f.close)}"></label>
       <label class="rr"><span>Cost markup<small>Payroll taxes, workers comp. 0 = wages only</small></span><span class="amt sm"><input data-rf="burden|" inputmode="decimal" value="${esc(f.burden)}" autocomplete="off"><i class="u">%</i></span></label>
@@ -476,8 +474,8 @@ function ratesForm() {
 }
 async function ratesSave() {
   const f = S.rf, num = x => String(x || '').replace(/[$,%\s]/g, '');
-  for (const [k, x] of [...Object.entries(f.pay), ...Object.entries(f.pw), ['burden', f.burden]]) if (num(x) !== '' && !(+num(x) >= 0)) { f.err = 'Rates should be numbers, like 29.50.'; return ratesForm(); }
-  const item = { pay: Object.fromEntries(Object.entries(f.pay).map(([k, x]) => [k, +num(x) || 0])), pw: Object.fromEntries(Object.entries(f.pw).map(([k, x]) => [k, +num(x) || 0])),
+  for (const [k, x] of [...Object.entries(f.pay), ['burden', f.burden]]) if (num(x) !== '' && !(+num(x) >= 0)) { f.err = 'Rates should be numbers, like 29.50.'; return ratesForm(); }
+  const item = { pay: Object.fromEntries(Object.entries(f.pay).map(([k, x]) => [k, +num(x) || 0])),
     rules: { ot: f.ot === 'true', lunch: +f.lunch || 0, lunchOver: +f.lunchOver || 6, close: f.close || '18:00', burden: +num(f.burden) || 0 } };
   f.busy = true; ratesForm();
   try {
@@ -489,7 +487,6 @@ async function ratesSave() {
 }
 function previewRates(b) {
   S.data.pay = b.item.pay; S.data.laborRules = b.item.rules;
-  for (const j of S.data.jobs) if (b.item.pw[j.id] !== undefined) j.pw = b.item.pw[j.id] ? { rate: b.item.pw[j.id] } : null;
   return { ok: true };
 }
 // Weekly payroll report (Mon-Sun). Placeholder layout until it's matched to the office's current report.
@@ -514,7 +511,7 @@ function payReport(w) {
       <tbody>${names.map(n => { const p = ppl[n]; return `<tr><td>${esc(n)}<small>${p.days.size} day${p.days.size > 1 ? 's' : ''} · ${(S.data.pay || {})[n] ? usd(S.data.pay[n]) + '/hr' : 'no rate'}</small></td><td>${n2(p.reg)}</td><td>${n2(p.ot)}</td><td>${n2(p.pw)}</td><td>${n2(p.pwot)}</td><td><b>${hrs2(p.reg + p.ot + p.pw + p.pwot)}</b></td><td>${money(p.gross)}</td></tr>`; }).join('')}</tbody>
       <tfoot><tr><td>Total</td><td>${n2(T.reg)}</td><td>${n2(T.ot)}</td><td>${n2(T.pw)}</td><td>${n2(T.pwot)}</td><td><b>${hrs2(T.reg + T.ot + T.pw + T.pwot)}</b></td><td><b>${money(T.gross)}</b></td></tr></tfoot></table>
       ${Object.keys(pwRows).length ? `<div class="prs">Prevailing wage detail</div><table class="prt pwt"><thead><tr><th>Job</th><th>Employee</th><th>Rate</th><th>Hrs</th><th>OT</th></tr></thead><tbody>${Object.values(pwRows).sort((a, b) => a.job.localeCompare(b.job) || a.who.localeCompare(b.who)).map(r => `<tr><td>${esc(r.job)}<small>${esc(jobById(r.job)?.name || '')}</small></td><td>${esc(r.who)}</td><td>${usd(r.rate)}</td><td>${hrs2(r.h)}</td><td>${n2(r.ot)}</td></tr>`).join('')}</tbody></table>` : ''}
-      <p class="prf">From MPNW Crew Hub sign-ins. OT is over 8 hrs a day or 40 a week. Gross is an estimate before taxes and deductions; OT at 1.5× the entry's rate.</p>
+      <p class="prf">From MPNW Crew Hub sign-ins. OT is over 40 hrs in the week. Gross is an estimate before taxes and deductions; OT at 1.5× the entry's rate.</p>
     </div>
     <p class="hint">Sample layout. It will match your current payroll report once you share it.</p>
     <div class="btns one"><button class="btn go" data-act="pprint">${CLIP}Save as PDF</button></div>

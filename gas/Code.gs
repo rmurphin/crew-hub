@@ -620,7 +620,7 @@ function time_(s) {
 
 /* ---------- Hours: sign in and out from the app, and the Labor page's edits ---------- */
 var HOURS_HEAD = ['Date', 'Job', 'Person', 'In', 'Out', 'Lunch (min)', 'Hours', 'Type', 'Rate', 'Cost', 'Note', 'Flag', 'Changed by', 'Changed at'];
-var LABOR_RULES = { ot: true, lunch: 30, lunchOver: 6, close: '18:00', burden: 0 };
+var LABOR_RULES = { ot: true, lunch: 30, lunchOver: 5, close: '19:00', burden: 0 };
 function laborRules_() {
   var saved = PropertiesService.getScriptProperties().getProperty('laborRules'), r = {};
   for (var k in LABOR_RULES) r[k] = LABOR_RULES[k];
@@ -701,7 +701,7 @@ function saveHours_(b, data, me) {
   } finally { lock.releaseLock(); }
 }
 
-/* {action:'rates', item:{pay:{name:rate}, pw:{jobId:rate}, rules:{...}}}: pay rates, prevailing wage and rules from the app. */
+/* {action:'rates', item:{pay:{name:rate}, rules:{...}}}: pay rates and rules from the app. Prevailing wage stays on each job (Jobs tab, set in Edit job). */
 function saveRates_(b, data, me) {
   var it = b.item || {}, ss = SpreadsheetApp.getActive();
   var lock = LockService.getScriptLock();
@@ -712,12 +712,9 @@ function saveRates_(b, data, me) {
     if (pc < 0) { pc = head.length; crewSh.getRange(1, pc + 1).setValue('Pay rate ($/hr)').setFontWeight('bold'); }
     var nc = head.indexOf('name');
     for (var i = 1; i < v.length; i++) { var n = String(v[i][nc]).trim(); if (it.pay && n in it.pay) crewSh.getRange(i + 1, pc + 1).setValue(Number(it.pay[n]) > 0 ? Number(it.pay[n]) : ''); }
-    var jobs = ss.getSheetByName('Jobs'), jv = jobs.getDataRange().getValues(), jh = jv[0].map(function (h) { return String(h).trim().toLowerCase(); });
-    var ic = jh.indexOf('job id'), rc = jh.indexOf('prevailing wage ($/hr)');
-    if (rc >= 0) for (var k = 1; k < jv.length; k++) { var id = jobId(jv[k][ic]); if (it.pw && id in it.pw) jobs.getRange(k + 1, rc + 1).setValue(Number(it.pw[id]) > 0 ? Number(it.pw[id]) : ''); }
     if (it.rules) {
       var r = laborRules_(), x = it.rules;
-      r.ot = !!x.ot; r.lunch = Math.max(0, Math.min(120, Number(x.lunch) || 0)); r.lunchOver = Number(x.lunchOver) || 6;
+      r.ot = !!x.ot; r.lunch = Math.max(0, Math.min(120, Number(x.lunch) || 0)); r.lunchOver = Number(x.lunchOver) || 5;
       r.close = /^\d{2}:\d{2}$/.test(x.close || '') ? x.close : r.close; r.burden = Math.max(0, Math.min(200, Number(x.burden) || 0));
       PropertiesService.getScriptProperties().setProperty('laborRules', JSON.stringify(r));
     }
