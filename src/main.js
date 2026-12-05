@@ -395,6 +395,13 @@ function signSheet(mode, def) {
     <div class="btns one"><button class="btn go" data-act="csave"${!j || f.busy ? ' disabled' : ''}>${f.busy ? 'Saving…' : mode === 'switch' ? `Switch at ${t}` : `Sign in at ${t}`}</button></div>
   </div></div>`);
 }
+// Put the sheet's reply (this person's lines for today) straight into the app, so signing in needs one trip, not two.
+function applyClock(res) {
+  const k = canEdit() ? 'hours' : 'myHours', list = S.data[k] || [];
+  if (res.removed) for (const h of list) if (h.row > res.removed) h.row--;
+  if (res.today) S.data[k] = list.filter(h => !(h.who === S.me && h.date === today())).concat(res.today);
+  store.set('data', S.data);
+}
 async function clock(op, job, note, at) {
   if (S.clockBusy) return;
   const sw = op === 'in' && myOpen();
@@ -404,7 +411,8 @@ async function clock(op, job, note, at) {
   try {
     const res = (__PREVIEW__ || DEMO) ? previewClock(body) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
     if (!res.ok) throw new Error(res.error || 'Could not save.');
-    if (__PREVIEW__ || DEMO) render(); else await load();
+    if (!(__PREVIEW__ || DEMO)) { if (res.today) applyClock(res); else await load(); }  // an older sheet script doesn't send today's lines
+    render(); soonLoad(20000);  // the sheet's reply has today's lines; a full refresh follows quietly
     buzz();
     const e = res.entry;
     S.sf = null; if ($('#sheet .sgn')) closeSheet();
@@ -556,24 +564,21 @@ function hoursCheck(v) {
   const r = String(v.rate).replace(/[$,\s]/g, ''); if (r !== '' && !(+r >= 0)) return 'Rate should be a number, like 29.50.'; v.rate = r;
   return '';
 }
-async function hoursSave(del) {
+function hoursSave(del) {
   const f = S.hf; f.err = del ? '' : hoursCheck(f.v); if (f.err) return drawHours();
-  f.busy = true; drawHours();
   const it = { ...f.v, lunch: +f.v.lunch || 0, rate: +f.v.rate || 0, flag: '' };
-  const body = { u: S.key, action: 'hours', op: del ? 'delete' : f.row ? 'update' : 'add', row: f.row, item: it };
-  try {
-    const res = (__PREVIEW__ || DEMO) ? previewHours(body) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
-    if (!res.ok) throw new Error(res.error || 'Could not save.');
-    S.hf = null;
-    if (__PREVIEW__ || DEMO) render(); else await load();
-    backTo(f.back);
-    buzz(); toast(del ? 'Deleted.' : 'Hours saved.');
-  } catch (err) { f.busy = false; f.err = !navigator.onLine ? 'No signal. Nothing was saved, try again when you have service.' : err.message; drawHours(); }
+  const e = f.row && (S.data.hours || []).find(x => x.row === f.row);
+  if (del) { if (e) hoursDel(e); }
+  else if (e) { e.sv ||= { who: e.who, date: e.date }; Object.assign(e, it); hoursPut(e); }
+  else { const line = { ...it, row: 0, tmp: 'n' + Date.now() }; (S.data.hours ||= []).push(line); hoursPut(line); }
+  S.hf = null; render(); backTo(f.back);
+  buzz(); toast(del ? 'Deleted.' : 'Hours saved.');
 }
 function previewHours(b) {
   const list = S.data.hours ||= [], i = list.findIndex(e => e.row === b.row);
   if (i >= 0) unreviewLocal(list[i].who, list[i].date); if (b.item) unreviewLocal(b.item.who, b.item.date);
-  if (b.op === 'delete') { list.splice(i, 1); return { ok: true }; }
+  if (b.queued) return { ok: true, entry: b.op === 'add' ? { ...b.item, row: 3000 + list.length + Math.floor(Math.random() * 1000) } : null };  // timesheet lines are already updated in the list
+  if (b.op === 'delete') { if (i >= 0) list.splice(i, 1); return { ok: true }; }
   if (i >= 0) Object.assign(list[i], b.item); else list.push({ ...b.item, row: 3000 + list.length });
   return { ok: true };
 }
@@ -685,13 +690,13 @@ function timesheet(who, w) {
   const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(wk, i)).filter((d, i) => i < 5 || rows.some(e => e.date === d) || T.drafts.some(x => x.date === d));
   const opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
   // One editable line. Saved lines save each change as it's made; a new line saves once it has a job.
-  const line = (e, key) => { const j = jobById(e.job) || {}, open = !e.out, bad = e.row && needsLook(e), h = e.out ? worked(e) : 0, s = e.row && split.get(e);
-    return `<div class="tl${bad ? ' bad' : ''}${e.row ? '' : ' new'}" style="--jc:${e.job ? jobColor(e.job) : 'var(--line)'}">
-      <label class="tlj"><span class="tlk">Job</span><select data-tl="${key}|job" aria-label="Job">${e.row ? '' : opt('', 'Pick a job', !e.job)}${Object.values(NONJOB).map(x => opt(x.id, x.name, x.id === e.job)).join('')}${jobs.map(x => opt(x.id, x.name, x.id === e.job)).join('')}</select></label>
+  const line = (e, key) => { const j = jobById(e.job) || {}, open = !e.out, bad = (e.row || e.tmp) && needsLook(e), h = e.out ? worked(e) : 0, s = (e.row || e.tmp) && split.get(e);
+    return `<div class="tl${bad ? ' bad' : ''}${(e.row || e.tmp) ? '' : ' new'}" style="--jc:${e.job ? jobColor(e.job) : 'var(--line)'}">
+      <label class="tlj"><span class="tlk">Job</span><select data-tl="${key}|job" aria-label="Job">${(e.row || e.tmp) ? '' : opt('', 'Pick a job', !e.job)}${Object.values(NONJOB).map(x => opt(x.id, x.name, x.id === e.job)).join('')}${jobs.map(x => opt(x.id, x.name, x.id === e.job)).join('')}</select></label>
       <label><span class="tlk">In</span><input class="tin" data-tl="${key}|in" data-tpick value="${time12(e.in)}" placeholder="7:00 AM" inputmode="${TOUCH ? 'none' : 'text'}" autocomplete="off" aria-label="Signed in" aria-haspopup="listbox"></label>
-      <label><span class="tlk">Out</span><input class="tin" data-tl="${key}|out" data-tpick value="${time12(e.out)}" placeholder="${e.row && !e.out ? 'Still in' : '3:30 PM'}" inputmode="${TOUCH ? 'none' : 'text'}" autocomplete="off" aria-label="Signed out" aria-haspopup="listbox"></label>
+      <label><span class="tlk">Out</span><input class="tin" data-tl="${key}|out" data-tpick value="${time12(e.out)}" placeholder="${(e.row || e.tmp) && !e.out ? 'Still in' : '3:30 PM'}" inputmode="${TOUCH ? 'none' : 'text'}" autocomplete="off" aria-label="Signed out" aria-haspopup="listbox"></label>
       <label><span class="tlk">Lunch</span><select data-tl="${key}|lunch" aria-label="Unpaid lunch">${[0, 15, 30, 45, 60].map(m => opt(String(m), m ? m + 'm' : 'None', +m === (+e.lunch || 0))).join('')}</select></label>
-      <div class="tlt"><span class="tlk">Total</span>${open && e.row ? `<span class="tson"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span>` : `<b>${e.out ? hm(h) : '–'}</b>`}${s?.ot ? `<small>${hm(s.ot)} OT</small>` : ''}</div>
+      <div class="tlt"><span class="tlk">Total</span>${open && (e.row || e.tmp) ? `<span class="tson"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span>` : `<b>${e.out ? hm(h) : '–'}</b>`}${s?.ot ? `<small>${hm(s.ot)} OT</small>` : ''}</div>
       <label class="tlp"><span class="tlk">${e.type === 'PW' ? 'PW rate' : 'Rate'}</span><span class="amt sm"><i>$</i><input data-tl="${key}|rate" inputmode="decimal" value="${e.rate ? (+e.rate).toFixed(2) : ''}" placeholder="0.00" aria-label="Rate per hour" autocomplete="off"></span></label>
       <label class="tln"><span class="tlk">Note</span><input data-tl="${key}|note" value="${esc(e.note || '')}" placeholder="${bad ? (e.flag === 'auto' ? 'Forgot to sign out. Closed at 7 PM.' : 'Still signed in. Set the sign-out.') : 'Add a note'}" autocomplete="off" aria-label="Manager note"></label>
       <button class="tlx${T.del === key ? ' arm' : ''}" data-tldel="${key}" aria-label="${T.del === key ? 'Tap again to delete' : 'Delete this line'}" title="Delete">${T.del === key ? 'Delete?' : TRASH}</button>
@@ -699,7 +704,7 @@ function timesheet(who, w) {
   const body = days.map(d => { const rs = rows.filter(e => e.date === d).sort((a, b) => mins(a.in) - mins(b.in)), dr = T.drafts.filter(x => x.date === d), tot = rs.reduce((t, e) => t + worked(e), 0), fut = d > today();
     return `<section class="tday${fut ? ' fut' : ''}"><div class="tdh"><b>${fmtDay(d, { weekday: 'short' })} <span>${+d.slice(5, 7)}/${+d.slice(8)}</span></b>
       <em>${rs.length ? (tot || rs.every(e => e.out) ? hm(tot) : 'On the clock') : fut ? '' : d === today() ? 'Not signed in yet' : 'No hours'}</em>${fut ? '' : `<button class="tsadd" data-tladd="${d}" aria-label="Add hours on ${fmtDay(d, { weekday: 'long' })}">${PLUS}</button>`}</div>
-      ${rs.map(e => line(e, e.row)).join('')}${dr.map(x => line(x, x.key)).join('')}</section>`; }).join('');
+      ${rs.map(e => line(e, lineKey(e))).join('')}${dr.map(x => line(x, x.key)).join('')}</section>`; }).join('');
   const box = $('#sheet .sheet'), top = box?.scrollTop || 0, foc = document.activeElement?.dataset?.tl;
   T.drawing = true; try { showSheet(`<div class="ov" data-act="tsclose"><div class="sheet ed lpop payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
     <div class="sh"><h2 id="tH">Timesheets</h2><button class="done" data-act="tsclose">Done</button></div>
@@ -707,7 +712,7 @@ function timesheet(who, w) {
     <div class="wk tswk"><button data-act="tsprev" aria-label="Previous week">${L}</button><b>${range}<br>${now ? '<span class="mt">This week, to date</span>' : '<button class="jt" data-act="tsnow">Back to this week</button>'}</b><button data-act="tsnext" aria-label="Next week"${now ? ' disabled' : ''}>${R}</button></div>
     ${revBar(wk, n)}
     ${look ? `<p class="hint warnh">${WARN}<span>${look} line${look > 1 ? 's need' : ' needs'} a real sign-out time. It's marked in yellow below.</span></p>` : ''}
-    <div class="payrep tsr tgw"><div class="tph"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><div><b>${esc(n)}</b><span>${pay ? usd(pay) + '/hr regular' : 'No pay rate set'} · ${now ? 'live, to date' : range}</span></div><span class="tsv" aria-live="polite">${T.saved ? `${CHECK}Saved` : ''}</span></div>
+    <div class="payrep tsr tgw"><div class="tph"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><div><b>${esc(n)}</b><span>${pay ? usd(pay) + '/hr regular' : 'No pay rate set'} · ${now ? 'live, to date' : range}</span></div><span class="tsv" aria-live="polite">${HQ.pending ? '<span class="tsvs">Saving…</span>' : ''}</span></div>
       <div class="prst tgs">${stat.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
       <div class="tlh" aria-hidden="true"><span>Job</span><span>In</span><span>Out</span><span>Lunch</span><span>Total</span><span>Rate</span><span>Note</span><span></span></div>
       ${body}</div>
@@ -762,49 +767,81 @@ function copyBtn(e, key) {
   const arm = S.ts.copy === String(key), rng = `${time12(e.in)} – ${time12(e.out)}${+e.lunch ? `, ${e.lunch}m lunch` : ''}`;
   return `<button class="tlc${arm ? ' arm' : ''}" data-tlcopy="${key}">${COPY_I}${arm ? `Tap again: ${nameList(d)} get ${rng}` : `Copy these times to ${nameList(d)}`}</button>`;
 }
+// Timesheet edits show at once and save in the background, one after another in the order they were made,
+// so a quick second change can never land before the first. The app refreshes from the sheet once things are quiet.
+const HQ = { chain: Promise.resolve(), pending: 0 };
+function hqRun(fn) {
+  HQ.pending++; tsvShow();
+  const p = HQ.chain.then(fn).catch(x => { toast(x.message || 'Could not save. Check your signal.'); HQ.failed = true; })
+    .finally(() => { HQ.pending--; tsvShow(); if (!HQ.pending) { if (HQ.failed) { HQ.failed = false; load(); } else soonLoad(); } });
+  HQ.chain = p; return p;
+}
+function tsvShow() { const el = $('.tsv'); if (el) el.innerHTML = HQ.pending ? '<span class="tsvs">Saving…</span>' : `${CHECK}Saved`; clearTimeout(HQ.t); if (!HQ.pending) HQ.t = setTimeout(() => { const x = $('.tsv'); if (x) x.innerHTML = ''; }, 2200); }
+let refreshT = 0;
+function soonLoad(ms = 12000) {
+  if (__PREVIEW__ || DEMO) return;
+  clearTimeout(refreshT); refreshT = setTimeout(() => { if (HQ.pending || document.activeElement?.closest?.('[data-tl]') || tPop) return soonLoad(ms); load().then(() => { if (S.ts && $('#sheet .tsw')) timesheet(); }); }, ms);
+}
+async function hoursPost(body) {
+  const res = (__PREVIEW__ || DEMO) ? previewHours(body) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
+  if (!res.ok) throw new Error(res.error || 'Could not save.');
+  return res;
+}
+const hItem = e => ({ who: e.who, job: e.job, date: e.date, in: e.in, out: e.out || '', lunch: +e.lunch || 0, type: e.type, rate: +e.rate || 0, note: e.note || '', flag: e.flag || '' });
+// Save one line as it is now. The sheet checks the row still holds the same person and day before writing.
+function hoursPut(e) {
+  e.sv ||= { who: e.who, date: e.date }; const ver = e.ver = (e.ver || 0) + 1;
+  unreviewLocal(e.sv.who, e.sv.date); unreviewLocal(e.who, e.date);
+  return hqRun(async () => {
+    if (ver !== e.ver || e.gone) return;  // a newer change to this line is queued; it sends the latest
+    const res = await hoursPost({ u: S.key, action: 'hours', queued: 1, op: e.row ? 'update' : 'add', row: e.row || null, who: e.sv.who, date: e.sv.date, item: hItem(e) });
+    if (!e.row) { if (res.entry?.row) e.row = res.entry.row; else { await load(); return; } }  // older sheet script: reload to learn the new row
+    e.sv = { who: e.who, date: e.date };
+  });
+}
+function hoursDel(e) {
+  e.gone = true; const list = S.data.hours || []; list.splice(list.indexOf(e), 1); unreviewLocal(e.who, e.date);
+  return hqRun(async () => {
+    if (!e.row) return;
+    await hoursPost({ u: S.key, action: 'hours', queued: 1, op: 'delete', row: e.row, who: (e.sv || e).who, date: (e.sv || e).date });
+    if (!(__PREVIEW__ || DEMO)) for (const h of S.data.hours || []) if (h.row > e.row) h.row--;  // the sheet's rows below moved up one
+  });
+}
+const lineKey = e => e.row ? String(e.row) : e.tmp;
+const findLine = key => (S.data.hours || []).find(x => lineKey(x) === String(key));
 async function tlCopy(key) {
-  const T = S.ts, e = (S.data.hours || []).find(x => x.row === +key); if (!e) return;
+  const T = S.ts, e = findLine(key); if (!e) return;
   if (T.copy !== key) { T.copy = key; clearTimeout(T.ct); T.ct = setTimeout(() => { if (T.copy === key) { T.copy = null; timesheet(); } }, 4000); return timesheet(); }
   T.copy = null; const list = offBy(e);
-  try {
-    for (const x of list) {
-      const body = { u: S.key, action: 'hours', op: 'update', row: x.row, item: { who: x.who, job: x.job, date: x.date, in: e.in, out: e.out, lunch: +e.lunch || 0, type: x.type, rate: +x.rate || 0, note: x.note || '', flag: '' } };
-      const res = (__PREVIEW__ || DEMO) ? previewHours(body) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
-      if (!res.ok) throw new Error(res.error || 'Could not save.');
-    }
-    if (!(__PREVIEW__ || DEMO)) await load();
-    toast(`${nameList(list)} now match${list.length > 1 ? '' : 'es'}: ${time12(e.in)} – ${time12(e.out)}.`); timesheet();
-  } catch (x) { toast(x.message || 'Could not save. Check your signal.'); timesheet(); }
+  for (const x of list) { x.sv ||= { who: x.who, date: x.date }; Object.assign(x, { in: e.in, out: e.out, lunch: +e.lunch || 0, flag: '' }); hoursPut(x); }
+  toast(`${nameList(list)} now match${list.length > 1 ? '' : 'es'}: ${time12(e.in)} – ${time12(e.out)}.`); timesheet();
 }
-async function tlSave(key, field, val) {
-  const T = S.ts, d = T.drafts.find(x => x.key === key), e = d || (S.data.hours || []).find(x => x.row === +key);
+function tlSave(key, field, val) {
+  const T = S.ts, d = T.drafts.find(x => x.key === key), e = d || findLine(key);
   if (!e) return;
   if (field === 'in' || field === 'out') { const t = parseT(val); if (t === null) { toast('Type a time like 7:30 AM or 330p.'); return timesheet(); } val = t; }
   const v = { who: e.who, job: e.job, date: e.date, in: e.in, out: e.out || '', lunch: String(e.lunch || 0), type: e.type, rate: e.rate ? String(e.rate) : '', note: e.note || '', [field]: val };
   if (field === 'job') { const r = rateFor(v.who, v.job); v.type = r.type; v.rate = String(r.rate || ''); }
   if (d) { Object.assign(d, v); if (!d.job) return timesheet(); }
   const err = hoursCheck(v); if (err) { toast(err); return timesheet(); }
-  const body = { u: S.key, action: 'hours', op: d ? 'add' : 'update', row: d ? null : e.row, item: { ...v, lunch: +v.lunch || 0, rate: +v.rate || 0, flag: field === 'out' || field === 'in' ? '' : (e.flag || '') } };
-  try {
-    const res = (__PREVIEW__ || DEMO) ? previewHours(body) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
-    if (!res.ok) throw new Error(res.error || 'Could not save.');
-    if (d) T.drafts = T.drafts.filter(x => x !== d);
-    if (!(__PREVIEW__ || DEMO)) await load();
-    T.saved = true; clearTimeout(T.st); T.st = setTimeout(() => { T.saved = false; $('.tsv') && ($('.tsv').innerHTML = ''); }, 2200);
-    setTimeout(timesheet);  // after the tap or Tab lands, so the next field keeps focus
-  } catch (x) { toast(x.message || 'Could not save. Check your signal.'); timesheet(); }
+  const same = !d && ['job', 'in', 'out', 'lunch', 'rate', 'note'].every(k => String(k === 'lunch' ? +e.lunch || 0 : k === 'rate' ? +e.rate || 0 : e[k] || '') === String(k === 'lunch' ? +v.lunch || 0 : k === 'rate' ? +v.rate || 0 : v[k] || ''));
+  if (same) return;  // nothing changed (the time list and the box both report the same pick)
+  const flag = field === 'out' || field === 'in' ? '' : (e.flag || '');
+  let line = e;
+  if (d) {  // a new line becomes a real one right away; the sheet gives it a row number when it saves
+    T.drafts = T.drafts.filter(x => x !== d);
+    line = { ...v, lunch: +v.lunch || 0, rate: +v.rate || 0, flag, row: 0, tmp: d.key };
+    (S.data.hours ||= []).push(line);
+  } else { if (!e.sv) e.sv = { who: e.who, date: e.date }; Object.assign(e, { ...v, lunch: +v.lunch || 0, rate: +v.rate || 0, flag }); }
+  hoursPut(line);
+  setTimeout(timesheet);  // after the tap or Tab lands, so the next field keeps focus
 }
-async function tlDelete(key) {
+function tlDelete(key) {
   const T = S.ts; if (T.del !== key) { T.del = key; clearTimeout(T.dt); T.dt = setTimeout(() => { if (T.del === key) { T.del = null; timesheet(); } }, 3000); return timesheet(); }
   T.del = null;
   if (String(key).startsWith('d')) { T.drafts = T.drafts.filter(x => x.key !== key); return timesheet(); }
-  const body = { u: S.key, action: 'hours', op: 'delete', row: +key };
-  try {
-    const res = (__PREVIEW__ || DEMO) ? previewHours(body) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
-    if (!res.ok) throw new Error(res.error || 'Could not delete.');
-    if (!(__PREVIEW__ || DEMO)) await load();
-    toast('Line deleted.'); timesheet();
-  } catch (x) { toast(x.message || 'Could not delete.'); }
+  const e = findLine(key); if (e) hoursDel(e);
+  toast('Line deleted.'); timesheet();
 }
 function tlAdd(date) {
   const T = S.ts, r = rules(), same = (S.data.hours || []).filter(e => e.who === T.who).sort((a, b) => b.date.localeCompare(a.date))[0];

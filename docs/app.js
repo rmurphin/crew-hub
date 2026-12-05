@@ -376,6 +376,11 @@
     <div class="btns one"><button class="btn go" data-act="csave"${!j || f.busy ? " disabled" : ""}>${f.busy ? "Saving\u2026" : mode === "switch" ? `Switch at ${t}` : `Sign in at ${t}`}</button></div>
   </div></div>`);
   }
+  function applyClock(res) {
+    let k = canEdit() ? "hours" : "myHours", list = S.data[k] || [];
+    if (res.removed) for (let h of list) h.row > res.removed && h.row--;
+    res.today && (S.data[k] = list.filter((h) => !(h.who === S.me && h.date === today())).concat(res.today)), store.set("data", S.data);
+  }
   async function clock(op, job, note, at) {
     if (S.clockBusy) return;
     let sw2 = op === "in" && myOpen();
@@ -388,7 +393,7 @@
     try {
       let res = DEMO ? previewClock(body) : await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
       if (!res.ok) throw new Error(res.error || "Could not save.");
-      DEMO ? render() : await load(), buzz();
+      DEMO || (res.today ? applyClock(res) : await load()), render(), soonLoad(2e4), buzz();
       let e = res.entry;
       S.sf = null, $("#sheet .sgn") && closeSheet(), toast(res.removed && op === "out" ? "Signed out right away, so that sign-in was removed." : e?.flag === "cap40" ? `Signed out at 40 hrs, ${time12(e.out)}. Overtime is off.` : op === "in" ? `${sw2 ? "Switched to " + (jobById(job)?.name || job) : "Signed in"} at ${time12(body.time)}.` : `Signed out. ${hrsL(e ? worked(e) : 0)} today${e?.lunch ? ` after a ${e.lunch} min lunch` : ""}.`);
     } catch (err) {
@@ -532,23 +537,25 @@
     let r = String(v.rate).replace(/[$,\s]/g, "");
     return r !== "" && !(+r >= 0) ? "Rate should be a number, like 29.50." : (v.rate = r, "");
   }
-  async function hoursSave(del) {
+  function hoursSave(del) {
+    var _a;
     let f = S.hf;
     if (f.err = del ? "" : hoursCheck(f.v), f.err) return drawHours();
-    f.busy = !0, drawHours();
-    let it = { ...f.v, lunch: +f.v.lunch || 0, rate: +f.v.rate || 0, flag: "" }, body = { u: S.key, action: "hours", op: del ? "delete" : f.row ? "update" : "add", row: f.row, item: it };
-    try {
-      let res = DEMO ? previewHours(body) : await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
-      if (!res.ok) throw new Error(res.error || "Could not save.");
-      S.hf = null, DEMO ? render() : await load(), backTo(f.back), buzz(), toast(del ? "Deleted." : "Hours saved.");
-    } catch (err) {
-      f.busy = !1, f.err = navigator.onLine ? err.message : "No signal. Nothing was saved, try again when you have service.", drawHours();
+    let it = { ...f.v, lunch: +f.v.lunch || 0, rate: +f.v.rate || 0, flag: "" }, e = f.row && (S.data.hours || []).find((x) => x.row === f.row);
+    if (del)
+      e && hoursDel(e);
+    else if (e)
+      e.sv || (e.sv = { who: e.who, date: e.date }), Object.assign(e, it), hoursPut(e);
+    else {
+      let line = { ...it, row: 0, tmp: "n" + Date.now() };
+      ((_a = S.data).hours || (_a.hours = [])).push(line), hoursPut(line);
     }
+    S.hf = null, render(), backTo(f.back), buzz(), toast(del ? "Deleted." : "Hours saved.");
   }
   function previewHours(b) {
     var _a;
     let list = (_a = S.data).hours || (_a.hours = []), i = list.findIndex((e) => e.row === b.row);
-    return i >= 0 && unreviewLocal(list[i].who, list[i].date), b.item && unreviewLocal(b.item.who, b.item.date), b.op === "delete" ? (list.splice(i, 1), { ok: !0 }) : (i >= 0 ? Object.assign(list[i], b.item) : list.push({ ...b.item, row: 3e3 + list.length }), { ok: !0 });
+    return i >= 0 && unreviewLocal(list[i].who, list[i].date), b.item && unreviewLocal(b.item.who, b.item.date), b.queued ? { ok: !0, entry: b.op === "add" ? { ...b.item, row: 3e3 + list.length + Math.floor(Math.random() * 1e3) } : null } : b.op === "delete" ? (i >= 0 && list.splice(i, 1), { ok: !0 }) : (i >= 0 ? Object.assign(list[i], b.item) : list.push({ ...b.item, row: 3e3 + list.length }), { ok: !0 });
   }
   function ratesForm() {
     let r = rules(), pay = S.data.pay || {};
@@ -664,13 +671,13 @@
       p.work += spanM(e) / 60, p.brk += (+e.lunch || 0) / 60, p.reg += s.reg, p.ot += s.ot, e.type === "PW" && (p.pw += s.reg + s.ot), p.gross += (s.reg + s.ot * 1.5) * (+e.rate || 0);
     }
     let look = rows.filter(needsLook).length, pay = (S.data.pay || {})[n], range = `${fmtDay(wk, { month: "short", day: "numeric" })} \u2013 ${fmtDay(end, { month: "short", day: "numeric", year: "numeric" })}`, stat = [[hm(p.reg), "Regular"], [hm(p.ot), "Overtime"], [hm(p.reg + p.ot), "Total paid hours"], [hm(p.brk), "Unpaid breaks"], [hm(p.pw), "Prevailing wage hrs"], [money0(p.gross), "Gross est."]], days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(wk, i)).filter((d, i) => i < 5 || rows.some((e) => e.date === d) || T.drafts.some((x) => x.date === d)), opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? " selected" : ""}>${esc(l)}</option>`, line = (e, key) => {
-      let j = jobById(e.job) || {}, open2 = !e.out, bad = e.row && needsLook(e), h = e.out ? worked(e) : 0, s = e.row && split.get(e);
-      return `<div class="tl${bad ? " bad" : ""}${e.row ? "" : " new"}" style="--jc:${e.job ? jobColor(e.job) : "var(--line)"}">
-      <label class="tlj"><span class="tlk">Job</span><select data-tl="${key}|job" aria-label="Job">${e.row ? "" : opt("", "Pick a job", !e.job)}${Object.values(NONJOB).map((x) => opt(x.id, x.name, x.id === e.job)).join("")}${jobs.map((x) => opt(x.id, x.name, x.id === e.job)).join("")}</select></label>
+      let j = jobById(e.job) || {}, open2 = !e.out, bad = (e.row || e.tmp) && needsLook(e), h = e.out ? worked(e) : 0, s = (e.row || e.tmp) && split.get(e);
+      return `<div class="tl${bad ? " bad" : ""}${e.row || e.tmp ? "" : " new"}" style="--jc:${e.job ? jobColor(e.job) : "var(--line)"}">
+      <label class="tlj"><span class="tlk">Job</span><select data-tl="${key}|job" aria-label="Job">${e.row || e.tmp ? "" : opt("", "Pick a job", !e.job)}${Object.values(NONJOB).map((x) => opt(x.id, x.name, x.id === e.job)).join("")}${jobs.map((x) => opt(x.id, x.name, x.id === e.job)).join("")}</select></label>
       <label><span class="tlk">In</span><input class="tin" data-tl="${key}|in" data-tpick value="${time12(e.in)}" placeholder="7:00 AM" inputmode="${TOUCH ? "none" : "text"}" autocomplete="off" aria-label="Signed in" aria-haspopup="listbox"></label>
-      <label><span class="tlk">Out</span><input class="tin" data-tl="${key}|out" data-tpick value="${time12(e.out)}" placeholder="${e.row && !e.out ? "Still in" : "3:30 PM"}" inputmode="${TOUCH ? "none" : "text"}" autocomplete="off" aria-label="Signed out" aria-haspopup="listbox"></label>
+      <label><span class="tlk">Out</span><input class="tin" data-tl="${key}|out" data-tpick value="${time12(e.out)}" placeholder="${(e.row || e.tmp) && !e.out ? "Still in" : "3:30 PM"}" inputmode="${TOUCH ? "none" : "text"}" autocomplete="off" aria-label="Signed out" aria-haspopup="listbox"></label>
       <label><span class="tlk">Lunch</span><select data-tl="${key}|lunch" aria-label="Unpaid lunch">${[0, 15, 30, 45, 60].map((m) => opt(String(m), m ? m + "m" : "None", +m == (+e.lunch || 0))).join("")}</select></label>
-      <div class="tlt"><span class="tlk">Total</span>${open2 && e.row ? `<span class="tson"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span>` : `<b>${e.out ? hm(h) : "\u2013"}</b>`}${s?.ot ? `<small>${hm(s.ot)} OT</small>` : ""}</div>
+      <div class="tlt"><span class="tlk">Total</span>${open2 && (e.row || e.tmp) ? `<span class="tson"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span>` : `<b>${e.out ? hm(h) : "\u2013"}</b>`}${s?.ot ? `<small>${hm(s.ot)} OT</small>` : ""}</div>
       <label class="tlp"><span class="tlk">${e.type === "PW" ? "PW rate" : "Rate"}</span><span class="amt sm"><i>$</i><input data-tl="${key}|rate" inputmode="decimal" value="${e.rate ? (+e.rate).toFixed(2) : ""}" placeholder="0.00" aria-label="Rate per hour" autocomplete="off"></span></label>
       <label class="tln"><span class="tlk">Note</span><input data-tl="${key}|note" value="${esc(e.note || "")}" placeholder="${bad ? e.flag === "auto" ? "Forgot to sign out. Closed at 7 PM." : "Still signed in. Set the sign-out." : "Add a note"}" autocomplete="off" aria-label="Manager note"></label>
       <button class="tlx${T.del === key ? " arm" : ""}" data-tldel="${key}" aria-label="${T.del === key ? "Tap again to delete" : "Delete this line"}" title="Delete">${T.del === key ? "Delete?" : TRASH}</button>
@@ -679,7 +686,7 @@
       let rs = rows.filter((e) => e.date === d).sort((a, b) => mins(a.in) - mins(b.in)), dr = T.drafts.filter((x) => x.date === d), tot = rs.reduce((t, e) => t + worked(e), 0), fut = d > today();
       return `<section class="tday${fut ? " fut" : ""}"><div class="tdh"><b>${fmtDay(d, { weekday: "short" })} <span>${+d.slice(5, 7)}/${+d.slice(8)}</span></b>
       <em>${rs.length ? tot || rs.every((e) => e.out) ? hm(tot) : "On the clock" : fut ? "" : d === today() ? "Not signed in yet" : "No hours"}</em>${fut ? "" : `<button class="tsadd" data-tladd="${d}" aria-label="Add hours on ${fmtDay(d, { weekday: "long" })}">${PLUS}</button>`}</div>
-      ${rs.map((e) => line(e, e.row)).join("")}${dr.map((x) => line(x, x.key)).join("")}</section>`;
+      ${rs.map((e) => line(e, lineKey(e))).join("")}${dr.map((x) => line(x, x.key)).join("")}</section>`;
     }).join(""), box = $("#sheet .sheet"), top = box?.scrollTop || 0, foc = document.activeElement?.dataset?.tl;
     T.drawing = !0;
     try {
@@ -689,7 +696,7 @@
     <div class="wk tswk"><button data-act="tsprev" aria-label="Previous week">${L}</button><b>${range}<br>${now ? '<span class="mt">This week, to date</span>' : '<button class="jt" data-act="tsnow">Back to this week</button>'}</b><button data-act="tsnext" aria-label="Next week"${now ? " disabled" : ""}>${R}</button></div>
     ${revBar(wk, n)}
     ${look ? `<p class="hint warnh">${WARN}<span>${look} line${look > 1 ? "s need" : " needs"} a real sign-out time. It's marked in yellow below.</span></p>` : ""}
-    <div class="payrep tsr tgw"><div class="tph"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><div><b>${esc(n)}</b><span>${pay ? usd(pay) + "/hr regular" : "No pay rate set"} \xB7 ${now ? "live, to date" : range}</span></div><span class="tsv" aria-live="polite">${T.saved ? `${CHECK}Saved` : ""}</span></div>
+    <div class="payrep tsr tgw"><div class="tph"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><div><b>${esc(n)}</b><span>${pay ? usd(pay) + "/hr regular" : "No pay rate set"} \xB7 ${now ? "live, to date" : range}</span></div><span class="tsv" aria-live="polite">${HQ.pending ? '<span class="tsvs">Saving\u2026</span>' : ""}</span></div>
       <div class="prst tgs">${stat.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("")}</div>
       <div class="tlh" aria-hidden="true"><span>Job</span><span>In</span><span>Out</span><span>Lunch</span><span>Total</span><span>Rate</span><span>Note</span><span></span></div>
       ${body}</div>
@@ -771,8 +778,64 @@
     let arm = S.ts.copy === String(key), rng = `${time12(e.in)} \u2013 ${time12(e.out)}${+e.lunch ? `, ${e.lunch}m lunch` : ""}`;
     return `<button class="tlc${arm ? " arm" : ""}" data-tlcopy="${key}">${COPY_I}${arm ? `Tap again: ${nameList(d)} get ${rng}` : `Copy these times to ${nameList(d)}`}</button>`;
   }
+  var HQ = { chain: Promise.resolve(), pending: 0 };
+  function hqRun(fn) {
+    HQ.pending++, tsvShow();
+    let p = HQ.chain.then(fn).catch((x) => {
+      toast(x.message || "Could not save. Check your signal."), HQ.failed = !0;
+    }).finally(() => {
+      HQ.pending--, tsvShow(), HQ.pending || (HQ.failed ? (HQ.failed = !1, load()) : soonLoad());
+    });
+    return HQ.chain = p, p;
+  }
+  function tsvShow() {
+    let el = $(".tsv");
+    el && (el.innerHTML = HQ.pending ? '<span class="tsvs">Saving\u2026</span>' : `${CHECK}Saved`), clearTimeout(HQ.t), HQ.pending || (HQ.t = setTimeout(() => {
+      let x = $(".tsv");
+      x && (x.innerHTML = "");
+    }, 2200));
+  }
+  var refreshT = 0;
+  function soonLoad(ms = 12e3) {
+    DEMO || (clearTimeout(refreshT), refreshT = setTimeout(() => {
+      if (HQ.pending || document.activeElement?.closest?.("[data-tl]") || tPop) return soonLoad(ms);
+      load().then(() => {
+        S.ts && $("#sheet .tsw") && timesheet();
+      });
+    }, ms));
+  }
+  async function hoursPost(body) {
+    let res = DEMO ? previewHours(body) : await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
+    if (!res.ok) throw new Error(res.error || "Could not save.");
+    return res;
+  }
+  var hItem = (e) => ({ who: e.who, job: e.job, date: e.date, in: e.in, out: e.out || "", lunch: +e.lunch || 0, type: e.type, rate: +e.rate || 0, note: e.note || "", flag: e.flag || "" });
+  function hoursPut(e) {
+    e.sv || (e.sv = { who: e.who, date: e.date });
+    let ver = e.ver = (e.ver || 0) + 1;
+    return unreviewLocal(e.sv.who, e.sv.date), unreviewLocal(e.who, e.date), hqRun(async () => {
+      if (ver !== e.ver || e.gone) return;
+      let res = await hoursPost({ u: S.key, action: "hours", queued: 1, op: e.row ? "update" : "add", row: e.row || null, who: e.sv.who, date: e.sv.date, item: hItem(e) });
+      if (!e.row)
+        if (res.entry?.row) e.row = res.entry.row;
+        else {
+          await load();
+          return;
+        }
+      e.sv = { who: e.who, date: e.date };
+    });
+  }
+  function hoursDel(e) {
+    e.gone = !0;
+    let list = S.data.hours || [];
+    return list.splice(list.indexOf(e), 1), unreviewLocal(e.who, e.date), hqRun(async () => {
+      if (e.row && (await hoursPost({ u: S.key, action: "hours", queued: 1, op: "delete", row: e.row, who: (e.sv || e).who, date: (e.sv || e).date }), !DEMO))
+        for (let h of S.data.hours || []) h.row > e.row && h.row--;
+    });
+  }
+  var lineKey = (e) => e.row ? String(e.row) : e.tmp, findLine = (key) => (S.data.hours || []).find((x) => lineKey(x) === String(key));
   async function tlCopy(key) {
-    let T = S.ts, e = (S.data.hours || []).find((x) => x.row === +key);
+    let T = S.ts, e = findLine(key);
     if (!e) return;
     if (T.copy !== key)
       return T.copy = key, clearTimeout(T.ct), T.ct = setTimeout(() => {
@@ -780,18 +843,13 @@
       }, 4e3), timesheet();
     T.copy = null;
     let list = offBy(e);
-    try {
-      for (let x of list) {
-        let body = { u: S.key, action: "hours", op: "update", row: x.row, item: { who: x.who, job: x.job, date: x.date, in: e.in, out: e.out, lunch: +e.lunch || 0, type: x.type, rate: +x.rate || 0, note: x.note || "", flag: "" } }, res = DEMO ? previewHours(body) : await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
-        if (!res.ok) throw new Error(res.error || "Could not save.");
-      }
-      DEMO || await load(), toast(`${nameList(list)} now match${list.length > 1 ? "" : "es"}: ${time12(e.in)} \u2013 ${time12(e.out)}.`), timesheet();
-    } catch (x) {
-      toast(x.message || "Could not save. Check your signal."), timesheet();
-    }
+    for (let x of list)
+      x.sv || (x.sv = { who: x.who, date: x.date }), Object.assign(x, { in: e.in, out: e.out, lunch: +e.lunch || 0, flag: "" }), hoursPut(x);
+    toast(`${nameList(list)} now match${list.length > 1 ? "" : "es"}: ${time12(e.in)} \u2013 ${time12(e.out)}.`), timesheet();
   }
-  async function tlSave(key, field, val) {
-    let T = S.ts, d = T.drafts.find((x) => x.key === key), e = d || (S.data.hours || []).find((x) => x.row === +key);
+  function tlSave(key, field, val) {
+    var _a;
+    let T = S.ts, d = T.drafts.find((x) => x.key === key), e = d || findLine(key);
     if (!e) return;
     if (field === "in" || field === "out") {
       let t = parseT(val);
@@ -809,18 +867,11 @@
     let err = hoursCheck(v);
     if (err)
       return toast(err), timesheet();
-    let body = { u: S.key, action: "hours", op: d ? "add" : "update", row: d ? null : e.row, item: { ...v, lunch: +v.lunch || 0, rate: +v.rate || 0, flag: field === "out" || field === "in" ? "" : e.flag || "" } };
-    try {
-      let res = DEMO ? previewHours(body) : await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
-      if (!res.ok) throw new Error(res.error || "Could not save.");
-      d && (T.drafts = T.drafts.filter((x) => x !== d)), DEMO || await load(), T.saved = !0, clearTimeout(T.st), T.st = setTimeout(() => {
-        T.saved = !1, $(".tsv") && ($(".tsv").innerHTML = "");
-      }, 2200), setTimeout(timesheet);
-    } catch (x) {
-      toast(x.message || "Could not save. Check your signal."), timesheet();
-    }
+    if (!d && ["job", "in", "out", "lunch", "rate", "note"].every((k) => String(k === "lunch" ? +e.lunch || 0 : k === "rate" ? +e.rate || 0 : e[k] || "") === String(k === "lunch" ? +v.lunch || 0 : k === "rate" ? +v.rate || 0 : v[k] || ""))) return;
+    let flag = field === "out" || field === "in" ? "" : e.flag || "", line = e;
+    d ? (T.drafts = T.drafts.filter((x) => x !== d), line = { ...v, lunch: +v.lunch || 0, rate: +v.rate || 0, flag, row: 0, tmp: d.key }, ((_a = S.data).hours || (_a.hours = [])).push(line)) : (e.sv || (e.sv = { who: e.who, date: e.date }), Object.assign(e, { ...v, lunch: +v.lunch || 0, rate: +v.rate || 0, flag })), hoursPut(line), setTimeout(timesheet);
   }
-  async function tlDelete(key) {
+  function tlDelete(key) {
     let T = S.ts;
     if (T.del !== key)
       return T.del = key, clearTimeout(T.dt), T.dt = setTimeout(() => {
@@ -828,14 +879,8 @@
       }, 3e3), timesheet();
     if (T.del = null, String(key).startsWith("d"))
       return T.drafts = T.drafts.filter((x) => x.key !== key), timesheet();
-    let body = { u: S.key, action: "hours", op: "delete", row: +key };
-    try {
-      let res = DEMO ? previewHours(body) : await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
-      if (!res.ok) throw new Error(res.error || "Could not delete.");
-      DEMO || await load(), toast("Line deleted."), timesheet();
-    } catch (x) {
-      toast(x.message || "Could not delete.");
-    }
+    let e = findLine(key);
+    e && hoursDel(e), toast("Line deleted."), timesheet();
   }
   function tlAdd(date) {
     let T = S.ts, r = rules(), same = (S.data.hours || []).filter((e) => e.who === T.who).sort((a, b) => b.date.localeCompare(a.date))[0], job = rowsOn(date).find((x) => x.job && (x.crew || []).includes(T.who))?.job || same?.job || "", rr = job ? rateFor(T.who, job) : { type: "Reg", rate: "" };
@@ -1074,7 +1119,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612050515".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612050616".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',

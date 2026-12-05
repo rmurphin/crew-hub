@@ -70,9 +70,28 @@ function doPost(e) {
   return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
 }
 
+// Sign-ins and labor edits only need people, pay and jobs, so they skip the full rebuild (map lookups, scope,
+// receipts, reports). That keeps a sign-in or a timesheet change to about a second.
+var LABOR_ACTIONS = { clock: 1, hours: 1, review: 1 };
+function laborData_(ss) {
+  var codes = {}, editors = {}, crew = [], pay = {}, jobs = [];
+  rows_(ss, 'Crew').forEach(function (r) {
+    var name = txt_(r, 'name'); if (!name || !isTrue_(r.active)) return;
+    crew.push({ name: name });
+    var rate = Number(String(r['pay rate ($/hr)'] || '').replace(/[$,\s]/g, '')); if (rate > 0) pay[name] = Math.round(rate * 100) / 100;
+    if (isTrue_(r['can edit'])) editors[name] = true;
+    var code = txt_(r, 'link code').toLowerCase(); if (code) codes[code] = name;
+  });
+  rows_(ss, 'Jobs').forEach(function (r) {  // every job, finished ones too, so old hours can still be fixed
+    var id = txt_(r, 'job id').toUpperCase(); if (!id) return;
+    var rate = Number(r['prevailing wage ($/hr)']);
+    jobs.push({ id: id, pw: rate > 0 ? { rate: Math.round(rate * 100) / 100 } : null });
+  });
+  return { codes: codes, editors: editors, crew: crew, pay: pay, jobs: jobs, hours: [] };
+}
 function save_(b) {
   var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone();
-  var data = build_(), me = data.codes[String(b.u || '').trim().toLowerCase()];
+  var data = LABOR_ACTIONS[b.action] ? laborData_(ss) : build_(), me = data.codes[String(b.u || '').trim().toLowerCase()];
   if (!me) return { ok: false, error: 'This link no longer works.' };
   if (b.action === 'rcpt') return saveReceipt_(b, data, me);  // anyone signed in can send receipts
   if (b.action === 'report') return saveReport_(b, data, me);  // anyone on that day's crew
@@ -710,15 +729,18 @@ function saveClock_(b, data, me) {
   if (b.op === 'in' && !job) return { ok: false, error: 'That job is not on the Jobs tab.' };
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) return { ok: false, error: 'Someone else is saving. Try again in a moment.' };
+  // The reply carries the person's lines for today (and any row that was removed) so the app updates without a reload.
+  var mineToday = function (extra) { var l = data.hours.filter(function (h) { return h.who === me && h.date === today; }); if (extra) l.push(extra); return l.map(function (h) { var c = {}; for (var k in h) c[k] = h[k]; if (!data.editors[me]) delete c.rate; return c; }); };
   try {
     var sh = hoursSheet_(ss), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
     data.hours = hours_(ss);
+    var removed = 0;
     var open = data.hours.filter(function (h) { return h.who === me && !h.out && h.date === today; })[0];
     if (b.op === 'out') {
       if (!open) return { ok: false, error: 'You are not signed in.' };
-      if (mins_(now) <= mins_(open['in'])) { sh.deleteRow(open.row); onEdit(); return { ok: true, removed: true }; }  // signed in and out in the same minute: a mis-tap, so no empty row
+      if (mins_(now) <= mins_(open['in'])) { sh.deleteRow(open.row); data.hours = data.hours.filter(function (h) { return h !== open; }); onEdit(); return { ok: true, removed: open.row, today: mineToday() }; }  // signed in and out in the same minute: a mis-tap, so no empty row
       shut_(open, now, rules, data.hours); sh.getRange(open.row, 1, 1, head.length).setValues([hoursRow_(open, head, me)]);
-      onEdit(); return { ok: true, entry: open };
+      onEdit(); return { ok: true, entry: open, today: mineToday() };
     }
     // Forgot to tap at the start: the person can set an earlier time today. It's kept, and flagged so the office sees it.
     var at = now, flag = '';
@@ -726,7 +748,7 @@ function saveClock_(b, data, me) {
       if (b.at < '04:00' || (open && b.at < open['in'])) return { ok: false, error: 'That time is too early. Pick a later one.' };
       at = b.at; flag = 'set:' + now;
     }
-    if (open && mins_(at) <= mins_(open['in'])) { sh.deleteRow(open.row); data.hours = data.hours.filter(function (h) { return h !== open; }); open = null; }  // switched in the same minute: drop the empty row
+    if (open && mins_(at) <= mins_(open['in'])) { sh.deleteRow(open.row); removed = open.row; data.hours = data.hours.filter(function (h) { return h !== open; }); open = null; }  // switched in the same minute: drop the empty row
     if (open) { shut_(open, at, rules, data.hours); sh.getRange(open.row, 1, 1, head.length).setValues([hoursRow_(open, head, me)]); }
     if (!rules.ot && weekM_(data.hours, me, today) >= 2400) {
       if (open) onEdit();
@@ -734,7 +756,7 @@ function saveClock_(b, data, me) {
     }
     var r = rateFor_(data, me, job.id), e = { date: today, job: job.id, who: me, 'in': at, out: '', lunch: 0, type: r.type, rate: r.rate, note: String(b.note || '').slice(0, 200), flag: flag };
     sh.appendRow(hoursRow_(e, head, me)); e.row = sh.getLastRow();
-    onEdit(); return { ok: true, entry: e };
+    onEdit(); return { ok: true, entry: e, removed: removed, today: mineToday(e) };
   } finally { lock.releaseLock(); }
 }
 
@@ -767,13 +789,13 @@ function saveHours_(b, data, me) {
     var sh = hoursSheet_(ss), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
     data.hours = hours_(ss);
     var was = b.row ? data.hours.filter(function (h) { return h.row === b.row; })[0] : null;
-    if (b.op !== 'add' && !was) return { ok: false, error: 'That entry moved or was deleted. Pull down to refresh.' };
+    if (b.op !== 'add' && (!was || (b.who && (was.who !== b.who || was.date !== b.date)))) return { ok: false, moved: true, error: 'That line changed on another phone. Reloading it now.' };
     unreview_(was && was.who, was && was.date); if (b.op !== 'delete') unreview_(it.who, it.date);  // a change re-opens that person's week for review
     if (b.op === 'delete') { sh.deleteRow(b.row); onEdit(); return { ok: true }; }
     var e = { date: it.date, job: it.job, who: it.who, 'in': it['in'], out: it.out || '', lunch: Number(it.lunch) || 0, type: it.type === 'PW' ? 'PW' : 'Reg',
               rate: Math.max(0, Number(it.rate) || 0), note: String(it.note || '').slice(0, 300), flag: /^(auto|cap40|set:\d{2}:\d{2})$/.test(it.flag || '') ? it.flag : '' };
-    if (b.op === 'update') sh.getRange(b.row, 1, 1, head.length).setValues([hoursRow_(e, head, me)]); else sh.appendRow(hoursRow_(e, head, me));
-    onEdit(); return { ok: true };
+    if (b.op === 'update') { sh.getRange(b.row, 1, 1, head.length).setValues([hoursRow_(e, head, me)]); e.row = b.row; } else { sh.appendRow(hoursRow_(e, head, me)); e.row = sh.getLastRow(); }
+    onEdit(); return { ok: true, entry: e };
   } finally { lock.releaseLock(); }
 }
 
