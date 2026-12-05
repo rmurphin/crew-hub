@@ -85,7 +85,10 @@
     return `<svg class="topo${wide ? " wide" : ""}" aria-hidden="true" focusable="false"><svg x="${x}" y="${y}" overflow="visible"><g transform="scale(${k})"><use href="#${wide ? "topo-desk" : "topo-map"}"/></g>${marks}</svg></svg>`;
   }, LOGO = '<div class="logo">MP<i>NW</i><small>CREW HUB</small></div>', urlKey = DEMO ? "demo" : new URLSearchParams(location.search).get("u");
   urlKey && urlKey !== store.get("key") && (store.set("key", urlKey), store.set("me", null), store.set("data", null));
-  var S = { key: urlKey || store.get("key"), bad: !1, data: store.get("data"), me: store.get("me"), tab: "today", week: mondayOf(today()), month: today().slice(0, 8) + "01", sel: today(), mine: !0, q: "", job: null, offline: !1, changed: new Set(Object.keys(store.get("changed") || {})), glowDone: /* @__PURE__ */ new Set() }, jobById = (id) => (S.data?.jobs || []).find((j) => j.id === id), rowsOn = (k) => (S.data?.schedule || []).filter((r) => r.date === k).sort((a, b) => (a.start || "99").localeCompare(b.start || "99")), mineOn = (k) => rowsOn(k).filter((r) => r.crew.includes(S.me)), cleanAddr = (a) => String(a || "").replace(/\s*\(.*?\)\s*/g, " ").trim(), city = (a) => {
+  var S = { key: urlKey || store.get("key"), bad: !1, data: store.get("data"), me: store.get("me"), tab: "today", week: mondayOf(today()), month: today().slice(0, 8) + "01", sel: today(), mine: !0, q: "", job: null, offline: !1, changed: new Set(Object.keys(store.get("changed") || {})), glowDone: /* @__PURE__ */ new Set() }, NONJOB = {
+    DRIVE: { id: "DRIVE", name: "Drive time", color: "#64748b", nonjob: "Driving between jobs or to the supplier", status: "In Progress" },
+    SHOP: { id: "SHOP", name: "Shop", color: "#8a6d3b", nonjob: "At the shop: loading, cleaning, prep", status: "In Progress" }
+  }, jobById = (id) => NONJOB[id] || (S.data?.jobs || []).find((j) => j.id === id), NJ_I = { DRIVE: I('<path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3z"/><circle cx="7.5" cy="19" r="1.5"/><circle cx="16.5" cy="19" r="1.5"/>', 18), SHOP: I('<path d="M3 10l9-6 9 6v10H3z"/><path d="M9 20v-6h6v6"/>', 18) }, rowsOn = (k) => (S.data?.schedule || []).filter((r) => r.date === k).sort((a, b) => (a.start || "99").localeCompare(b.start || "99")), mineOn = (k) => rowsOn(k).filter((r) => r.crew.includes(S.me)), cleanAddr = (a) => String(a || "").replace(/\s*\(.*?\)\s*/g, " ").trim(), city = (a) => {
     let p = cleanAddr(a).split(",");
     return p.length > 1 ? p[p.length - 2].trim() : "";
   }, PREVIEW = !1, rowSig = (r) => JSON.stringify([r.job, [...r.crew].sort(), r.start, r.notes]), daySigs = (sched) => {
@@ -142,7 +145,11 @@
           }
           if (rnd() < 0.22) {
             let mid = st + pick([150, 180, 210, 240]), other = pick(["D-101", "D-102", "D-103"].filter((x) => x !== job));
-            add(date, who, job, st, mid, "", !1), add(date, who, other, mid + 20, stop + 20, "", !0);
+            add(date, who, job, st, mid, "", !1), add(date, who, "DRIVE", mid, mid + 25, "", !1), add(date, who, other, mid + 25, stop + 20, "", !0);
+            continue;
+          }
+          if (rnd() < 0.1) {
+            add(date, who, "SHOP", st - 45, st - 10, "", !1), add(date, who, "DRIVE", st - 10, st + 15, "", !1), add(date, who, job, st + 15, stop, "", !0);
             continue;
           }
           add(date, who, job, st, stop);
@@ -353,6 +360,7 @@
     <div class="sh"><h2 id="sgH">${mode === "switch" ? "Switch job" : "Sign in"}</h2><button class="done" data-act="sclose2">Cancel</button></div>
     ${mode === "switch" && open2 ? `<p class="sgnow">${CLOCK}<span>You'll be signed out of <b>${esc(jobById(open2.job)?.name || open2.job)}</b> at ${t} and signed in to the job you pick.</span></p>` : ""}
     ${mineJ.length ? `<div class="sec sgs">${mode === "switch" ? "Also on your schedule today" : "On your schedule today"}</div><div class="sjl" role="radiogroup" aria-label="Scheduled jobs">${mineJ.map(opt).join("")}</div>` : ""}
+    <div class="sec sgs">Not on a job</div><div class="sjl njl" role="radiogroup" aria-label="Drive time or shop">${Object.values(NONJOB).filter((x) => x.id !== open2?.job).map((x) => `<button class="sjo" role="radio" aria-checked="${x.id === f.job}" data-pickjob="${x.id}" style="--jc:${x.color}"><i class="sjr"></i><span><b>${x.name}</b><small>${x.nonjob}</small></span><span class="njic" style="color:${x.color}">${NJ_I[x.id]}</span></button>`).join("")}</div>
     <div class="sec sgs">${mineJ.length ? "Somewhere else?" : "Which job are you at?"}</div>
     ${jobs.length > 6 ? `<label class="sgq">${SEARCH}<input data-sq2 value="${esc(f.q)}" placeholder="Search jobs" autocomplete="off" aria-label="Search jobs"></label>` : ""}
     <div class="sjl" role="radiogroup" aria-label="Other jobs">${others.map(opt).join("") || '<p class="empty">No other jobs match.</p>'}</div>
@@ -364,7 +372,7 @@
       return left < 10 ? `<p class="hint warnh">${WARN}<span>You have <b>${hmLeft(left)}</b> left this week before 40 hrs. Overtime is off, so the app signs you out when you reach 40.</span></p>` : "";
     })()}
     <label class="fl">Note for the office (optional)<input data-sn value="${esc(f.note)}" placeholder="Like: GC moved us to the Camas job" autocomplete="off" maxlength="200"></label>
-    <div class="sgsum">${j ? `<span style="--jc:${jobColor(j.id)}"><i class="jsw"></i><b>${esc(j.name)}</b></span><small>${j.pw ? "Prevailing wage job" : "Regular pay"} \xB7 ${t}${late ? " (set by you)" : ""}${sched.length && !sched.includes(j.id) ? " \xB7 not on your schedule" : ""}</small>` : "<small>Pick a job above.</small>"}</div>
+    <div class="sgsum">${j ? `<span style="--jc:${jobColor(j.id)}"><i class="jsw"></i><b>${esc(j.name)}</b></span><small>${j.nonjob ? "Not a job \xB7 regular pay" : j.pw ? "Prevailing wage job" : "Regular pay"} \xB7 ${t}${late ? " (set by you)" : ""}${sched.length && !sched.includes(j.id) ? " \xB7 not on your schedule" : ""}</small>` : "<small>Pick a job above.</small>"}</div>
     <div class="btns one"><button class="btn go" data-act="csave"${!j || f.busy ? " disabled" : ""}>${f.busy ? "Saving\u2026" : mode === "switch" ? `Switch at ${t}` : `Sign in at ${t}`}</button></div>
   </div></div>`);
   }
@@ -451,7 +459,7 @@
   function laborDesk({ m0, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, ppl, near, nearTxt, nearSub }) {
     let pct = (a, b) => b ? Math.round(a / b * 100) : 0, pay = S.data.pay || {}, kpi = (l, v, sub, c) => `<div class="dk"><span>${c ? `<i style="background:${c}"></i>` : ""}${l}</span><b>${v}</b><small>${sub}</small></div>`, jobRows = Object.entries(jobs).sort((a, b) => b[1].c - a[1].c).map(([id, v]) => {
       let j = jobById(id);
-      return `<tr data-lsheet="job|${esc(id)}"><td><span class="dj">${jdot(id)}<b>${esc(j?.name || id)}</b><small>${esc(id)}</small></span></td><td>${j?.pw ? `<span class="pill pwp">PW ${usd(j.pw.rate)}</span>` : '<span class="dmute">Regular</span>'}</td><td class="n">${hrs(v.h)}</td><td class="n"><b>${money0(v.c)}</b></td><td class="n dbar"><i style="width:${pct(v.c, Ct)}%;background:${jobColor(id)}"></i></td></tr>`;
+      return `<tr data-lsheet="job|${esc(id)}"><td><span class="dj">${jdot(id)}<b>${esc(j?.name || id)}</b><small>${j?.nonjob ? "Not a job" : esc(id)}</small></span></td><td>${j?.pw ? `<span class="pill pwp">PW ${usd(j.pw.rate)}</span>` : '<span class="dmute">Regular</span>'}</td><td class="n">${hrs(v.h)}</td><td class="n"><b>${money0(v.c)}</b></td><td class="n dbar"><i style="width:${pct(v.c, Ct)}%;background:${jobColor(id)}"></i></td></tr>`;
     }).join(""), pplRows = Object.entries(ppl).sort((a, b) => b[1].h - a[1].h).map(([n, v]) => `<tr data-tsp="${esc(n)}"><td><span class="dj"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><b>${esc(n)}</b></span></td><td class="n dmute">${pay[n] ? usd(pay[n]) : "\u2014"}</td><td class="n">${hrs(v.h)}</td><td class="n">${v.pw ? hrs(v.pw) : "\u2013"}</td><td class="n">${v.ot ? `<span class="dot">${hrs(v.ot)}</span>` : "\u2013"}</td><td class="n"><b>${money0(v.c)}</b></td></tr>`).join(""), weeksRows = weeks.slice().reverse().map((w) => {
       let end = addDays(w, 6), ready = addDays(w, 7), done = ready <= today();
       return `<tr data-tsweek="${w}"><td><b>${fmtDay(w, { month: "short", day: "numeric" })} \u2013 ${fmtDay(end, { month: "short", day: "numeric" })}</b></td><td class="dmute">${done ? "Ready " + fmtDay(ready, { weekday: "short", month: "short", day: "numeric" }) : "This week, so far"}</td><td class="n"><span class="dlink">${(() => {
@@ -502,7 +510,7 @@
     ${was && needsLook(was) ? `<p class="hint warnh">${WARN}<span>${was.flag === "auto" ? `${esc(first(was.who))} forgot to sign out, so the app closed it at ${time12(was.out)}. Set the real sign-out time.` : `${esc(first(was.who))} is still signed in from ${fmtDay(was.date, { weekday: "long" })}. Set the real sign-out time.`}</span></p>` : ""}
     <div class="f2"><label class="fl">Person<select data-hf="who">${opt("", "Pick", !v.who)}${crew.map((c) => opt(c.name, c.name, c.name === v.who)).join("")}</select></label>
       <label class="fl">Date<input type="date" data-hf="date" value="${v.date}" max="${today()}"></label></div>
-    <label class="fl">Job<select data-hf="job">${opt("", "Pick a job", !v.job)}${jobs.map((j) => opt(j.id, `${j.id} \xB7 ${j.name}${j.pw ? " (PW)" : ""}`, j.id === v.job)).join("")}</select></label>
+    <label class="fl">Job<select data-hf="job">${opt("", "Pick a job", !v.job)}${Object.values(NONJOB).map((j) => opt(j.id, j.name, j.id === v.job)).join("")}${jobs.map((j) => opt(j.id, `${j.id} \xB7 ${j.name}${j.pw ? " (PW)" : ""}`, j.id === v.job)).join("")}</select></label>
     <div class="f2"><label class="fl">Signed in<input type="time" data-hf="in" value="${v.in}"></label>
       <label class="fl">Signed out<input type="time" data-hf="out" value="${v.out}"></label></div>
     <div class="fl">Pay<div class="seg2" role="group" aria-label="Pay type"><button data-htype="Reg" aria-pressed="${v.type !== "PW"}">Regular</button><button data-htype="PW" aria-pressed="${v.type === "PW"}">Prevailing wage</button></div></div>
@@ -606,7 +614,7 @@
         let tot = rs.reduce((t, e) => t + worked(e), 0);
         return rs.map((e, i) => {
           let j = jobById(e.job) || {}, pw = e.type === "PW";
-          return `<tr class="jr${i ? " cont" : ""}" style="--jc:${jobColor(e.job)}">${i ? "" : `<td rowspan="${rs.length}">${dl}<small>Day total ${hm(tot)}</small></td>`}<td class="jcell"><i class="jsw"></i>${esc(j.name || e.job)}<small>${esc(e.job)}</small></td><td>${time12(e.in)}</td><td>${time12(e.out)}</td><td>${hm(spanM(e) / 60)}${e.lunch ? `<small>\u2212${e.lunch}m lunch</small>` : ""}</td>
+          return `<tr class="jr${i ? " cont" : ""}" style="--jc:${jobColor(e.job)}">${i ? "" : `<td rowspan="${rs.length}">${dl}<small>Day total ${hm(tot)}</small></td>`}<td class="jcell"><i class="jsw"></i>${esc(j.name || e.job)}${j.nonjob ? "" : `<small>${esc(e.job)}</small>`}</td><td>${time12(e.in)}</td><td>${time12(e.out)}</td><td>${hm(spanM(e) / 60)}${e.lunch ? `<small>\u2212${e.lunch}m lunch</small>` : ""}</td>
           <td>${pw ? `<b>Yes</b><small>${usd(e.rate)}/hr</small>` : "No"}</td><td>${esc(j.type || "\u2013")}</td><td>${esc(stateOf(j.address) || "\u2013")}</td><td class="ad">${pw && esc(cleanAddr(j.address)) || "\u2013"}</td><td class="ad">${esc(e.note || "") || "\u2013"}${e.flag === "auto" ? " (auto sign-out)" : ""}</td></tr>`;
         }).join("");
       }).join("");
@@ -658,7 +666,7 @@
     let look = rows.filter(needsLook).length, pay = (S.data.pay || {})[n], range = `${fmtDay(wk, { month: "short", day: "numeric" })} \u2013 ${fmtDay(end, { month: "short", day: "numeric", year: "numeric" })}`, stat = [[hm(p.reg), "Regular"], [hm(p.ot), "Overtime"], [hm(p.reg + p.ot), "Total paid hours"], [hm(p.brk), "Unpaid breaks"], [hm(p.pw), "Prevailing wage hrs"], [money0(p.gross), "Gross est."]], days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(wk, i)).filter((d, i) => i < 5 || rows.some((e) => e.date === d) || T.drafts.some((x) => x.date === d)), opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? " selected" : ""}>${esc(l)}</option>`, line = (e, key) => {
       let j = jobById(e.job) || {}, open2 = !e.out, bad = e.row && needsLook(e), h = e.out ? worked(e) : 0, s = e.row && split.get(e);
       return `<div class="tl${bad ? " bad" : ""}${e.row ? "" : " new"}" style="--jc:${e.job ? jobColor(e.job) : "var(--line)"}">
-      <label class="tlj"><span class="tlk">Job</span><select data-tl="${key}|job" aria-label="Job">${e.row ? "" : opt("", "Pick a job", !e.job)}${jobs.map((x) => opt(x.id, x.name, x.id === e.job)).join("")}</select></label>
+      <label class="tlj"><span class="tlk">Job</span><select data-tl="${key}|job" aria-label="Job">${e.row ? "" : opt("", "Pick a job", !e.job)}${Object.values(NONJOB).map((x) => opt(x.id, x.name, x.id === e.job)).join("")}${jobs.map((x) => opt(x.id, x.name, x.id === e.job)).join("")}</select></label>
       <label><span class="tlk">In</span><input class="tin" data-tl="${key}|in" data-tpick value="${time12(e.in)}" placeholder="7:00 AM" inputmode="${TOUCH ? "none" : "text"}" autocomplete="off" aria-label="Signed in" aria-haspopup="listbox"></label>
       <label><span class="tlk">Out</span><input class="tin" data-tl="${key}|out" data-tpick value="${time12(e.out)}" placeholder="${e.row && !e.out ? "Still in" : "3:30 PM"}" inputmode="${TOUCH ? "none" : "text"}" autocomplete="off" aria-label="Signed out" aria-haspopup="listbox"></label>
       <label><span class="tlk">Lunch</span><select data-tl="${key}|lunch" aria-label="Unpaid lunch">${[0, 15, 30, 45, 60].map((m) => opt(String(m), m ? m + "m" : "None", +m == (+e.lunch || 0))).join("")}</select></label>
@@ -1066,7 +1074,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612050444".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612050515".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
