@@ -18,7 +18,7 @@
  *             People with Can edit ticked can add, change and delete schedule rows from the app.
  *   Jobs      Job ID | Job name | GC | Address | Type | Status | Start date | Prevailing wage ($/hr) |
  *             Crew notes | Site contact | Phone | Email | Site access | App color
- *             App color is filled in once per job (see jobColors_) and can be changed in the app's Edit job.
+ *             App color is filled in automatically once per job (see jobColors_). Change it here if you ever want to.
  *   Scope     Job ID | Area | Scope | Product | Color | Sheen | Coats | Coverage | Qty
  *   Reports   Date | Job | Sent by | Sent at | Crew | Progress | What got done | Held up by | What happened | Need tomorrow
  *             Daily reports from the app, one per job per day. Anyone on that day's crew can send it; the sender or
@@ -294,7 +294,6 @@ function saveJob_(b, data, me) {
       var put = function (h, v) { if (col(h) >= 0) vals[col(h)] = v; };
       put('job id', id); put('job name', clip(it.name, 200)); put('gc', clip(it.gc, 200)); put('address', clip(it.address, 300)); put('type', clip(it.type, 60));
       put('status', status); put('start date', start); put('prevailing wage ($/hr)', rate === '' ? '' : Math.round(Number(rate) * 100) / 100);
-      if (/^#[0-9a-f]{6}$/i.test(it.jcolor || '')) { if (col('app color') < 0) { sh.getRange(1, head.length + 1).setValue('App color').setFontWeight('bold'); head.push('app color'); vals.push(''); } put('app color', it.jcolor.toLowerCase()); }
       put('crew notes', clip(it.crewNotes, 1000)); put('site contact', clip(it.contact)); put('phone', clip(it.phone, 200)); put('email', clip(it.email)); put('site access', clip(it.access, 1000));
       if (op === 'add') row = firstEmpty_(sh, ['job id', 'job name']);
       sh.getRange(row, 1, 1, head.length).setValues([vals]);

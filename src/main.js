@@ -869,13 +869,12 @@ const JOB_FIELDS = [['name', 'Job name'], ['gc', 'GC'], ['address', 'Address', '
 const SCOPE_FIELDS = [['area', 'Area', 'list'], ['scope', 'Scope'], ['product', 'Product'], ['color', 'Color'], ['sheen', 'Sheen', 'list', ['Flat', 'Matte', 'Eggshell', 'Satin', 'Semi-Gloss', 'Gloss']],
   ['coats', 'Coats', 'num'], ['sqft', 'Coverage'], ['gallons', 'Qty']];
 const nextJobId = () => { const n = (S.data?.jobs || []).map(j => +(j.id.match(/\d+/) || [0])[0]); return 'P-' + pad(Math.max(0, ...n) + 1); };
-const freeColor = () => { const used = (S.data?.jobs || []).filter(j => !/^complete/i.test(j.status || '')).map(j => jobColor(j.id)); return PALETTE.map(c => [c, used.filter(u => u === c).length]).sort((a, b) => a[1] - b[1])[0][0]; };
 function jobForm(j) {  // j: a job to edit, or null for a new one
   const s = j?.site || {};
   S.form = { kind: 'job', row: j?.row || null, expect: j ? { id: j.id } : null, del: false, busy: false, err: '',
-    v: j ? { id: j.id, name: j.name, gc: j.gc, address: j.address, type: j.type, status: j.status, start: j.start || '', rate: j.pw?.rate ?? '', crewNotes: j.crewNotes || '', jcolor: jobColor(j.id),
+    v: j ? { id: j.id, name: j.name, gc: j.gc, address: j.address, type: j.type, status: j.status, start: j.start || '', rate: j.pw?.rate ?? '', crewNotes: j.crewNotes || '',
       contact: s.contact || '', phone: s.phone || '', email: s.email || '', access: s.access || '' }
-      : { id: '', name: '', gc: '', address: '', type: '', status: 'Not Started', start: '', rate: '', crewNotes: '', jcolor: freeColor(), contact: '', phone: '', email: '', access: '' } };
+      : { id: '', name: '', gc: '', address: '', type: '', status: 'Not Started', start: '', rate: '', crewNotes: '', contact: '', phone: '', email: '', access: '' } };
   drawForm();
 }
 function scopeForm(j, i) {  // i: index into j.scope, or -1 for a new line
@@ -904,7 +903,6 @@ function drawForm() {
     <div class="sh"><h2 id="fH">${title}</h2><button class="done" data-act="fclose">Cancel</button></div>
     ${isJob && !f.row ? '<p class="sub">Use the same job number as your company tracker.</p>' : `<p class="sub">${isJob ? `<b>${esc(v.id)}</b>` : esc(job ? job.id + ' · ' + job.name : '')}</p>`}
     ${body}
-    ${isJob ? `<div class="fl">Color in the app<div class="swp" role="group" aria-label="Job color">${PALETTE.map(c => `<button data-jcolor="${c}" style="--c:${c}" aria-pressed="${c === v.jcolor}" aria-label="Color ${c}"></button>`).join('')}</div></div>` : ''}
     ${isJob && v.status === 'Complete' ? '<p class="hint">Complete jobs drop off the crew\'s Jobs list once they\'re off the schedule.</p>' : ''}
     ${f.err ? `<p class="ferr" role="alert">${esc(f.err)}</p>` : ''}
     <div class="btns ${f.row && !isJob ? '' : 'one'}"><button class="btn go" data-act="fsave"${f.busy ? ' disabled' : ''}>${f.busy ? 'Saving…' : 'Save'}</button>${f.row && !isJob ? `<button class="btn del" data-act="fdel"${f.busy ? ' disabled' : ''}>${f.del ? 'Tap again to delete' : 'Delete'}</button>` : ''}</div>
@@ -943,7 +941,7 @@ function previewForm(b) {  // preview only: apply the change to the sample data 
   if (b.action === 'job') {
     let j = jobs.find(x => x.id === (b.expect?.id || it.id));
     if (!j) { j = { id: it.id, scope: [], row: jobs.length + 2 }; jobs.push(j); }
-    Object.assign(j, { name: it.name, gc: it.gc, address: it.address, type: it.type, status: it.status, start: it.start, crewNotes: it.crewNotes, color: it.jcolor || j.color, pw: +it.rate > 0 ? { rate: +it.rate } : null,
+    Object.assign(j, { name: it.name, gc: it.gc, address: it.address, type: it.type, status: it.status, start: it.start, crewNotes: it.crewNotes, color: j.color || (() => { const used = jobs.filter(x => x !== j && !/^complete/i.test(x.status || '')).map(x => x.color); return PALETTE.find(c => !used.includes(c)) || PALETTE[jobs.length % PALETTE.length]; })(), pw: +it.rate > 0 ? { rate: +it.rate } : null,
       site: Object.fromEntries(['contact', 'phone', 'email', 'access'].filter(k => it[k]).map(k => [k, it[k]])) });
     return { ok: true };
   }
@@ -1520,7 +1518,6 @@ document.addEventListener('click', e => {
   if (d.act === 'rsave') return ratesSave();
   if (d.act === 'pprint') return window.print();
   if (d.act === 'lprev' || d.act === 'lnext' || d.act === 'lnow') { const f = fromKey(S.lmonth); if (d.act === 'lnow') S.lmonth = today().slice(0, 8) + '01'; else { f.setMonth(f.getMonth() + (d.act === 'lprev' ? -1 : 1)); S.lmonth = keyOf(f); } return render(d.act === 'lprev' ? 'prev' : d.act === 'lnext' ? 'next' : 'tab'); }
-  if (d.jcolor && S.form) { S.form.v.jcolor = d.jcolor; buzz(); return drawForm(); }
   if (d.sidx !== undefined) return scopeForm(jobById(S.job), +d.sidx);
   if (d.rrow) return rcptForm((canEdit() ? S.data.receipts : S.data.myReceipts).find(r => r.row === +d.rrow));
   if (d.rpnew) { const [jb, dt] = d.rpnew.split('|'); return rpNew(jb, dt); }
