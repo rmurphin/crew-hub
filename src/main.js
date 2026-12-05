@@ -157,7 +157,7 @@ async function load(manual) {
     const r = await fetch(DEMO ? 'demo.json' : PREVIEW ? DATA_URL : DATA_URL + '?u=' + encodeURIComponent(S.key), { cache: 'no-store' });
     if (!r.ok) throw new Error('http');
     let d = await r.json(); if (DEMO) { d = demoDates(d); demoLabor(d); }
-    if (DEMO) { d.me = d.demoUser; d.canEdit = true; }
+    if (DEMO) { d.me = d.demoUser; d.canEdit = !/[?&]crew\b/.test(location.search); if (!d.canEdit) { d.myHours = (d.hours || []).filter(h => h.who === d.me).map(({ rate, ...h }) => h); delete d.hours; delete d.pay; } }
     else if (__PREVIEW__) { d.me = (d.mockKeys || {})[S.key] || null; d.canEdit = (d.mockEditors || []).includes(d.me); if (!d.canEdit) { d.myReceipts = (d.receipts || []).filter(r => r.by === d.me); delete d.receipts; } } // preview only: sample data carries test codes
     S.offline = false;
     if (!d.me) { S.bad = true; S.me = S.data = null; store.set('me', null); store.set('data', null); }
@@ -402,7 +402,7 @@ async function clock(op, job, note, at) {
     buzz();
     const e = res.entry;
     S.sf = null; if ($('#sheet .sgn')) closeSheet();
-    toast(e?.flag === 'cap40' ? `Signed out at 40 hrs, ${time12(e.out)}. Overtime is off.` : op === 'in' ? `${sw ? 'Switched to ' + (jobById(job)?.name || job) : 'Signed in'} at ${time12(body.time)}.` : `Signed out. ${hrsL(e ? worked(e) : 0)} today${e?.lunch ? ` after a ${e.lunch} min lunch` : ''}.`);
+    toast(res.removed && op === 'out' ? 'Signed out right away, so that sign-in was removed.' : e?.flag === 'cap40' ? `Signed out at 40 hrs, ${time12(e.out)}. Overtime is off.` : op === 'in' ? `${sw ? 'Switched to ' + (jobById(job)?.name || job) : 'Signed in'} at ${time12(body.time)}.` : `Signed out. ${hrsL(e ? worked(e) : 0)} today${e?.lunch ? ` after a ${e.lunch} min lunch` : ''}.`);
   } catch (err) { toast(!navigator.onLine ? 'No signal. You are not signed ' + op + ' yet. Try again when you have service.' : err.message); }
   S.clockBusy = false;
 }
@@ -414,9 +414,10 @@ function previewClock(b) {  // preview only: what the sheet script does
     return e; };
   const open = list.find(e => e.who === S.me && !e.out && e.date === b.date), cap = open && !r.ot && capAt(open, list);
   const shut = t => { if (cap && t > cap) { close(open, cap); open.flag = 'cap40'; return open; } return close(open, t); };
-  if (b.op === 'out') { if (!open) return { ok: false, error: 'You are not signed in.' }; return { ok: true, entry: shut(b.time) }; }
+  const drop = () => { list.splice(list.indexOf(open), 1); return { ok: true, removed: true }; };
+  if (b.op === 'out') { if (!open) return { ok: false, error: 'You are not signed in.' }; if (mins(b.time) <= mins(open.in)) return drop(); return { ok: true, entry: shut(b.time) }; }
+  if (open && mins(b.time) <= mins(open.in)) drop(); else if (open) shut(b.time);
   if (!r.ot && weekSoFar(S.me, list) >= 39.99) return { ok: false, error: "You've reached 40 hrs this week and overtime is off. Talk to the office." };
-  if (open) shut(b.time);
   const set = b.at ? 'set:' + nowHM() : '';
   const e = { row: 2000 + list.length, date: b.date, job: b.job, who: S.me, in: b.time, out: '', lunch: 0, ...rateFor(S.me, b.job), note: b.note || '', flag: set };
   list.push(e); return { ok: true, entry: e };
@@ -598,7 +599,7 @@ async function ratesSave() {
   const f = S.rf, num = x => String(x || '').replace(/[$,%\s]/g, '');
   for (const [k, x] of [...Object.entries(f.pay), ['burden', f.burden]]) if (num(x) !== '' && !(+num(x) >= 0)) { f.err = 'Rates should be numbers, like 29.50.'; return ratesForm(); }
   const item = { pay: Object.fromEntries(Object.entries(f.pay).map(([k, x]) => [k, +num(x) || 0])),
-    rules: { ot: f.ot === 'true', lunch: +f.lunch || 0, lunchOver: +f.lunchOver || 6, close: f.close || '18:00', burden: +num(f.burden) || 0 } };
+    rules: { ot: f.ot === 'true', lunch: +f.lunch || 0, lunchOver: +f.lunchOver || 5, close: f.close || '19:00', burden: +num(f.burden) || 0 } };
   f.busy = true; ratesForm();
   try {
     const body = { u: S.key, action: 'rates', item };

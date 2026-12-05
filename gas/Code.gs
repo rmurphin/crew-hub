@@ -576,14 +576,7 @@ function build_() {
                    crew: list('crew').map(function (n) { var c = crew.filter(function (x) { return x.name.split(' ')[0].toLowerCase() === n.toLowerCase() || x.name.toLowerCase() === n.toLowerCase(); })[0]; return c ? c.name : n; }),
                    progress: progress, notes: txt_(r, 'what got done'), issues: list('held up by'), issueNote: txt_(r, 'what happened'), need: txt_(r, 'need tomorrow') });
   });
-  // Hours from the last 400 days.
-  var hours = [], hsince = Utilities.formatDate(new Date(Date.now() - 400 * 864e5), tz, 'yyyy-MM-dd');
-  rows_(ss, 'Hours').forEach(function (r) {
-    var id = jobId(r.job), d = day(r.date), who = txt_(r, 'person');
-    if (!id || !d || !who || d < hsince) return;
-    hours.push({ row: r._row, date: d, job: id, who: who, in: time_(r._shown['in'] || r['in']), out: time_(r._shown.out || r.out), lunch: Number(r['lunch (min)']) || 0,
-                 type: /^pw|prevail/i.test(txt_(r, 'type')) ? 'PW' : 'Reg', rate: Number(r.rate) || 0, note: txt_(r, 'note'), flag: txt_(r, 'flag').toLowerCase() });
-  });
+  var hours = hours_(ss);
   return { codes: codes, editors: editors, crew: crew, jobs: jobs, schedule: schedule, receipts: receipts, pinned: pinned, reports: reports, updated: updated || null,
            pay: pay, hours: hours, laborRules: laborRules_() };
 }
@@ -623,6 +616,17 @@ function time_(s) {
 
 
 /* ---------- Hours: sign in and out from the app, and the Labor page's edits ---------- */
+// Hours from the last 400 days. Saves read this again inside the lock, so row numbers are never stale.
+function hours_(ss) {
+  var tz = ss.getSpreadsheetTimeZone(), hours = [], hsince = Utilities.formatDate(new Date(Date.now() - 400 * 864e5), tz, 'yyyy-MM-dd');
+  rows_(ss, 'Hours').forEach(function (r) {
+    var id = jobId(r.job), d = r.date instanceof Date ? Utilities.formatDate(r.date, tz, 'yyyy-MM-dd') : (String(r.date || '').trim().match(/^\d{4}-\d{2}-\d{2}/) || [''])[0], who = txt_(r, 'person');
+    if (!id || !d || !who || d < hsince) return;
+    hours.push({ row: r._row, date: d, job: id, who: who, in: time_(r._shown['in'] || r['in']), out: time_(r._shown.out || r.out), lunch: Number(r['lunch (min)']) || 0,
+                 type: /^pw|prevail/i.test(txt_(r, 'type')) ? 'PW' : 'Reg', rate: Number(r.rate) || 0, note: txt_(r, 'note'), flag: txt_(r, 'flag').toLowerCase() });
+  });
+  return hours;
+}
 var HOURS_HEAD = ['Date', 'Job', 'Person', 'In', 'Out', 'Lunch (min)', 'Hours', 'Type', 'Rate', 'Cost', 'Note', 'Flag', 'Changed by', 'Changed at'];
 var LABOR_RULES = { ot: true, lunch: 30, lunchOver: 5, close: '19:00', burden: 0 };
 function laborRules_() {
@@ -704,9 +708,11 @@ function saveClock_(b, data, me) {
   if (!lock.tryLock(15000)) return { ok: false, error: 'Someone else is saving. Try again in a moment.' };
   try {
     var sh = hoursSheet_(ss), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
+    data.hours = hours_(ss);
     var open = data.hours.filter(function (h) { return h.who === me && !h.out && h.date === today; })[0];
     if (b.op === 'out') {
       if (!open) return { ok: false, error: 'You are not signed in.' };
+      if (mins_(now) <= mins_(open['in'])) { sh.deleteRow(open.row); onEdit(); return { ok: true, removed: true }; }  // signed in and out in the same minute: a mis-tap, so no empty row
       shut_(open, now, rules, data.hours); sh.getRange(open.row, 1, 1, head.length).setValues([hoursRow_(open, head, me)]);
       onEdit(); return { ok: true, entry: open };
     }
@@ -716,6 +722,7 @@ function saveClock_(b, data, me) {
       if (b.at < '04:00' || (open && b.at < open['in'])) return { ok: false, error: 'That time is too early. Pick a later one.' };
       at = b.at; flag = 'set:' + now;
     }
+    if (open && mins_(at) <= mins_(open['in'])) { sh.deleteRow(open.row); data.hours = data.hours.filter(function (h) { return h !== open; }); open = null; }  // switched in the same minute: drop the empty row
     if (open) { shut_(open, at, rules, data.hours); sh.getRange(open.row, 1, 1, head.length).setValues([hoursRow_(open, head, me)]); }
     if (!rules.ot && weekM_(data.hours, me, today) >= 2400) {
       if (open) onEdit();
@@ -754,6 +761,7 @@ function saveHours_(b, data, me) {
   if (!lock.tryLock(15000)) return { ok: false, error: 'Someone else is saving. Try again in a moment.' };
   try {
     var sh = hoursSheet_(ss), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
+    data.hours = hours_(ss);
     var was = b.row ? data.hours.filter(function (h) { return h.row === b.row; })[0] : null;
     if (b.op !== 'add' && !was) return { ok: false, error: 'That entry moved or was deleted. Pull down to refresh.' };
     unreview_(was && was.who, was && was.date); if (b.op !== 'delete') unreview_(it.who, it.date);  // a change re-opens that person's week for review
@@ -791,17 +799,22 @@ function saveRates_(b, data, me) {
 function autoSignOut() {
   var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), rules = laborRules_();
   var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), now = Utilities.formatDate(new Date(), tz, 'HH:mm');
-  var data = build_(), sh = ss.getSheetByName('Hours'); if (!sh) return;
+  var sh = ss.getSheetByName('Hours'); if (!sh) return;
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) return;  // a save is running; the next run catches up
+  try {
+  var data = { hours: hours_(ss) };
   var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); }), n = 0;
   data.hours.forEach(function (e) {
     if (e.out) return;
     var cap = e.date === today && capAt_(e, data.hours, rules);  // overtime off: signed out at 40 hrs
     if (cap && now >= cap && cap < rules.close) { closeOut_(e, cap, rules, data.hours); e.flag = 'cap40'; sh.getRange(e.row, 1, 1, head.length).setValues([hoursRow_(e, head, 'Signed out at 40 hrs')]); n++; return; }
-    if (e.date === today && now < rules.close) return;
-    var t = mins_(rules.close) > mins_(e['in']) ? rules.close : Utilities.formatDate(new Date(), tz, 'HH:mm');
+    var late = mins_(e['in']) >= mins_(rules.close);  // signed in after the auto sign-out time: leave it until the day ends
+    if (e.date === today && (now < rules.close || late)) return;
+    var t = late ? '23:59' : rules.close;
     closeOut_(e, t, rules, data.hours); e.flag = 'auto'; sh.getRange(e.row, 1, 1, head.length).setValues([hoursRow_(e, head, 'Auto sign-out')]); n++;
   });
   if (n) onEdit();
+  } finally { lock.releaseLock(); }
 }
 function installLaborTriggers() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'autoSignOut') ScriptApp.deleteTrigger(t); });
