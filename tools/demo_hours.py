@@ -1,0 +1,47 @@
+# Adds made-up sign-in hours, pay rates and labor rules to www/demo.json for the ?demo link.
+# Dates are "@m+N" (days from this week's Monday), like the rest of the demo.
+import json, random
+random.seed(7)
+path = 'www/demo.json'
+d = json.load(open(path))
+pw = {j['id']: (j.get('pw') or {}).get('rate') for j in d['jobs']}
+pay = {'Alex Rivera': 38.0, 'Sam Ortiz': 29.5, 'Casey Brooks': 27.0, 'Drew Nolan': 24.0}
+people = list(pay)
+sched = {}
+for s in d['schedule']:
+    if s.get('job'):
+        for n in s['crew']:
+            sched[(s['date'], n)] = (s['job'], s.get('start') or '07:00')
+older = ['D-098', 'D-098', 'D-101', 'D-103']
+hours, row = [], 2
+def hm(m): return '%02d:%02d' % (m // 60, m % 60)
+def add(day, who, job, tin, tout, flag='', note=''):
+    global row
+    span = tout - tin if tout else 0
+    lunch = 30 if span > 6 * 60 else 0
+    rate = pw.get(job) or pay[who]
+    hours.append({'row': row, 'date': '@m%+d' % day, 'job': job, 'who': who, 'in': hm(tin), 'out': hm(tout) if tout else '',
+                  'lunch': lunch if tout else 0, 'type': 'PW' if pw.get(job) else 'Reg', 'rate': rate, 'note': note, 'flag': flag})
+    row += 1
+for day in range(-42, 2):  # six weeks back through Tuesday
+    if day % 7 in (5, 6): continue
+    for who in people:
+        key = ('@m%+d' % day, who)
+        if key in sched and day >= 0: job, st = sched[key]
+        else:
+            if random.random() < .12: continue  # day off
+            job = random.choice(older if day < -21 else ['D-101', 'D-102', 'D-103', 'D-103']); st = '06:30' if job == 'D-102' else '07:00'
+        start = int(st[:2]) * 60 + int(st[3:]) + random.randint(-8, 6)
+        length = random.choice([510, 510, 525, 540, 495, 570, 600]) if day % 7 != 4 else random.choice([450, 480, 600, 630])
+        if who == 'Drew Nolan' and day == -3:  # forgot to sign out last Friday: closed by the 6 PM auto sign-out
+            add(day, who, job, start, 18 * 60, 'auto'); continue
+        add(day, who, job, start, start + length + random.randint(-6, 6))
+# Today (Wednesday in the screenshots): Sam and Casey and Drew already signed in, Alex not yet.
+add(2, 'Sam Ortiz', 'D-101', 6 * 60 + 57, 0)
+add(2, 'Casey Brooks', 'D-103', 7 * 60 + 54, 0)
+add(2, 'Drew Nolan', 'D-103', 8 * 60 + 3, 0)
+d['hours'] = hours
+d['pay'] = pay
+d['laborRules'] = {'ot': True, 'lunch': 30, 'lunchOver': 6, 'close': '18:00', 'burden': 0}
+json.dump(d, open(path, 'w'), separators=(',', ':'))
+print(len(hours), 'entries')

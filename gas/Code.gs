@@ -9,7 +9,12 @@
  *   Receipts  Date | Job | Amount | Card | Category | Where | Note | Entered by | Entered at
  *             Anyone can add receipts from the app. Crew members only ever get their own receipts back;
  *             job totals and everyone's receipts only go to people with Can edit.
- *   Crew      Name | Role | Link code | Personal link | Active | Can edit
+ *   Crew      Name | Role | Link code | Personal link | Active | Can edit | Pay rate ($/hr)
+ *             Pay rate is only ever sent to people with Can edit (for the Labor page). Set it from the app.
+ *   Hours     Date | Job | Person | In | Out | Lunch (min) | Hours | Type | Rate | Cost | Note | Flag | Changed by | Changed at
+ *             One row per sign-in, made the first time someone signs in from the app. Type is PW or Reg; Rate is saved
+ *             when the row is made (the job's prevailing wage, or the person's pay rate) so later rate changes don't
+ *             rewrite the past. Flag "auto" = forgot to sign out, closed by autoSignOut(). Editors fix rows in the app.
  *             People with Can edit ticked can add, change and delete schedule rows from the app.
  *   Jobs      Job ID | Job name | GC | Address | Type | Status | Start date | Prevailing wage ($/hr) |
  *             Crew notes | Site contact | Phone | Email | Site access
@@ -44,7 +49,11 @@ function doGet(e) {
     var data = shared_();
     var me = data.codes[code];
     if (me) {
-      out = { me: me, canEdit: !!data.editors[me], updated: data.updated, crew: data.crew, jobs: data.jobs, schedule: data.schedule, pinned: data.pinned || null, reports: data.reports || [] };
+      out = { me: me, canEdit: !!data.editors[me], updated: data.updated, crew: data.crew, jobs: data.jobs, schedule: data.schedule, pinned: data.pinned || null, reports: data.reports || [], laborRules: data.laborRules };
+      // Hours and pay: everything for editors, only their own last three weeks for everyone else. Nobody else's pay rate.
+      if (data.editors[me]) { out.hours = data.hours; out.pay = data.pay; }
+      else { var since3 = Utilities.formatDate(new Date(Date.now() - 21 * 864e5), SpreadsheetApp.getActive().getSpreadsheetTimeZone(), 'yyyy-MM-dd');
+        out.myHours = data.hours.filter(function (h) { return h.who === me && h.date >= since3; }).map(function (h) { var c = {}; for (var k in h) c[k] = h[k]; delete c.rate; return c; }); }
       // Costs: everything for editors, only their own receipts for everyone else.
       if (data.editors[me]) out.receipts = data.receipts;
       else out.myReceipts = data.receipts.filter(function (r) { return r.by === me; }).map(function (r) { var c = {}; for (var k in r) c[k] = r[k]; delete c.by; return c; });
@@ -66,9 +75,12 @@ function save_(b) {
   if (!me) return { ok: false, error: 'This link no longer works.' };
   if (b.action === 'rcpt') return saveReceipt_(b, data, me);  // anyone signed in can send receipts
   if (b.action === 'report') return saveReport_(b, data, me);  // anyone on that day's crew
+  if (b.action === 'clock') return saveClock_(b, data, me);  // anyone, for themselves, today only
   if (!data.editors[me]) return { ok: false, error: 'Only people with Can edit on the Crew tab can make this change.' };
   if (b.action === 'job' || b.action === 'scope') return saveJob_(b, data, me);
   if (b.action === 'pin') return savePin_(b, me);
+  if (b.action === 'hours') return saveHours_(b, data, me);
+  if (b.action === 'rates') return saveRates_(b, data, me);
   var act = b.action, it = b.item || {}, isDay = /^\d{4}-\d{2}-\d{2}$/;
   if (['add', 'update', 'delete'].indexOf(act) < 0) return { ok: false, error: 'Unknown change.' };
   var lock = LockService.getScriptLock();
@@ -359,6 +371,7 @@ function onOpen() {
     .addSeparator()
     .addItem('Make link codes for anyone missing one', 'makeLinkCodes')
     .addItem('Send changes to phones now', 'onEdit')
+    .addItem('Turn on the auto sign-out (run once)', 'installLaborTriggers')
     .addToUi();
 }
 
@@ -450,11 +463,13 @@ function build_() {
   };
 
   // Crew: active people with a name. Codes stay on the server.
-  var codes = {}, crew = [], editors = {};
+  var codes = {}, crew = [], editors = {}, pay = {};
   rows_(ss, 'Crew').forEach(function (r) {
     var name = txt_(r, 'name');
     if (!name || !isTrue_(r.active)) return;
     crew.push({ name: name, role: txt_(r, 'role') });
+    var rate = Number(String(r['pay rate ($/hr)'] || '').replace(/[$,\s]/g, ''));
+    if (rate > 0) pay[name] = Math.round(rate * 100) / 100;
     if (isTrue_(r['can edit'])) editors[name] = true;
     var code = txt_(r, 'link code').toLowerCase();
     if (code) codes[code] = name;
@@ -557,7 +572,16 @@ function build_() {
                    crew: list('crew').map(function (n) { var c = crew.filter(function (x) { return x.name.split(' ')[0].toLowerCase() === n.toLowerCase() || x.name.toLowerCase() === n.toLowerCase(); })[0]; return c ? c.name : n; }),
                    progress: progress, notes: txt_(r, 'what got done'), issues: list('held up by'), issueNote: txt_(r, 'what happened'), need: txt_(r, 'need tomorrow') });
   });
-  return { codes: codes, editors: editors, crew: crew, jobs: jobs, schedule: schedule, receipts: receipts, pinned: pinned, reports: reports, updated: updated || null };
+  // Hours from the last 400 days.
+  var hours = [], hsince = Utilities.formatDate(new Date(Date.now() - 400 * 864e5), tz, 'yyyy-MM-dd');
+  rows_(ss, 'Hours').forEach(function (r) {
+    var id = jobId(r.job), d = day(r.date), who = txt_(r, 'person');
+    if (!id || !d || !who || d < hsince) return;
+    hours.push({ row: r._row, date: d, job: id, who: who, in: time_(r._shown['in'] || r['in']), out: time_(r._shown.out || r.out), lunch: Number(r['lunch (min)']) || 0,
+                 type: /^pw|prevail/i.test(txt_(r, 'type')) ? 'PW' : 'Reg', rate: Number(r.rate) || 0, note: txt_(r, 'note'), flag: txt_(r, 'flag').toLowerCase() });
+  });
+  return { codes: codes, editors: editors, crew: crew, jobs: jobs, schedule: schedule, receipts: receipts, pinned: pinned, reports: reports, updated: updated || null,
+           pay: pay, hours: hours, laborRules: laborRules_() };
 }
 
 /* Rows as objects keyed by lowercase header. r._shown holds what the cell displays (used for times). */
@@ -591,4 +615,131 @@ function time_(s) {
   if (ap === 'a' && h === 12) h = 0;
   if (h > 23 || min > 59) return '';
   return (h < 10 ? '0' : '') + h + ':' + (min < 10 ? '0' : '') + min;
+}
+
+
+/* ---------- Hours: sign in and out from the app, and the Labor page's edits ---------- */
+var HOURS_HEAD = ['Date', 'Job', 'Person', 'In', 'Out', 'Lunch (min)', 'Hours', 'Type', 'Rate', 'Cost', 'Note', 'Flag', 'Changed by', 'Changed at'];
+var LABOR_RULES = { ot: true, lunch: 30, lunchOver: 6, close: '18:00', burden: 0 };
+function laborRules_() {
+  var saved = PropertiesService.getScriptProperties().getProperty('laborRules'), r = {};
+  for (var k in LABOR_RULES) r[k] = LABOR_RULES[k];
+  try { var x = JSON.parse(saved || '{}'); for (var k2 in x) if (k2 in r) r[k2] = x[k2]; } catch (e) {}
+  return r;
+}
+function hoursSheet_(ss) {
+  var sh = ss.getSheetByName('Hours');
+  if (!sh) {
+    sh = ss.insertSheet('Hours');
+    sh.getRange(1, 1, 1, HOURS_HEAD.length).setValues([HOURS_HEAD]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.getRange('A:A').setNumberFormat('ddd m/d/yyyy'); sh.getRange('D:E').setNumberFormat('@'); sh.getRange('I:J').setNumberFormat('$#,##0.00'); sh.getRange('G:G').setNumberFormat('0.00');
+  }
+  return sh;
+}
+function mins_(t) { var m = String(t || '').match(/^(\d{1,2}):(\d{2})$/); return m ? Number(m[1]) * 60 + Number(m[2]) : -1; }
+function hoursRow_(e, head, me) {
+  var span = e.out ? mins_(e.out) - mins_(e.in) : 0, h = e.out ? Math.max(0, span - (e.lunch || 0)) / 60 : '';
+  var vals = head.map(function () { return ''; }), put = function (k, v) { var i = head.indexOf(k); if (i >= 0) vals[i] = v; };
+  var p = e.date.split('-');
+  put('date', new Date(+p[0], +p[1] - 1, +p[2])); put('job', e.job); put('person', e.who); put('in', e['in']); put('out', e.out || '');
+  put('lunch (min)', e.out ? (e.lunch || 0) : ''); put('hours', h === '' ? '' : Math.round(h * 100) / 100); put('type', e.type === 'PW' ? 'PW' : 'Reg');
+  put('rate', e.rate || 0); put('cost', h === '' ? '' : Math.round(h * (e.rate || 0) * 100) / 100); put('note', e.note || ''); put('flag', e.flag || '');
+  put('changed by', me); put('changed at', new Date());
+  return vals;
+}
+function rateFor_(data, who, job) {
+  var j = data.jobs.filter(function (x) { return x.id === job; })[0];
+  return j && j.pw ? { type: 'PW', rate: j.pw.rate } : { type: 'Reg', rate: data.pay[who] || 0 };
+}
+function closeOut_(e, t, rules) { e.out = t; var span = mins_(t) - mins_(e['in']); e.lunch = span > rules.lunchOver * 60 ? rules.lunch : 0; return e; }
+
+/* {action:'clock', op:'in'|'out', job, date, time}: a person signs themselves in or out, today only.
+   Signing in while already in on another job signs them out of that one first. */
+function saveClock_(b, data, me) {
+  var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  var now = Utilities.formatDate(new Date(), tz, 'HH:mm'), rules = laborRules_();  // the server's clock, not the phone's
+  var job = data.jobs.filter(function (j) { return j.id === b.job; })[0];
+  if (b.op === 'in' && !job) return { ok: false, error: 'That job is not on the Jobs tab.' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { ok: false, error: 'Someone else is saving. Try again in a moment.' };
+  try {
+    var sh = hoursSheet_(ss), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
+    var open = data.hours.filter(function (h) { return h.who === me && !h.out && h.date === today; })[0];
+    if (b.op === 'out') {
+      if (!open) return { ok: false, error: 'You are not signed in.' };
+      closeOut_(open, now, rules); sh.getRange(open.row, 1, 1, head.length).setValues([hoursRow_(open, head, me)]);
+      onEdit(); return { ok: true, entry: open };
+    }
+    if (open) { closeOut_(open, now, rules); sh.getRange(open.row, 1, 1, head.length).setValues([hoursRow_(open, head, me)]); }
+    var r = rateFor_(data, me, job.id), e = { date: today, job: job.id, who: me, 'in': now, out: '', lunch: 0, type: r.type, rate: r.rate, note: '', flag: '' };
+    sh.appendRow(hoursRow_(e, head, me)); e.row = sh.getLastRow();
+    onEdit(); return { ok: true, entry: e };
+  } finally { lock.releaseLock(); }
+}
+
+/* {action:'hours', op:add|update|delete, row, item}: editors add, fix or delete any entry. */
+function saveHours_(b, data, me) {
+  var it = b.item || {}, ss = SpreadsheetApp.getActive(), isDay = /^\d{4}-\d{2}-\d{2}$/;
+  var names = data.crew.map(function (c) { return c.name; });
+  if (b.op !== 'delete') {
+    if (names.indexOf(it.who) < 0) return { ok: false, error: 'Pick who worked.' };
+    if (!data.jobs.some(function (j) { return j.id === it.job; })) return { ok: false, error: 'That job is not on the Jobs tab.' };
+    if (!isDay.test(it.date || '') || mins_(it['in']) < 0 || (it.out && mins_(it.out) <= mins_(it['in']))) return { ok: false, error: 'Check the date and times.' };
+  }
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { ok: false, error: 'Someone else is saving. Try again in a moment.' };
+  try {
+    var sh = hoursSheet_(ss), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
+    var was = b.row ? data.hours.filter(function (h) { return h.row === b.row; })[0] : null;
+    if (b.op !== 'add' && !was) return { ok: false, error: 'That entry moved or was deleted. Pull down to refresh.' };
+    if (b.op === 'delete') { sh.deleteRow(b.row); onEdit(); return { ok: true }; }
+    var e = { date: it.date, job: it.job, who: it.who, 'in': it['in'], out: it.out || '', lunch: Number(it.lunch) || 0, type: it.type === 'PW' ? 'PW' : 'Reg',
+              rate: Math.max(0, Number(it.rate) || 0), note: String(it.note || '').slice(0, 300), flag: '' };
+    if (b.op === 'update') sh.getRange(b.row, 1, 1, head.length).setValues([hoursRow_(e, head, me)]); else sh.appendRow(hoursRow_(e, head, me));
+    onEdit(); return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
+/* {action:'rates', item:{pay:{name:rate}, pw:{jobId:rate}, rules:{...}}}: pay rates, prevailing wage and rules from the app. */
+function saveRates_(b, data, me) {
+  var it = b.item || {}, ss = SpreadsheetApp.getActive();
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { ok: false, error: 'Someone else is saving. Try again in a moment.' };
+  try {
+    var crewSh = ss.getSheetByName('Crew'), v = crewSh.getDataRange().getValues(), head = v[0].map(function (h) { return String(h).trim().toLowerCase(); });
+    var pc = head.indexOf('pay rate ($/hr)');
+    if (pc < 0) { pc = head.length; crewSh.getRange(1, pc + 1).setValue('Pay rate ($/hr)').setFontWeight('bold'); }
+    var nc = head.indexOf('name');
+    for (var i = 1; i < v.length; i++) { var n = String(v[i][nc]).trim(); if (it.pay && n in it.pay) crewSh.getRange(i + 1, pc + 1).setValue(Number(it.pay[n]) > 0 ? Number(it.pay[n]) : ''); }
+    var jobs = ss.getSheetByName('Jobs'), jv = jobs.getDataRange().getValues(), jh = jv[0].map(function (h) { return String(h).trim().toLowerCase(); });
+    var ic = jh.indexOf('job id'), rc = jh.indexOf('prevailing wage ($/hr)');
+    if (rc >= 0) for (var k = 1; k < jv.length; k++) { var id = jobId(jv[k][ic]); if (it.pw && id in it.pw) jobs.getRange(k + 1, rc + 1).setValue(Number(it.pw[id]) > 0 ? Number(it.pw[id]) : ''); }
+    if (it.rules) {
+      var r = laborRules_(), x = it.rules;
+      r.ot = !!x.ot; r.lunch = Math.max(0, Math.min(120, Number(x.lunch) || 0)); r.lunchOver = Number(x.lunchOver) || 6;
+      r.close = /^\d{2}:\d{2}$/.test(x.close || '') ? x.close : r.close; r.burden = Math.max(0, Math.min(200, Number(x.burden) || 0));
+      PropertiesService.getScriptProperties().setProperty('laborRules', JSON.stringify(r));
+    }
+    onEdit(); return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
+/* Runs every hour: anyone still signed in after the auto sign-out time (or from an earlier day) is signed out
+   at that time and flagged, so it shows under "Needs a look" on the Labor page. */
+function autoSignOut() {
+  var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), rules = laborRules_();
+  var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), now = Utilities.formatDate(new Date(), tz, 'HH:mm');
+  var data = build_(), sh = ss.getSheetByName('Hours'); if (!sh) return;
+  var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); }), n = 0;
+  data.hours.forEach(function (e) {
+    if (e.out || (e.date === today && now < rules.close)) return;
+    var t = mins_(rules.close) > mins_(e['in']) ? rules.close : Utilities.formatDate(new Date(), tz, 'HH:mm');
+    closeOut_(e, t, rules); e.flag = 'auto'; sh.getRange(e.row, 1, 1, head.length).setValues([hoursRow_(e, head, 'Auto sign-out')]); n++;
+  });
+  if (n) onEdit();
+}
+function installLaborTriggers() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'autoSignOut') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('autoSignOut').timeBased().everyHours(1).create();
 }
