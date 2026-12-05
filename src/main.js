@@ -416,7 +416,7 @@ function laborScreen() {
   const mon0 = mondayOf(m0), weeks = [];
   for (let w = mon0; w.slice(0, 7) <= mm; w = addDays(w, 7)) if (w <= today()) weeks.push(w);
   const payList = `<div class="card">${weeks.length ? weeks.slice().reverse().map(w => { const end = addDays(w, 6), ready = addDays(w, 7);
-      return `<button class="lr" data-payweek="${w}"><span class="ln">${CLIP}<span>${fmtDay(w, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric' })}<small>${ready <= today() ? 'Ready ' + fmtDay(ready, { weekday: 'short', month: 'short', day: 'numeric' }) + ', 6 AM' : 'This week, so far'}</small></span></span><em>${ready <= today() ? 'Open' : 'Preview'}</em></button>`; }).join('') : '<div class="empty">No payroll weeks yet.</div>'}</div>`;
+      return `<button class="lr" data-tsweek="${w}"><span class="ln">${CLIP}<span>${fmtDay(w, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric' })}<small>${ready <= today() ? 'Ready ' + fmtDay(ready, { weekday: 'short', month: 'short', day: 'numeric' }) + ', 6 AM' : 'This week, so far'}</small></span></span><em>${ready <= today() ? 'Open' : 'Preview'}</em></button>`; }).join('') : '<div class="empty">No payroll weeks yet.</div>'}</div>`;
   if (desk()) return laborDesk({ m0, mm, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, ppl });
   const row = (attrs, icon, name, sub, h, c) => `<button class="lr" ${attrs}><span class="ln">${icon}<span>${name}<small>${sub}</small></span></span><span class="lh">${hrs(h)}<small>hrs</small></span><span class="lc">${money0(c)}</span></button>`;
   $('#app').innerHTML = `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="lrates" aria-label="Pay rates and rules" title="Pay rates and rules">${DOLLAR}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
@@ -447,7 +447,7 @@ function laborDesk({ m0, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs,
   const pplRows = Object.entries(ppl).sort((a, b) => b[1].h - a[1].h).map(([n, v]) =>
     `<tr data-tsp="${esc(n)}"><td><span class="dj"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><b>${esc(n)}</b></span></td><td class="n dmute">${pay[n] ? usd(pay[n]) : '—'}</td><td class="n">${hrs(v.h)}</td><td class="n">${v.pw ? hrs(v.pw) : '–'}</td><td class="n">${v.ot ? `<span class="dot">${hrs(v.ot)}</span>` : '–'}</td><td class="n"><b>${money0(v.c)}</b></td></tr>`).join('');
   const weeksRows = weeks.slice().reverse().map(w => { const end = addDays(w, 6), ready = addDays(w, 7), done = ready <= today();
-    return `<tr data-payweek="${w}"><td><b>${fmtDay(w, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric' })}</b></td><td class="dmute">${done ? 'Ready ' + fmtDay(ready, { weekday: 'short', month: 'short', day: 'numeric' }) : 'This week, so far'}</td><td class="n"><span class="dlink">${done ? 'Open report' : 'Preview'}</span></td></tr>`; }).join('');
+    return `<tr data-tsweek="${w}"><td><b>${fmtDay(w, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric' })}</b></td><td class="dmute">${done ? 'Ready ' + fmtDay(ready, { weekday: 'short', month: 'short', day: 'numeric' }) : 'This week, so far'}</td><td class="n"><span class="dlink">${(() => { const pp = weekPeople(w), k = pp.filter(x => reviewed(w, x)).length; return pp.length && k === pp.length ? 'Reviewed · open' : `Review ${k}/${pp.length}`; })()}</span></td></tr>`; }).join('');
   $('#app').innerHTML = `<header class="band dlh">${TOPO('lab')}<div class="w"><div class="dtool">
       <div class="dmn"><button class="icb" data-act="lprev" aria-label="Previous month">${L}</button><button class="icb" data-act="lnext" aria-label="Next month"${thisMonth ? ' disabled' : ''}>${R}</button>
         <h1>${fromKey(m0).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h1>${thisMonth ? '<span class="mt">Labor this month</span>' : '<button class="jt" data-act="lnow">Back to this month</button>'}</div>
@@ -536,6 +536,7 @@ async function hoursSave(del) {
 }
 function previewHours(b) {
   const list = S.data.hours ||= [], i = list.findIndex(e => e.row === b.row);
+  if (i >= 0) unreviewLocal(list[i].who, list[i].date); if (b.item) unreviewLocal(b.item.who, b.item.date);
   if (b.op === 'delete') { list.splice(i, 1); return { ok: true }; }
   if (i >= 0) Object.assign(list[i], b.item); else list.push({ ...b.item, row: 3000 + list.length });
   return { ok: true };
@@ -611,8 +612,9 @@ function payReport(w) {
       <div class="prw"><table class="prt prd"><thead><tr><th>Day</th><th>Job</th><th>Clock in</th><th>Clock out</th><th>Total</th><th>Prevailing</th><th>Job type</th><th>State</th><th>Address</th><th>Manager notes</th></tr></thead><tbody>${body}</tbody></table></div></section>`; };
   const T = names.reduce((t, n) => { for (const k of ['reg', 'ot', 'pw', 'brk', 'gross']) t[k] += ppl[n][k]; return t; }, { reg: 0, ot: 0, pw: 0, brk: 0, gross: 0 });
   showSheet(`<div class="ov" data-act="close"><div class="sheet ed lpop payw" role="dialog" aria-modal="true" aria-labelledby="pH">
-    <div class="sh"><h2 id="pH">Payroll report</h2><button class="done" data-act="close">Done</button></div>
-    ${open ? `<p class="hint warnh">${WARN}<span>${open} entr${open > 1 ? 'ies need' : 'y needs'} a look this week before you send it. Fix ${open > 1 ? 'them' : 'it'} on the Labor page.</span></p>` : ''}
+    <div class="sh"><h2 id="pH">${S.fromTs ? `<button class="shb" data-act="tsback" aria-label="Back to timesheets">${L}</button>` : ''}Payroll report</h2><button class="done" data-act="${S.fromTs ? 'tsclose' : 'close'}">Done</button></div>
+    ${(() => { const left = names.filter(x => !reviewed(w, x)); return left.length ? `<p class="hint warnh">${WARN}<span>Not reviewed yet: ${left.map(x => esc(first(x))).join(', ')}. <button class="sgnw" data-act="${S.fromTs ? 'tsback' : 'tsopen'}">Review in timesheets</button></span></p>` : `<p class="hint okh">${CHECK}<span>Everyone is reviewed. Save the PDF and send it.</span></p>`; })()}
+    ${open ? `<p class="hint warnh">${WARN}<span>${open} entr${open > 1 ? 'ies need' : 'y needs'} a look this week before you send it. Fix ${open > 1 ? 'them' : 'it'} in timesheets.</span></p>` : ''}
     <div class="payrep">
       <section class="prp"><div class="prh"><div><b>MP Northwest</b><span>Payroll summary</span></div><div class="prr"><b>${range}</b><span>${names.length} employee${names.length === 1 ? '' : 's'}</span></div></div>
       <div class="prw"><table class="prt"><thead><tr><th>Employee</th><th>Regular</th><th>Overtime</th><th>Total paid</th><th>Unpaid breaks</th><th>PW hrs</th><th>Gross est.</th></tr></thead>
@@ -667,6 +669,7 @@ function timesheet(who, w) {
     <div class="sh"><h2 id="tH">Timesheets</h2><button class="done" data-act="tsclose">Done</button></div>
     <div class="tsp" role="tablist" aria-label="Person"><button role="tab" aria-selected="false" data-tsw="">${PEOPLE_I}Everyone</button>${tsPeople().map(x => `<button role="tab" aria-selected="${x === n}" data-tsw="${esc(x)}"><i class="av" style="background:${avColor(x)}">${esc(x[0])}</i>${esc(first(x))}</button>`).join('')}</div>
     <div class="wk tswk"><button data-act="tsprev" aria-label="Previous week">${L}</button><b>${range}<br>${now ? '<span class="mt">This week, to date</span>' : '<button class="jt" data-act="tsnow">Back to this week</button>'}</b><button data-act="tsnext" aria-label="Next week"${now ? ' disabled' : ''}>${R}</button></div>
+    ${revBar(wk, n)}
     ${look ? `<p class="hint warnh">${WARN}<span>${look} line${look > 1 ? 's need' : ' needs'} a real sign-out time. It's marked in yellow below.</span></p>` : ''}
     <div class="payrep tsr tgw"><div class="tph"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><div><b>${esc(n)}</b><span>${pay ? usd(pay) + '/hr regular' : 'No pay rate set'} · ${now ? 'live, to date' : range}</span></div><span class="tsv" aria-live="polite">${T.saved ? `${CHECK}Saved` : ''}</span></div>
       <div class="prst tgs">${stat.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
@@ -752,6 +755,32 @@ function tlAdd(date) {
   timesheet();
 }
 // Everyone's week at a glance: a row per person, each day's paid hours, darker the longer the day. Tap a row to open that timesheet.
+// Payroll review: check off each person's week, then save the PDF from the same screen.
+const weekPeople = wk => [...new Set((S.data.hours || []).filter(e => e.date >= wk && e.date <= addDays(wk, 6)).map(e => e.who))].sort();
+const toFix = (wk, n) => (S.data.hours || []).filter(e => e.who === n && e.date >= wk && e.date <= addDays(wk, 6) && needsLook(e)).length;
+const reviewed = (wk, n) => !!((S.data.reviews || {})[wk] || {})[n];
+function revBar(wk, n) {
+  const ppl = weekPeople(wk), done = ppl.filter(x => reviewed(wk, x)).length, all = ppl.length && done === ppl.length;
+  const fix = n ? toFix(wk, n) : 0, done1 = n && reviewed(wk, n);
+  return `<div class="pqb${all ? ' all' : ''}">${n && ppl.includes(n) ? (fix && !done1 ? `<button class="pqt fix" data-act="tsfixln">${WARN}Fix ${fix} line${fix > 1 ? 's' : ''} first</button>` : `<button class="pqt${done1 ? ' on' : ''}" data-act="tsrev">${CHECK}${done1 ? 'Reviewed' : `Mark ${esc(first(n))} reviewed`}</button>`) : ''}
+    <span class="pqp"><b>${done} of ${ppl.length}</b> reviewed for payroll${all ? ' · ready to send' : ''}</span><button class="pqpdf" data-act="tspdf">${CLIP}Payroll PDF</button></div>`;
+}
+async function setReview(wk, n, on) {
+  if (on && toFix(wk, n)) { S.ts.jump = true; toast('Fix the flagged lines first.'); return timesheet(); }
+  const body = { u: S.key, action: 'review', week: wk, who: n, on };
+  try {
+    const res = (__PREVIEW__ || DEMO) ? (() => { const rv = S.data.reviews ||= {}; rv[wk] ||= {}; if (on) rv[wk][n] = new Date().toISOString(); else delete rv[wk][n]; return { ok: true }; })()
+      : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
+    if (!res.ok) throw new Error(res.error || 'Could not save.');
+    if (res.reviews) S.data.reviews = res.reviews;
+    buzz();
+    if (!on) return timesheet();
+    const next = weekPeople(wk).find(x => !reviewed(wk, x));  // straight on to the next person still to check
+    if (next) { toast(`${first(n)} reviewed. Next: ${first(next)}.`); return timesheet(next); }
+    toast('Everyone is reviewed. Payroll is ready.'); S.ts.who = null; return tsWeek();
+  } catch (x) { toast(x.message || 'Could not save.'); }
+}
+const unreviewLocal = (who, date) => { const rv = S.data.reviews, w = date && mondayOf(date); if (rv?.[w]?.[who]) delete rv[w][who]; };
 const TRASH = I('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', 17), CHECK = I('<path d="M5 12.5l4.5 4.5L19 7"/>', 16);
 const PEOPLE_I = I('<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14c2.4.1 4 1.6 4.5 4.5"/>', 18);
 function tsWeek() {
@@ -768,12 +797,13 @@ function tsWeek() {
     const lv = h >= 8.5 ? 4 : h >= 7.5 ? 3 : h >= 5 ? 2 : 1;
     return `<td class="tgc"><span class="tgh l${live ? 'v' : lv}${bad ? ' bad' : ''}">${live ? `<i class="cdot"></i>${h ? hm(h) : 'In'}` : hm(h)}${bad ? WARN : ''}</span>${rs.length > 1 ? `<small>${rs.length} jobs</small>` : ''}</td>`; };
   const body = ppl.map(n => { const mine = rows.filter(e => e.who === n), tot = mine.reduce((a, e) => a + worked(e), 0), ot = mine.reduce((a, e) => a + (split.get(e)?.ot || 0), 0), iss = mine.filter(needsLook).length;
-    return `<tr class="tgr" data-tsw="${esc(n)}"><td class="tgn"><button data-tsw="${esc(n)}"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(n)}${iss ? `<small class="wn">${iss} to fix</small>` : ''}</span></button></td>${days.map(d => cell(n, d)).join('')}<td class="tgt"><b>${tot ? hm(tot) : '–'}</b>${ot ? `<small>${hm(ot)} OT</small>` : ''}</td></tr>`; }).join('');
+    return `<tr class="tgr" data-tsw="${esc(n)}"><td class="tgn"><button data-tsw="${esc(n)}"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(n)}${reviewed(wk, n) ? `<small class="pqk">${CHECK}Reviewed</small>` : mine.length ? '<small class="pqn">To review</small>' : ''}${iss ? `<small class="wn">${iss} to fix</small>` : ''}</span></button></td>${days.map(d => cell(n, d)).join('')}<td class="tgt"><b>${tot ? hm(tot) : '–'}</b>${ot ? `<small>${hm(ot)} OT</small>` : ''}</td></tr>`; }).join('');
   const stat = [[hm(t.reg), 'Regular'], [hm(t.ot), 'Overtime'], [hm(t.reg + t.ot), 'Total paid hours'], [hm(t.brk), 'Unpaid breaks'], [hm(t.pw), 'Prevailing wage hrs'], [money0(t.gross), 'Gross est.']];
   showSheet(`<div class="ov" data-act="tsclose"><div class="sheet ed lpop payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
     <div class="sh"><h2 id="tH">Timesheets</h2><button class="done" data-act="tsclose">Done</button></div>
     <div class="tsp" role="tablist" aria-label="Person"><button role="tab" aria-selected="true" data-tsw="">${PEOPLE_I}Everyone</button>${ppl.map(x => `<button role="tab" aria-selected="false" data-tsw="${esc(x)}"><i class="av" style="background:${avColor(x)}">${esc(x[0])}</i>${esc(first(x))}</button>`).join('')}</div>
     <div class="wk tswk"><button data-act="tsprev" aria-label="Previous week">${L}</button><b>${range}<br>${now ? '<span class="mt">This week, to date</span>' : '<button class="jt" data-act="tsnow">Back to this week</button>'}</b><button data-act="tsnext" aria-label="Next week"${now ? ' disabled' : ''}>${R}</button></div>
+    ${revBar(wk)}
     ${look ? `<p class="hint warnh">${WARN}<span>${look} line${look > 1 ? 's need' : ' needs'} a real sign-out time before payroll. Tap the person to fix.</span></p>` : ''}
     <div class="payrep tsr tgw"><div class="prst tgs">${stat.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
       <div class="prw"><table class="prt tgt0"><thead><tr><th>Person</th>${days.map(d => `<th class="${d === today() ? 'td' : ''}">${fmtDay(d, { weekday: 'short' })}<small>${+d.slice(5, 7)}/${+d.slice(8)}</small></th>`).join('')}<th>Week</th></tr></thead><tbody>${body}</tbody></table></div></div>
@@ -1742,7 +1772,7 @@ function render2() {
   if (S.job) jobScreen(); else if (S.tab === 'week') weekScreen(); else if (S.tab === 'jobs') jobsScreen(); else if (S.tab === 'cal') calScreen(); else if (S.tab === 'labor' && canEdit()) laborScreen(); else todayScreen();
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('button, .ov, tr[data-hrow], tr[data-tsw], tr[data-lsheet], tr[data-tsp], tr[data-payweek]'); if (!b) return; const d = b.dataset;
+  const b = e.target.closest('button, .ov, tr[data-hrow], tr[data-tsw], tr[data-lsheet], tr[data-tsp], tr[data-payweek], tr[data-tsweek]'); if (!b) return; const d = b.dataset;
   if (b.classList.contains('ov') && e.target !== b) return;
   if (d.act === 'sclose') { closeSheet(); S.sAll = null; return; }
   if (d.jf) { S.jf = d.jf; $('.jlist').innerHTML = deskList(); return; }
@@ -1776,6 +1806,11 @@ document.addEventListener('click', e => {
   if (d.rfot && S.rf) { S.rf.ot = d.rfot === '1' ? 'true' : 'false'; return ratesForm(); }
   if (d.hadd) { S.hdate = d.hadd; const r = hoursForm(null); S.hdate = null; return r; }
   if (d.act === 'tsclose') { S.lsheet = null; S.ts = null; return closeSheet(); }
+  if (d.act === 'tsrev') return setReview(S.ts.w, S.ts.who, !reviewed(S.ts.w, S.ts.who));
+  if (d.act === 'tsfixln') { S.ts.jump = true; return timesheet(); }
+  if (d.act === 'tspdf') { S.fromTs = true; return payReport(S.ts.w); }
+  if (d.act === 'tsback') { S.fromTs = false; return timesheet(); }
+  if (d.tsweek) { S.ts = null; return timesheet(null, d.tsweek); }
   if (d.tladd) return tlAdd(d.tladd);
   if (d.tldel) return tlDelete(d.tldel);
   if (d.tsw !== undefined) { if (!d.tsw) { S.ts.who = null; return tsWeek(); } return timesheet(d.tsw); }

@@ -971,6 +971,23 @@ html.desk .sheet.ed>.btns{bottom:-24px;margin-bottom:-24px;padding-bottom:22px}
 .sheet.payw>.btns{margin-bottom:0}
 .tsw .tlh{position:sticky;top:calc(var(--shh,56px) - var(--pt));z-index:4;background:var(--card)}
 .tsw .tgt0 thead th{position:sticky;top:calc(var(--shh,56px) - var(--pt));z-index:4;background:var(--card)}
+/* Payroll review: check each person off, then save the PDF. */
+.pqb{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:2px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.pqb.all{background:var(--tint);border-color:var(--tintline)}
+.pqt{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--green2);background:var(--green2);color:#fff;font:inherit;font-weight:800;font-size:15px;cursor:pointer}
+.pqt svg{width:18px;height:18px}
+.pqt.fix{background:var(--amber);border-color:var(--amberline);color:var(--amberink)}
+.pqt.on{background:var(--tint);border-color:var(--tintline);color:var(--tintink)}
+.pqp{flex:1;min-width:150px;font-size:14px;color:var(--mute)}.pqp b{color:var(--ink)}.pqb.all .pqp{color:var(--tintink)}
+.pqpdf{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--soft);color:var(--ink);font:inherit;font-weight:750;font-size:14.5px;cursor:pointer}
+.pqb.all .pqpdf{background:var(--green2);border-color:var(--green2);color:#fff}
+.pqpdf svg{width:17px;height:17px}
+.tgn small.pqk{display:flex;align-items:center;gap:3px;color:var(--tintink)}.tgn small.pqk svg{width:12px;height:12px}
+.tgn small.pqn{color:var(--mute);font-weight:650}
+.hint.okh{display:flex;gap:10px;align-items:flex-start;background:var(--tint);border-color:var(--tintline);color:var(--tintink)}.okh svg{flex:none;margin-top:1px}
+.warnh .sgnw{display:inline;margin-left:4px;border:0;background:none;color:inherit;font:inherit;font-weight:800;text-decoration:underline;cursor:pointer;padding:0}
+.shb{display:inline-grid;place-items:center;width:36px;height:36px;margin:-4px 6px -4px -6px;border:0;border-radius:10px;background:var(--soft);color:var(--ink);cursor:pointer;vertical-align:middle}
+@media print{.pqb,.shb,.okh,.warnh{display:none !important}}
 /* Timesheets live in the app, so they follow its theme (the printed report stays white paper). */
 .payw .payrep.tsr{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);border-radius:18px}
 .tsr .prh{border-bottom-color:var(--ink)}.tsr .prh span,.tsr .prt th,.tsr .prt td small,.tsr .prst span,.tsr .prk,.tmh span{color:var(--mute)}

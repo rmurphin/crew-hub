@@ -52,7 +52,7 @@ function doGet(e) {
     if (me) {
       out = { me: me, canEdit: !!data.editors[me], updated: data.updated, crew: data.crew, jobs: data.jobs, schedule: data.schedule, pinned: data.pinned || null, reports: data.reports || [], laborRules: data.laborRules };
       // Hours and pay: everything for editors, only their own last three weeks for everyone else. Nobody else's pay rate.
-      if (data.editors[me]) { out.hours = data.hours; out.pay = data.pay; }
+      if (data.editors[me]) { out.hours = data.hours; out.pay = data.pay; out.reviews = reviews_(); }
       else { var since3 = Utilities.formatDate(new Date(Date.now() - 21 * 864e5), SpreadsheetApp.getActive().getSpreadsheetTimeZone(), 'yyyy-MM-dd');
         out.myHours = data.hours.filter(function (h) { return h.who === me && h.date >= since3; }).map(function (h) { var c = {}; for (var k in h) c[k] = h[k]; delete c.rate; return c; }); }
       // Costs: everything for editors, only their own receipts for everyone else.
@@ -81,6 +81,7 @@ function save_(b) {
   if (b.action === 'job' || b.action === 'scope') return saveJob_(b, data, me);
   if (b.action === 'pin') return savePin_(b, me);
   if (b.action === 'hours') return saveHours_(b, data, me);
+  if (b.action === 'review') return saveReview_(b, data, me);
   if (b.action === 'rates') return saveRates_(b, data, me);
   var act = b.action, it = b.item || {}, isDay = /^\d{4}-\d{2}-\d{2}$/;
   if (['add', 'update', 'delete'].indexOf(act) < 0) return { ok: false, error: 'Unknown change.' };
@@ -695,6 +696,20 @@ function saveClock_(b, data, me) {
   } finally { lock.releaseLock(); }
 }
 
+/* Payroll review: editors check off each person's week before saving the payroll PDF.
+   Kept in Script Properties as {"2026-12-07": {"Sam Ortiz": "2026-12-08T09:12:00Z"}}, last 16 weeks. */
+function reviews_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('payReviews') || '{}'); } catch (e) { return {}; } }
+function monday_(ymd) { var p = String(ymd).split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+function putReviews_(rv) { var ks = Object.keys(rv).sort(); while (ks.length > 16) delete rv[ks.shift()]; PropertiesService.getScriptProperties().setProperty('payReviews', JSON.stringify(rv)); }
+function unreview_(who, ymd) { if (!who || !ymd) return; var rv = reviews_(), w = monday_(ymd); if (rv[w] && rv[w][who]) { delete rv[w][who]; putReviews_(rv); } }
+function saveReview_(b, data, me) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(b.week || '') || !data.crew.some(function (c) { return c.name === b.who; })) return { ok: false, error: 'Pick a person and week.' };
+  var rv = reviews_(), w = monday_(b.week); rv[w] = rv[w] || {};
+  if (b.on) rv[w][b.who] = new Date().toISOString(); else delete rv[w][b.who];
+  putReviews_(rv); onEdit(); return { ok: true, reviews: rv };
+}
+
 /* {action:'hours', op:add|update|delete, row, item}: editors add, fix or delete any entry. */
 function saveHours_(b, data, me) {
   var it = b.item || {}, ss = SpreadsheetApp.getActive(), isDay = /^\d{4}-\d{2}-\d{2}$/;
@@ -710,9 +725,10 @@ function saveHours_(b, data, me) {
     var sh = hoursSheet_(ss), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
     var was = b.row ? data.hours.filter(function (h) { return h.row === b.row; })[0] : null;
     if (b.op !== 'add' && !was) return { ok: false, error: 'That entry moved or was deleted. Pull down to refresh.' };
+    unreview_(was && was.who, was && was.date); if (b.op !== 'delete') unreview_(it.who, it.date);  // a change re-opens that person's week for review
     if (b.op === 'delete') { sh.deleteRow(b.row); onEdit(); return { ok: true }; }
     var e = { date: it.date, job: it.job, who: it.who, 'in': it['in'], out: it.out || '', lunch: Number(it.lunch) || 0, type: it.type === 'PW' ? 'PW' : 'Reg',
-              rate: Math.max(0, Number(it.rate) || 0), note: String(it.note || '').slice(0, 300), flag: '' };
+              rate: Math.max(0, Number(it.rate) || 0), note: String(it.note || '').slice(0, 300), flag: /^(auto|set:\d{2}:\d{2})$/.test(it.flag || '') ? it.flag : '' };
     if (b.op === 'update') sh.getRange(b.row, 1, 1, head.length).setValues([hoursRow_(e, head, me)]); else sh.appendRow(hoursRow_(e, head, me));
     onEdit(); return { ok: true };
   } finally { lock.releaseLock(); }
