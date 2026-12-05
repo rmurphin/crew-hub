@@ -588,7 +588,7 @@ function hoursSave(del) {
   const it = { ...f.v, lunch: +f.v.lunch || 0, rate: +f.v.rate || 0, flag: '' };
   const e = f.row && (S.data.hours || []).find(x => x.row === f.row);
   if (del) { if (e) hoursDel(e); }
-  else if (e) { e.sv ||= { who: e.who, date: e.date }; Object.assign(e, it); hoursPut(e); }
+  else if (e) { e.sv ||= { who: e.who, date: e.date }; Object.assign(e, it, { src: '' }); hoursPut(e); }
   else { const line = { ...it, row: 0, tmp: 'n' + Date.now() }; (S.data.hours ||= []).push(line); hoursPut(line); }
   S.hf = null; render(); backTo(f.back);
   buzz(); toast(del ? 'Deleted.' : 'Hours saved.');
@@ -957,7 +957,7 @@ function weekRateSet(who, w, val) {
   if (!(r > 0 && r < 1000)) { toast('Rate should be a number, like 28.00.'); return timesheet(); }
   const end = addDays(w, 6), lines = (S.data.hours || []).filter(e => e.who === who && e.date >= w && e.date <= end && e.type !== 'PW' && +e.rate !== r);
   if (!lines.length) return timesheet();
-  for (const e of lines) e.rate = r;
+  for (const e of lines) { e.rate = r; e.src = ''; }
   unreviewLocal(who, w);
   hqRun(async () => {
     const body = { u: S.key, action: 'weekrate', who, week: w, rate: r };
@@ -992,7 +992,7 @@ function tlSave(key, field, val) {
     T.drafts = T.drafts.filter(x => x !== d);
     line = { ...v, lunch: +v.lunch || 0, rate: +v.rate || 0, flag, row: 0, tmp: d.key };
     (S.data.hours ||= []).push(line);
-  } else { if (!e.sv) e.sv = { who: e.who, date: e.date }; Object.assign(e, { ...v, lunch: +v.lunch || 0, rate: +v.rate || 0, flag }); }
+  } else { if (!e.sv) e.sv = { who: e.who, date: e.date }; Object.assign(e, { ...v, lunch: +v.lunch || 0, rate: +v.rate || 0, flag, src: '' }); }
   hoursPut(line);
   setTimeout(timesheet);  // after the tap or Tab lands, so the next field keeps focus
 }
@@ -1015,7 +1015,9 @@ function tlAdd(date) {
 // Payroll review: check off each person's week, then save the PDF from the same screen.
 const weekPeople = wk => [...new Set((S.data.hours || []).filter(e => e.date >= wk && e.date <= addDays(wk, 6)).map(e => e.who))].sort();
 const toFix = (wk, n) => (S.data.hours || []).filter(e => e.who === n && e.date >= wk && e.date <= addDays(wk, 6) && needsLook(e)).length;
-const reviewed = (wk, n) => !!((S.data.reviews || {})[wk] || {})[n];
+// Weeks brought over from Connecteam were already paid, so they count as reviewed until someone changes a line.
+const imported = (wk, n) => { const l = (S.data.hours || []).filter(e => e.who === n && e.date >= wk && e.date <= addDays(wk, 6)); return l.length > 0 && l.every(e => e.src === 'ct'); };
+const reviewed = (wk, n) => !!((S.data.reviews || {})[wk] || {})[n] || imported(wk, n);
 function revBar(wk, n) {
   const ppl = weekPeople(wk), done = ppl.filter(x => reviewed(wk, x)).length, all = ppl.length && done === ppl.length;
   const fix = n ? toFix(wk, n) : 0, done1 = n && reviewed(wk, n);

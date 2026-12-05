@@ -651,7 +651,7 @@ function hours_(ss) {
     var id = hoursJob_(r.job), d = r.date instanceof Date ? Utilities.formatDate(r.date, tz, 'yyyy-MM-dd') : (String(r.date || '').trim().match(/^\d{4}-\d{2}-\d{2}/) || [''])[0], who = txt_(r, 'person');
     if (!id || !d || !who || d < hsince) return;
     hours.push({ row: r._row, date: d, job: id, who: who, in: time_(r._shown['in'] || r['in']), out: time_(r._shown.out || r.out), lunch: Number(r['lunch (min)']) || 0,
-                 type: /^pw|prevail/i.test(txt_(r, 'type')) ? 'PW' : 'Reg', rate: Number(r.rate) || 0, note: txt_(r, 'note'), flag: txt_(r, 'flag').toLowerCase(), sub: txt_(r, 'sub-job') });
+                 type: /^pw|prevail/i.test(txt_(r, 'type')) ? 'PW' : 'Reg', rate: Number(r.rate) || 0, note: txt_(r, 'note'), flag: txt_(r, 'flag').toLowerCase(), sub: txt_(r, 'sub-job'), src: /connecteam/i.test(txt_(r, 'changed by')) ? 'ct' : '' });
   });
   return hours;
 }
