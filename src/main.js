@@ -322,31 +322,58 @@ function otSplit(list) {
 const costOf = (e, s) => s ? (s.reg + s.ot * 1.5) * (+e.rate || 0) * (1 + (+rules().burden || 0) / 100) : 0;
 const needsLook = e => e.flag === 'auto' || (!e.out && e.date < today());
 
-// On today's job card: sign in, the running clock, or how long you worked.
+// On today's job card (the first one, if there are several) and on the "not scheduled" card: the person's clock.
+// Signing in or switching jobs always goes through a confirm sheet where the job can be changed.
 function clockRow(r) {
-  const mine = hoursAll().filter(e => e.who === S.me && e.date === r.date && e.job === r.job), open = mine.find(e => !e.out), done = mine.filter(e => e.out);
-  if (open) return `<div class="clk on"><i class="cdot" aria-hidden="true"></i><span><b>On the clock</b><small>Since ${time12(open.in)} · <span data-tick="${open.in}">${dur(spanM(open))}</span></small></span>
-    <button class="cbtn${S.outArm === r.job ? ' arm' : ''}" data-clock="out|${r.job}">${S.outArm === r.job ? 'Tap to confirm' : 'Sign out'}</button></div>`;
+  const first = mineOn(today()).find(x => x.job);
+  if (r && first && first.job !== r.job) return '';
+  const def = r?.job || '', all = hoursAll().filter(e => e.who === S.me && e.date === today()), open = all.find(e => !e.out), done = all.filter(e => e.out);
+  if (open) { const here = !def || open.job === def;
+    return `<div class="clk on"><i class="cdot" aria-hidden="true"></i><span><b>On the clock${here ? '' : ' at ' + esc(jobById(open.job)?.name || open.job)}</b><small>Since ${time12(open.in)} · <span data-tick="${open.in}">${dur(spanM(open))}</span>${here && def ? '' : ''}</small></span>
+      <span class="cbtns"><button class="cbtn ghost" data-act="cswitch">Switch job</button><button class="cbtn${S.outArm ? ' arm' : ''}" data-clock="out|${open.job}">${S.outArm ? 'Tap to confirm' : 'Sign out'}</button></span></div>`; }
   if (done.length) {
-    const h = done.reduce((t, e) => t + worked(e), 0), l = done.reduce((t, e) => t + (+e.lunch || 0), 0);
-    return `<div class="clk done">${CLOCK}<span><b>Signed out · ${hrsL(h)}</b><small>${time12(done[0].in)} – ${time12(done[done.length - 1].out)}${l ? ` · ${l} min lunch` : ''}</small></span>
-      ${canEdit() ? `<button class="cbtn ghost" data-hrow="${done[done.length - 1].row}">Edit</button>` : `<button class="cbtn ghost" data-clock="in|${r.job}">Back on site</button>`}</div>`;
+    const h = done.reduce((t, e) => t + worked(e), 0), l = done.reduce((t, e) => t + (+e.lunch || 0), 0), js = [...new Set(done.map(e => e.job))];
+    return `<div class="clk done">${CLOCK}<span><b>Signed out · ${hrsL(h)}</b><small>${time12(done[0].in)} – ${time12(done[done.length - 1].out)}${l ? ` · ${l} min lunch` : ''}${js.length > 1 ? ` · ${js.length} jobs` : ''}</small></span>
+      <button class="cbtn ghost" data-csign="${esc(def)}">Sign in again</button></div>`;
   }
-  const other = myOpen();
-  return `<button class="clk go" data-clock="in|${r.job}">${CLOCK}<span><b>Sign in</b><small>${other ? `Signs you out of ${esc(jobById(other.job)?.name || other.job)} first` : 'Starts your clock for this job'}</small></span><em>${time12(nowHM())}</em></button>`;
+  return `<button class="clk go" data-csign="${esc(def)}">${CLOCK}<span><b>Sign in</b><small>${def ? 'Check the job, then start your clock' : 'Pick the job you are at'}</small></span><em>${time12(nowHM())}</em></button>`;
 }
-async function clock(op, job) {
+// The confirm sheet. Scheduled jobs come first; any other open job can be picked if plans changed.
+function signSheet(mode, def) {
+  const open = myOpen(), sched = mineOn(today()).filter(x => x.job).map(x => x.job);
+  const f = S.sf = S.sf && S.sf.mode === mode ? S.sf : { mode, job: mode === 'switch' ? '' : (def || sched[0] || ''), note: '', q: '', busy: false };
+  const jobs = (S.data.jobs || []).filter(j => j.status !== 'Complete' || sched.includes(j.id) || j.id === f.job);
+  const q = f.q.trim().toLowerCase(), hit = j => !q || [j.name, j.id, j.address, j.gc].some(x => String(x || '').toLowerCase().includes(q));
+  const mineJ = jobs.filter(j => sched.includes(j.id) && j.id !== open?.job), others = jobs.filter(j => !sched.includes(j.id) && j.id !== open?.job && hit(j))
+    .sort((a, b) => (a.status === 'In Progress' ? 0 : 1) - (b.status === 'In Progress' ? 0 : 1) || a.name.localeCompare(b.name));
+  const opt = j => `<button class="sjo" role="radio" aria-checked="${j.id === f.job}" data-pickjob="${esc(j.id)}" style="--jc:${jobColor(j.id)}"><i class="sjr"></i><span><b>${esc(j.name)}</b><small>${[city(j.address), j.gc].filter(Boolean).map(esc).join(' · ')}</small></span>${j.pw ? '<span class="pill pwp">PW</span>' : ''}</button>`;
+  const j = jobById(f.job), t = time12(nowHM());
+  showSheet(`<div class="ov" data-act="sclose2"><div class="sheet ed sgn" role="dialog" aria-modal="true" aria-labelledby="sgH">
+    <div class="sh"><h2 id="sgH">${mode === 'switch' ? 'Switch job' : 'Sign in'}</h2><button class="done" data-act="sclose2">Cancel</button></div>
+    ${mode === 'switch' && open ? `<p class="sgnow">${CLOCK}<span>You'll be signed out of <b>${esc(jobById(open.job)?.name || open.job)}</b> at ${t} and signed in to the job you pick.</span></p>` : ''}
+    ${mineJ.length ? `<div class="sec sgs">${mode === 'switch' ? 'Also on your schedule today' : 'On your schedule today'}</div><div class="sjl" role="radiogroup" aria-label="Scheduled jobs">${mineJ.map(opt).join('')}</div>` : ''}
+    <div class="sec sgs">${mineJ.length ? 'Somewhere else?' : 'Which job are you at?'}</div>
+    ${jobs.length > 6 ? `<label class="sgq">${SEARCH}<input data-sq2 value="${esc(f.q)}" placeholder="Search jobs" autocomplete="off" aria-label="Search jobs"></label>` : ''}
+    <div class="sjl" role="radiogroup" aria-label="Other jobs">${others.map(opt).join('') || '<p class="empty">No other jobs match.</p>'}</div>
+    <label class="fl">Note for the office (optional)<input data-sn value="${esc(f.note)}" placeholder="Like: GC moved us to the Camas job" autocomplete="off" maxlength="200"></label>
+    <div class="sgsum">${j ? `<span style="--jc:${jobColor(j.id)}"><i class="jsw"></i><b>${esc(j.name)}</b></span><small>${j.pw ? 'Prevailing wage job' : 'Regular pay'} · ${t}${sched.length && !sched.includes(j.id) ? ' · not on your schedule' : ''}</small>` : '<small>Pick a job above.</small>'}</div>
+    <div class="btns one"><button class="btn go" data-act="csave"${!j || f.busy ? ' disabled' : ''}>${f.busy ? 'Saving…' : mode === 'switch' ? `Switch at ${t}` : `Sign in at ${t}`}</button></div>
+  </div></div>`);
+}
+async function clock(op, job, note) {
   if (S.clockBusy) return;
+  const sw = op === 'in' && myOpen();
   if (op === 'out' && S.outArm !== job) { S.outArm = job; clearTimeout(S.outArmT); S.outArmT = setTimeout(() => { S.outArm = null; render(); }, 3500); buzz(); return render(); }
   S.outArm = null; S.clockBusy = true;
-  const body = { u: S.key, action: 'clock', op, job, date: today(), time: nowHM() };
+  const body = { u: S.key, action: 'clock', op, job, date: today(), time: nowHM(), note: note || '' };
   try {
     const res = (__PREVIEW__ || DEMO) ? previewClock(body) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
     if (!res.ok) throw new Error(res.error || 'Could not save.');
     if (__PREVIEW__ || DEMO) render(); else await load();
     buzz();
     const e = res.entry;
-    toast(op === 'in' ? `Signed in at ${time12(body.time)}.` : `Signed out. ${hrsL(e ? worked(e) : 0)} today${e?.lunch ? ` after a ${e.lunch} min lunch` : ''}.`);
+    S.sf = null; if ($('#sheet .sgn')) closeSheet();
+    toast(op === 'in' ? `${sw ? 'Switched to ' + (jobById(job)?.name || job) : 'Signed in'} at ${time12(body.time)}.` : `Signed out. ${hrsL(e ? worked(e) : 0)} today${e?.lunch ? ` after a ${e.lunch} min lunch` : ''}.`);
   } catch (err) { toast(!navigator.onLine ? 'No signal. You are not signed ' + op + ' yet. Try again when you have service.' : err.message); }
   S.clockBusy = false;
 }
@@ -359,7 +386,7 @@ function previewClock(b) {  // preview only: what the sheet script does
   const open = list.find(e => e.who === S.me && !e.out && e.date === b.date);
   if (b.op === 'out') { if (!open) return { ok: false, error: 'You are not signed in.' }; return { ok: true, entry: close(open, b.time) }; }
   if (open) close(open, b.time);
-  const e = { row: 2000 + list.length, date: b.date, job: b.job, who: S.me, in: b.time, out: '', lunch: 0, ...rateFor(S.me, b.job), note: '', flag: '' };
+  const e = { row: 2000 + list.length, date: b.date, job: b.job, who: S.me, in: b.time, out: '', lunch: 0, ...rateFor(S.me, b.job), note: b.note || '', flag: '' };
   list.push(e); return { ok: true, entry: e };
 }
 setInterval(() => document.querySelectorAll('[data-tick]').forEach(el => { el.textContent = dur(Math.max(0, mins(nowHM()) - mins(el.dataset.tick))); }), 20e3);
@@ -762,12 +789,12 @@ function todayScreen() {
   for (let i = 1; i <= 21 && !next; i++) { const d = addDays(k, i), m = mineOn(d); if (m.length) next = { d, r: m }; }
   const tmr = addDays(k, 1), tmrRows = mineOn(tmr), evening = new Date().getHours() >= 15 && tmrRows.length;
   S.rpTop = !!evening;
-  const todayBlock = mine.length ? mine.map(r => assignCard(r, evening ? 'Today' : 'Today', !!evening)).join('') : `<div class="card calm${evening ? ' sm' : ' hero'}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || 'No work today') : 'Not scheduled today'}</div><div class="empty">${off ? '' : 'Nothing on the schedule for you. Check with Riley if that seems wrong.'}</div></div>`;
+  const todayBlock = mine.length ? mine.map(r => assignCard(r, evening ? 'Today' : 'Today', !!evening)).join('') : `<div class="card calm${evening ? ' sm' : ' hero'}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || 'No work today') : 'Not scheduled today'}</div><div class="empty">${off ? '' : 'Nothing on the schedule for you. Check with Riley if that seems wrong.'}</div>${evening ? '' : clockRow(null)}</div>`;
   const tmrLabel = fmtDay(tmr, { weekday: 'short', month: 'short', day: 'numeric' });
   $('#app').innerHTML = `<header class="band tall">${TOPO('today')}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="hi"><h1>Hi ${esc(first(S.me))}</h1><p>${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}</p>${DEMO ? '<span class="demo-pill">Demo · made-up company</span>' : updated()}</div></div></header>`;
   // After 3 PM the day flips to tomorrow, so today's report prompt moves to the top.
-  const colA = evening ? mine.map(r => (hoursAll().some(e => e.who === S.me && !e.out && e.job === r.job && e.date === r.date) ? clockRow(r) : '') + rpRow(r)).join('') + tmrRows.map(r => assignCard(r, 'Tomorrow · ' + tmrLabel, false)).join('') : todayBlock;
+  const colA = evening ? (myOpen() ? clockRow(null) : '') + mine.map(r => rpRow(r)).join('') + tmrRows.map(r => assignCard(r, 'Tomorrow · ' + tmrLabel, false)).join('') : todayBlock;
   const colB = (evening ? `<div class="sec">Earlier today</div>` + todayBlock
       : tmrRows.length ? `<div class="sec">Tomorrow · ${tmrLabel}</div>` + tmrRows.map(r => assignCard(r, fmtDay(tmr, { weekday: 'long' }), true)).join('')
       : next ? `<div class="sec">Next up · ${fmtDay(next.d, { weekday: 'short', month: 'short', day: 'numeric' })}</div>` + next.r.map(r => assignCard(r, fmtDay(next.d, { weekday: 'long' }), true)).join('') : '')
@@ -1723,6 +1750,11 @@ document.addEventListener('click', e => {
     S.week = mondayOf(nx ? nx.date : today()); render('tab'); scrollTo(0, 0); });
   if (d.act === 'fclose') { S.form = null; closeSheet(); return; }
   if (d.clock) { const [op, jb] = d.clock.split('|'); return clock(op, jb); }
+  if (d.csign !== undefined) { S.sf = null; return signSheet('in', d.csign); }
+  if (d.act === 'cswitch') { S.sf = null; return signSheet('switch'); }
+  if (d.pickjob) { S.sf.job = d.pickjob; return signSheet(S.sf.mode); }
+  if (d.act === 'sclose2') { S.sf = null; return closeSheet(); }
+  if (d.act === 'csave') { const f = S.sf; if (!f?.job) return; f.busy = true; signSheet(f.mode); return clock('in', f.job, f.note.trim()).finally(() => { if (S.sf) { S.sf.busy = false; signSheet(S.sf.mode); } }); }
   if (d.hrow) { if (!$('#sheet .ov') || !S.lsheet) S.lsheet = null; const e = hoursAll().find(x => x.row === +d.hrow); return e && canEdit() ? hoursForm(e) : undefined; }
   if (d.tsfix) { const i = d.tsfix.lastIndexOf('|'); S.ts = { jump: true }; return timesheet(d.tsfix.slice(0, i), mondayOf(d.tsfix.slice(i + 1))); }
   if (d.tsp) { const mm = S.lmonth.slice(0, 7), ds = (S.data.hours || []).filter(e => e.who === d.tsp && e.date.startsWith(mm)).map(e => e.date).sort(); S.ts = null; return timesheet(d.tsp, mondayOf(ds.length ? ds[ds.length - 1] : today())); }
@@ -1821,6 +1853,7 @@ const hField = e => { const el = e.target.closest('[data-hf]'); if (!el || !S.hf
   if (k === 'job' || k === 'who') { const r = rateFor(v.who, v.job); v.type = r.type; v.rate = r.rate ? String(r.rate) : v.rate; }
   if (e.type === 'change' || k === 'job' || k === 'who') { const pos = el.selectionStart; drawHours(); const n = $(`[data-hf="${k}"]`); if (n && e.type === 'input' && n.setSelectionRange && pos != null) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } } };
 document.addEventListener('change', e => { const el = e.target.closest('[data-tl]'); if (!el || !S.ts || S.ts.drawing || !el.isConnected) return; const [k, f] = el.dataset.tl.split('|'); tlSave(k, f, el.value); });
+document.addEventListener('input', e => { if (!S.sf) return; if (e.target.matches('[data-sn]')) S.sf.note = e.target.value; else if (e.target.matches('[data-sq2]')) { S.sf.q = e.target.value; const pos = e.target.selectionStart; signSheet(S.sf.mode); const q = $('[data-sq2]'); q.focus(); q.setSelectionRange(pos, pos); } });
 document.addEventListener('input', hField); document.addEventListener('change', hField);
 document.addEventListener('input', e => { const el = e.target.closest('[data-rf]'); if (!el || !S.rf) return; const [k, key] = el.dataset.rf.split('|'); if (key) S.rf[k][key] = el.value; else S.rf[k] = el.value; S.rf.err = ''; });
 document.addEventListener('change', e => { const el = e.target.closest('select[data-rf]'); if (el && S.rf) { S.rf[el.dataset.rf.split('|')[0]] = el.value; } });

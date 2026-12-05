@@ -683,7 +683,7 @@ function saveClock_(b, data, me) {
       onEdit(); return { ok: true, entry: open };
     }
     if (open) { closeOut_(open, now, rules, data.hours); sh.getRange(open.row, 1, 1, head.length).setValues([hoursRow_(open, head, me)]); }
-    var r = rateFor_(data, me, job.id), e = { date: today, job: job.id, who: me, 'in': now, out: '', lunch: 0, type: r.type, rate: r.rate, note: '', flag: '' };
+    var r = rateFor_(data, me, job.id), e = { date: today, job: job.id, who: me, 'in': now, out: '', lunch: 0, type: r.type, rate: r.rate, note: String(b.note || '').slice(0, 200), flag: '' };
     sh.appendRow(hoursRow_(e, head, me)); e.row = sh.getLastRow();
     onEdit(); return { ok: true, entry: e };
   } finally { lock.releaseLock(); }
