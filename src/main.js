@@ -469,7 +469,7 @@ function laborList(kind, key) {
   S.lsheet = kind + '|' + key;
   const mm = S.lmonth.slice(0, 7), split = otSplit(S.data.hours || []), list = (S.data.hours || []).filter(e => e.date.startsWith(mm) && e[kind] === key).sort((a, b) => b.date.localeCompare(a.date) || mins(b.in) - mins(a.in));
   const title = kind === 'job' ? (jobById(key)?.name || key) : key, tot = list.reduce((t, e) => t + worked(e), 0), cost = list.reduce((t, e) => t + costOf(e, split.get(e)), 0);
-  showSheet(`<div class="ov" data-act="lclose"><div class="sheet ed" role="dialog" aria-modal="true" aria-labelledby="lH">
+  showSheet(`<div class="ov" data-act="lclose"><div class="sheet ed lpop" role="dialog" aria-modal="true" aria-labelledby="lH">
     <div class="sh"><h2 id="lH">${kind === 'job' ? jdot(key) : ''}${esc(title)}</h2><button class="done" data-act="lclose">Done</button></div>
     <p class="sub">${fromKey(S.lmonth).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })} · ${hrsL(tot)} · ${money(cost)}</p>
     <div class="card hl">${list.map(e => { const s = split.get(e);
@@ -493,7 +493,7 @@ function drawHours() {
   const opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
   const fake = { ...v, lunch: +v.lunch || 0 }, h = v.out ? worked(fake) : 0;
   const cost = (+v.rate || 0) * h, was = f.row && (S.data.hours || []).find(e => e.row === f.row);
-  showSheet(`<div class="ov" data-act="hclose"><div class="sheet ed" role="dialog" aria-modal="true" aria-labelledby="hH">
+  showSheet(`<div class="ov" data-act="hclose"><div class="sheet ed lpop" role="dialog" aria-modal="true" aria-labelledby="hH">
     <div class="sh"><h2 id="hH">${f.row ? 'Fix hours' : 'Add hours'}</h2><button class="done" data-act="hclose">Cancel</button></div>
     ${was && needsLook(was) ? `<p class="hint warnh">${WARN}<span>${was.flag === 'auto' ? `${esc(first(was.who))} forgot to sign out, so the app closed it at ${time12(was.out)}. Set the real sign-out time.` : `${esc(first(was.who))} is still signed in from ${fmtDay(was.date, { weekday: 'long' })}. Set the real sign-out time.`}</span></p>` : ''}
     <div class="f2"><label class="fl">Person<select data-hf="who">${opt('', 'Pick', !v.who)}${crew.map(c => opt(c.name, c.name, c.name === v.who)).join('')}</select></label>
@@ -547,7 +547,7 @@ function ratesForm() {
     ...Object.fromEntries(Object.entries(r).map(([k, x]) => [k, String(x)])), err: '', busy: false };
   const f = S.rf, opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
   const money_in = (k, key, v) => `<span class="amt sm"><i>$</i><input data-rf="${k}|${esc(key)}" inputmode="decimal" value="${esc(v)}" placeholder="—" autocomplete="off"><i class="u">/hr</i></span>`;
-  showSheet(`<div class="ov" data-act="rclose"><div class="sheet ed" role="dialog" aria-modal="true" aria-labelledby="rH">
+  showSheet(`<div class="ov" data-act="rclose"><div class="sheet ed lpop" role="dialog" aria-modal="true" aria-labelledby="rH">
     <div class="sh"><h2 id="rH">Pay rates and rules</h2><button class="done" data-act="rclose">Cancel</button></div>
     <p class="sub">Only you and others with Can edit see this. New rates apply to new sign-ins; past hours keep the rate they were saved with.</p>
     <div class="sec" style="margin-top:6px">Regular pay, per person</div>
@@ -610,7 +610,7 @@ function payReport(w) {
       <div class="prk">${[...new Set(p.rows.map(e => e.job))].map(id => `<span style="--jc:${jobColor(id)}"><i class="jsw"></i>${esc(jobById(id)?.name || id)} <b>${hm(p.rows.filter(e => e.job === id).reduce((t, e) => t + worked(e), 0))}</b></span>`).join('')}</div>
       <div class="prw"><table class="prt prd"><thead><tr><th>Day</th><th>Job</th><th>Clock in</th><th>Clock out</th><th>Total</th><th>Prevailing</th><th>Job type</th><th>State</th><th>Address</th><th>Manager notes</th></tr></thead><tbody>${body}</tbody></table></div></section>`; };
   const T = names.reduce((t, n) => { for (const k of ['reg', 'ot', 'pw', 'brk', 'gross']) t[k] += ppl[n][k]; return t; }, { reg: 0, ot: 0, pw: 0, brk: 0, gross: 0 });
-  showSheet(`<div class="ov" data-act="close"><div class="sheet ed payw" role="dialog" aria-modal="true" aria-labelledby="pH">
+  showSheet(`<div class="ov" data-act="close"><div class="sheet ed lpop payw" role="dialog" aria-modal="true" aria-labelledby="pH">
     <div class="sh"><h2 id="pH">Payroll report</h2><button class="done" data-act="close">Done</button></div>
     ${open ? `<p class="hint warnh">${WARN}<span>${open} entr${open > 1 ? 'ies need' : 'y needs'} a look this week before you send it. Fix ${open > 1 ? 'them' : 'it'} on the Labor page.</span></p>` : ''}
     <div class="payrep">
@@ -663,7 +663,7 @@ function timesheet(who, w) {
       <em>${rs.length ? (tot || rs.every(e => e.out) ? hm(tot) : 'On the clock') : fut ? '' : d === today() ? 'Not signed in yet' : 'No hours'}</em>${fut ? '' : `<button class="tsadd" data-tladd="${d}" aria-label="Add hours on ${fmtDay(d, { weekday: 'long' })}">${PLUS}</button>`}</div>
       ${rs.map(e => line(e, e.row)).join('')}${dr.map(x => line(x, x.key)).join('')}</section>`; }).join('');
   const box = $('#sheet .sheet'), top = box?.scrollTop || 0, foc = document.activeElement?.dataset?.tl;
-  T.drawing = true; try { showSheet(`<div class="ov" data-act="tsclose"><div class="sheet ed payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
+  T.drawing = true; try { showSheet(`<div class="ov" data-act="tsclose"><div class="sheet ed lpop payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
     <div class="sh"><h2 id="tH">Timesheets</h2><button class="done" data-act="tsclose">Done</button></div>
     <div class="tsp" role="tablist" aria-label="Person"><button role="tab" aria-selected="false" data-tsw="">${PEOPLE_I}Everyone</button>${tsPeople().map(x => `<button role="tab" aria-selected="${x === n}" data-tsw="${esc(x)}"><i class="av" style="background:${avColor(x)}">${esc(x[0])}</i>${esc(first(x))}</button>`).join('')}</div>
     <div class="wk tswk"><button data-act="tsprev" aria-label="Previous week">${L}</button><b>${range}<br>${now ? '<span class="mt">This week, to date</span>' : '<button class="jt" data-act="tsnow">Back to this week</button>'}</b><button data-act="tsnext" aria-label="Next week"${now ? ' disabled' : ''}>${R}</button></div>
@@ -770,7 +770,7 @@ function tsWeek() {
   const body = ppl.map(n => { const mine = rows.filter(e => e.who === n), tot = mine.reduce((a, e) => a + worked(e), 0), ot = mine.reduce((a, e) => a + (split.get(e)?.ot || 0), 0), iss = mine.filter(needsLook).length;
     return `<tr class="tgr" data-tsw="${esc(n)}"><td class="tgn"><button data-tsw="${esc(n)}"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(n)}${iss ? `<small class="wn">${iss} to fix</small>` : ''}</span></button></td>${days.map(d => cell(n, d)).join('')}<td class="tgt"><b>${tot ? hm(tot) : '–'}</b>${ot ? `<small>${hm(ot)} OT</small>` : ''}</td></tr>`; }).join('');
   const stat = [[hm(t.reg), 'Regular'], [hm(t.ot), 'Overtime'], [hm(t.reg + t.ot), 'Total paid hours'], [hm(t.brk), 'Unpaid breaks'], [hm(t.pw), 'Prevailing wage hrs'], [money0(t.gross), 'Gross est.']];
-  showSheet(`<div class="ov" data-act="tsclose"><div class="sheet ed payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
+  showSheet(`<div class="ov" data-act="tsclose"><div class="sheet ed lpop payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
     <div class="sh"><h2 id="tH">Timesheets</h2><button class="done" data-act="tsclose">Done</button></div>
     <div class="tsp" role="tablist" aria-label="Person"><button role="tab" aria-selected="true" data-tsw="">${PEOPLE_I}Everyone</button>${ppl.map(x => `<button role="tab" aria-selected="false" data-tsw="${esc(x)}"><i class="av" style="background:${avColor(x)}">${esc(x[0])}</i>${esc(first(x))}</button>`).join('')}</div>
     <div class="wk tswk"><button data-act="tsprev" aria-label="Previous week">${L}</button><b>${range}<br>${now ? '<span class="mt">This week, to date</span>' : '<button class="jt" data-act="tsnow">Back to this week</button>'}</b><button data-act="tsnext" aria-label="Next week"${now ? ' disabled' : ''}>${R}</button></div>

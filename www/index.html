@@ -941,6 +941,25 @@ html.desk .sheet.sgn>*{grid-column:1/-1}
 .crec em{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums;opacity:1 !important}
 .clk.done{flex-wrap:wrap}
 .sgt{font-weight:750 !important}.sgtn{align-self:end;font-size:13px;color:var(--mute);padding-bottom:4px}.sgtn b{color:var(--amberink);font-weight:750}.sgtn .sgnw{display:inline;margin-left:6px;border:0;background:none;color:var(--green2);font:inherit;font-weight:750;text-decoration:underline;cursor:pointer;padding:0}
+/* Labor pop-ups on a computer: 95% of the screen, larger type */
+@media screen{
+html.desk .sheet.lpop,html.desk .sheet.lpop.payw,html.desk .sheet.lpop.payw.tsw{width:95vw !important;max-width:95vw !important;height:95vh;max-height:95vh;padding:28px 36px 30px;font-size:16px}
+html.desk .ov:has(.lpop){padding:2.5vh 2.5vw}
+html.desk .sheet.lpop .sh h2{font-size:28px}
+html.desk .sheet.lpop.ed:not(.payw){grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;align-content:start}
+html.desk .lpop .fl{font-size:15px}html.desk .lpop .fl input,html.desk .lpop .fl select{min-height:48px;font-size:16px}
+html.desk .lpop .tsp button{font-size:15.5px;min-height:44px}
+html.desk .lpop .tswk b{font-size:30px}
+html.desk .lpop .prst b{font-size:20px}html.desk .lpop .prst span{font-size:11px}
+html.desk .lpop .tph b{font-size:20px}html.desk .lpop .tph span{font-size:14.5px}
+html.desk .lpop .tlh{font-size:12px}html.desk .lpop .tdh b{font-size:16px}html.desk .lpop .tdh em{font-size:14.5px}
+html.desk .lpop .tl select,html.desk .lpop .tl input{height:44px;font-size:15.5px}html.desk .lpop .tl .amt.sm{height:44px}html.desk .lpop .tl .amt.sm input{height:42px}
+html.desk .lpop .tlt b{font-size:17px}html.desk .lpop .tlm{font-size:13.5px}
+html.desk .lpop .tlh,html.desk .lpop .tl{grid-template-columns:minmax(220px,2.2fr) 150px 150px 100px 80px 130px minmax(180px,2fr) 44px}
+html.desk .lpop .tgt0{font-size:15px}html.desk .lpop .tgt0 th{font-size:12px}html.desk .lpop .tgh{font-size:15px;min-width:64px;padding:8px}html.desk .lpop .tgn button{font-size:15.5px}html.desk .lpop .tgn .av{width:32px;height:32px}html.desk .lpop .tgt b{font-size:16px}
+html.desk .lpop .payrep:not(.tsr){font-size:15px;padding:20px}html.desk .lpop .prt{font-size:14px}html.desk .lpop .prt th{font-size:11px}html.desk .lpop .prt td small{font-size:12px}html.desk .lpop .prh b{font-size:19px}html.desk .lpop .prh span{font-size:14px}html.desk .lpop .prk{font-size:14px}
+html.desk .lpop .tsn{font-size:14.5px}
+}
 /* Timesheets live in the app, so they follow its theme (the printed report stays white paper). */
 .payw .payrep.tsr{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);border-radius:18px}
 .tsr .prh{border-bottom-color:var(--ink)}.tsr .prh span,.tsr .prt th,.tsr .prt td small,.tsr .prst span,.tsr .prk,.tmh span{color:var(--mute)}
@@ -998,7 +1017,7 @@ html.desk .sheet.sgn>*{grid-column:1/-1}
   .tl select,.tl input{font-size:16px;height:42px}.tl .amt.sm{height:42px}.tl .amt.sm input{height:40px}}
 html.desk .sheet.payw.tsw{width:85vw !important;max-width:85vw !important;height:85vh;max-height:85vh;padding:26px 32px 28px}
 html.desk .tsw .tlh,html.desk .tsw .tl{grid-template-columns:minmax(200px,2.2fr) 140px 140px 90px 70px 120px minmax(160px,2fr) 40px}
-.sheet.tsw{height:92vh;max-height:92vh}html.desk .sheet.tsw{grid-auto-rows:max-content}.tsp{flex:none;min-height:46px}
+.sheet.tsw,.sheet.lpop.payw{height:95vh;max-height:95vh}html.desk .sheet.tsw{grid-auto-rows:max-content}.tsp{flex:none;min-height:46px}
 .tl input.tin{cursor:pointer;font-weight:650}
 .tpop{position:fixed;z-index:200;overflow:auto;overscroll-behavior:contain;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px -12px rgba(0,0,0,.35);padding:4px}
 .tpop button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);font:inherit;font-size:15px;font-variant-numeric:tabular-nums;padding:9px 12px;border-radius:8px;cursor:pointer}
