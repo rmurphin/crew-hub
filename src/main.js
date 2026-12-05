@@ -105,6 +105,9 @@ const S = { key: urlKey || store.get('key'), bad: false, data: store.get('data')
 const NONJOB = { DRIVE: { id: 'DRIVE', name: 'Drive time', color: '#64748b', nonjob: 'Driving between jobs or to the supplier', status: 'In Progress' },
   SHOP: { id: 'SHOP', name: 'Shop', color: '#8a6d3b', nonjob: 'At the shop: loading, cleaning, prep', status: 'In Progress' } };
 const jobById = id => NONJOB[id] || (S.data?.jobs || []).find(j => j.id === id);
+// Sub-jobs: parts of a job people pick when they sign in (BP Church: Regular or T&M). Shop's are set in Pay rates and rules.
+const subsOf = id => id === 'SHOP' ? (rules().shopSubs || []) : (jobById(id)?.subs || []);
+const lineName = e => (jobById(e.job)?.name || e.job) + (e.sub ? ' · ' + e.sub : '');
 const NJ_I = { DRIVE: I('<path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3z"/><circle cx="7.5" cy="19" r="1.5"/><circle cx="16.5" cy="19" r="1.5"/>', 18), SHOP: I('<path d="M3 10l9-6 9 6v10H3z"/><path d="M9 20v-6h6v6"/>', 18) };
 const rowsOn = k => (S.data?.schedule || []).filter(r => r.date === k).sort((a, b) => (a.start || '99').localeCompare(b.start || '99'));
 const mineOn = k => rowsOn(k).filter(r => r.crew.includes(S.me));
@@ -136,8 +139,9 @@ function demoLabor(d) {
   let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
   const pw = Object.fromEntries(d.jobs.map(j => [j.id, j.pw?.rate || 0])), people = Object.keys(d.pay), out = [], hmS = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
   let row = 2, forgot = false;
-  const add = (date, who, job, a, b, flag, lunch) => out.push({ row: row++, date, job, who, in: hmS(a), out: b ? hmS(b) : '', lunch: b && (lunch ?? b - a > 300) ? 30 : 0,
-    type: pw[job] ? 'PW' : 'Reg', rate: pw[job] || d.pay[who], note: '', flag: flag || '' });
+  const subs = Object.fromEntries(d.jobs.map(j => [j.id, j.subs || []])); subs.SHOP = RULES0.shopSubs;
+  const add = (date, who, job, a, b, flag, lunch) => out.push({ row: row++, date, job, sub: subs[job]?.length ? pick(subs[job]) : '', who, in: hmS(a), out: b ? hmS(b) : '', lunch: b && (lunch ?? b - a > 300) ? 30 : 0,
+    type: pw[job] ? 'PW' : 'Reg', rate: pw[job] || (date < addDays(mondayOf(t), -28) ? d.pay[who] - 2 : d.pay[who]), note: '', flag: flag || '' });
   for (let n = 63; n >= 1; n--) {
     const date = addDays(t, -n), wd = fromKey(date).getDay(); if (!(wd % 6)) continue;
     for (const who of people) {
@@ -296,7 +300,7 @@ function rpSection(j) {  // job page: recent reports, newest first
 // Each sign-in is one row on the sheet's Hours tab. The rate is saved on the row when it's made (the job's prevailing
 // wage, or the person's own pay rate), so changing a rate later never rewrites past months.
 const CLOCK = I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 18);
-const RULES0 = { ot: true, lunch: 30, lunchOver: 5, close: '19:00', burden: 0 };
+const RULES0 = { ot: true, lunch: 30, lunchOver: 5, close: '19:00', burden: 0, shopSubs: ['Shop work', 'Office work', 'Social media'] };
 const rules = () => ({ ...RULES0, ...(S.data?.laborRules || {}) });
 const hoursAll = () => canEdit() ? (S.data?.hours || []) : (S.data?.myHours || []);
 const mins = t => { const [h, m] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
@@ -353,7 +357,7 @@ function clockRow(r) {
   const capOn = !rules().ot, wkH = capOn ? weekSoFar(S.me) : 0, full = capOn && !open && wkH >= 39.99;
   if (open) { const here = !def || open.job === def, cap = capOn && capAt(open), past = cap && nowHM() >= cap;
     const capw = cap && mins(cap) - mins(nowHM()) <= 240 ? `<p class="capw">${WARN}<span>${past ? `<b>You've reached 40 hrs this week.</b> Overtime is off. You're signed out at ${time12(cap)}.` : `Overtime is off. At 40 hrs this week you'll be signed out automatically, at <b>${time12(cap)}</b>.`}</span></p>` : '';
-    return `<div class="clk on"><i class="cdot" aria-hidden="true"></i><span><b>On the clock${here ? '' : ' at ' + esc(jobById(open.job)?.name || open.job)}</b><small>Since ${time12(open.in)} · <span data-tick="${open.in}">${dur(spanM(open))}</span>${here && def ? '' : ''}</small></span>
+    return `<div class="clk on"><i class="cdot" aria-hidden="true"></i><span><b>On the clock${here && !open.sub ? '' : ' at ' + esc(here ? open.sub : lineName(open))}</b><small>Since ${time12(open.in)} · <span data-tick="${open.in}">${dur(spanM(open))}</span>${here && def ? '' : ''}</small></span>
       ${capw}${all.length > 1 ? dayRecap(all) : ''}<span class="cbtns"><button class="cbtn ghost" data-act="cswitch">Switch job</button><button class="cbtn${S.outArm ? ' arm' : ''}" data-clock="out|${open.job}">${S.outArm ? 'Tap to confirm' : 'Sign out'}</button></span></div>`; }
   if (done.length) {
     const h = done.reduce((t, e) => t + worked(e), 0), l = done.reduce((t, e) => t + (+e.lunch || 0), 0);
@@ -366,24 +370,28 @@ function clockRow(r) {
 const capFull = () => `<p class="capw">${WARN}<span><b>40 hrs reached this week.</b> Overtime is off, so you can't sign in again until Monday.</span></p>`;
 // Every stop today, in order: where, when, how long.
 function dayRecap(list) {
-  return `<ol class="crec">${list.slice().sort((a, b) => mins(a.in) - mins(b.in)).map(e => `<li style="--jc:${jobColor(e.job)}"><i class="jsw"></i><span><b>${esc(jobById(e.job)?.name || e.job)}</b><small>${time12(e.in)} – ${e.out ? time12(e.out) : 'now'}${e.lunch ? ` · ${e.lunch}m lunch` : ''}</small></span><em>${e.out ? hm(worked(e)) : `<span data-tick="${e.in}">${dur(spanM(e))}</span>`}</em></li>`).join('')}</ol>`;
+  return `<ol class="crec">${list.slice().sort((a, b) => mins(a.in) - mins(b.in)).map(e => `<li style="--jc:${jobColor(e.job)}"><i class="jsw"></i><span><b>${esc(lineName(e))}</b><small>${time12(e.in)} – ${e.out ? time12(e.out) : 'now'}${e.lunch ? ` · ${e.lunch}m lunch` : ''}</small></span><em>${e.out ? hm(worked(e)) : `<span data-tick="${e.in}">${dur(spanM(e))}</span>`}</em></li>`).join('')}</ol>`;
 }
 // The confirm sheet. Scheduled jobs come first; any other open job can be picked if plans changed.
 function signSheet(mode, def) {
   const open = myOpen(), sched = mineOn(today()).filter(x => x.job).map(x => x.job);
-  const f = S.sf = S.sf && S.sf.mode === mode ? S.sf : { mode, job: mode === 'switch' ? '' : (def || sched[0] || ''), note: '', q: '', at: '', busy: false };
+  const f = S.sf = S.sf && S.sf.mode === mode ? S.sf : { mode, job: mode === 'switch' ? '' : (def || sched[0] || ''), sub: '', note: '', q: '', at: '', busy: false };
+  const keep = id => id !== open?.job || subsOf(id).length > 1;  // switching parts of the same job is a switch too
   const jobs = (S.data.jobs || []).filter(j => j.status !== 'Complete' || sched.includes(j.id) || j.id === f.job);
   const q = f.q.trim().toLowerCase(), hit = j => !q || [j.name, j.id, j.address, j.gc].some(x => String(x || '').toLowerCase().includes(q));
-  const mineJ = jobs.filter(j => sched.includes(j.id) && j.id !== open?.job), others = jobs.filter(j => !sched.includes(j.id) && j.id !== open?.job && hit(j))
+  const mineJ = jobs.filter(j => sched.includes(j.id) && keep(j.id)), others = jobs.filter(j => !sched.includes(j.id) && keep(j.id) && hit(j))
     .sort((a, b) => (a.status === 'In Progress' ? 0 : 1) - (b.status === 'In Progress' ? 0 : 1) || a.name.localeCompare(b.name));
-  const opt = j => `<button class="sjo" role="radio" aria-checked="${j.id === f.job}" data-pickjob="${esc(j.id)}" style="--jc:${jobColor(j.id)}"><i class="sjr"></i><span><b>${esc(j.name)}</b><small>${[city(j.address), j.gc].filter(Boolean).map(esc).join(' · ')}</small></span>${j.pw ? '<span class="pill pwp">PW</span>' : ''}</button>`;
+  const partsOf = id => subsOf(id).filter(x => !(open && open.job === id && open.sub === x));
+  const chips = id => { const l = id === f.job ? partsOf(id) : []; return l.length ? `<div class="sbc" role="radiogroup" aria-label="Which part" style="--jc:${jobColor(id)}"><span class="sbq">Which part?</span>${l.map(x => `<button class="sbj" role="radio" aria-checked="${x === f.sub}" data-picksub="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''; };
+  const opt = j => `<button class="sjo" role="radio" aria-checked="${j.id === f.job}" data-pickjob="${esc(j.id)}" style="--jc:${jobColor(j.id)}"><i class="sjr"></i><span><b>${esc(j.name)}</b><small>${[city(j.address), j.gc].filter(Boolean).map(esc).join(' · ')}</small></span>${j.pw ? '<span class="pill pwp">PW</span>' : ''}</button>${chips(j.id)}`;
   const j = jobById(f.job), now = nowHM(), at = f.at && f.at < now ? f.at : '', t = time12(at || now), late = at && mins(now) - mins(at) > 0;
+  const subs = j ? partsOf(j.id) : [], needSub = subs.length && !subs.includes(f.sub);
   const min = mode === 'switch' && open ? open.in : '04:00';
   showSheet(`<div class="ov" data-act="sclose2"><div class="sheet ed sgn" role="dialog" aria-modal="true" aria-labelledby="sgH">
     <div class="sh"><h2 id="sgH">${mode === 'switch' ? 'Switch job' : 'Sign in'}</h2><button class="done" data-act="sclose2">Cancel</button></div>
-    ${mode === 'switch' && open ? `<p class="sgnow">${CLOCK}<span>You'll be signed out of <b>${esc(jobById(open.job)?.name || open.job)}</b> at ${t} and signed in to the job you pick.</span></p>` : ''}
+    ${mode === 'switch' && open ? `<p class="sgnow">${CLOCK}<span>You'll be signed out of <b>${esc(lineName(open))}</b> at ${t} and signed in to the job you pick.</span></p>` : ''}
     ${mineJ.length ? `<div class="sec sgs">${mode === 'switch' ? 'Also on your schedule today' : 'On your schedule today'}</div><div class="sjl" role="radiogroup" aria-label="Scheduled jobs">${mineJ.map(opt).join('')}</div>` : ''}
-    <div class="sec sgs">Not on a job</div><div class="sjl njl" role="radiogroup" aria-label="Drive time or shop">${Object.values(NONJOB).filter(x => x.id !== open?.job).map(x => `<button class="sjo" role="radio" aria-checked="${x.id === f.job}" data-pickjob="${x.id}" style="--jc:${x.color}"><i class="sjr"></i><span><b>${x.name}</b><small>${x.nonjob}</small></span><span class="njic" style="color:${x.color}">${NJ_I[x.id]}</span></button>`).join('')}</div>
+    <div class="sec sgs">Not on a job</div><div class="sjl njl" role="radiogroup" aria-label="Drive time or shop">${Object.values(NONJOB).filter(x => keep(x.id)).map(x => `<button class="sjo" role="radio" aria-checked="${x.id === f.job}" data-pickjob="${x.id}" style="--jc:${x.color}"><i class="sjr"></i><span><b>${x.name}</b><small>${x.nonjob}</small></span><span class="njic" style="color:${x.color}">${NJ_I[x.id]}</span></button>${chips(x.id)}`).join('')}</div>
     <div class="sec sgs">${mineJ.length ? 'Somewhere else?' : 'Which job are you at?'}</div>
     ${jobs.length > 6 ? `<label class="sgq">${SEARCH}<input data-sq2 value="${esc(f.q)}" placeholder="Search jobs" autocomplete="off" aria-label="Search jobs"></label>` : ''}
     <div class="sjl" role="radiogroup" aria-label="Other jobs">${others.map(opt).join('') || '<p class="empty">No other jobs match.</p>'}</div>
@@ -391,8 +399,8 @@ function signSheet(mode, def) {
       <div class="sgtn">${at ? `<b>${Math.round(mins(now) - mins(at))} min earlier than now.</b> The office sees you set it.<button class="sgnw" data-act="cnow">Use now</button>` : 'Started earlier and forgot to tap? Change the time.'}</div></div>
     ${(() => { if (rules().ot) return ''; const left = 40 - weekSoFar(S.me); return left < 10 ? `<p class="hint warnh">${WARN}<span>You have <b>${hmLeft(left)}</b> left this week before 40 hrs. Overtime is off, so the app signs you out when you reach 40.</span></p>` : ''; })()}
     <label class="fl">Note for the office (optional)<input data-sn value="${esc(f.note)}" placeholder="Like: GC moved us to the Camas job" autocomplete="off" maxlength="200"></label>
-    <div class="sgsum">${j ? `<span style="--jc:${jobColor(j.id)}"><i class="jsw"></i><b>${esc(j.name)}</b></span><small>${j.nonjob ? 'Not a job · regular pay' : j.pw ? 'Prevailing wage job' : 'Regular pay'} · ${t}${late ? ' (set by you)' : ''}${sched.length && !sched.includes(j.id) ? ' · not on your schedule' : ''}</small>` : '<small>Pick a job above.</small>'}</div>
-    <div class="btns one"><button class="btn go" data-act="csave"${!j || f.busy ? ' disabled' : ''}>${f.busy ? 'Saving…' : mode === 'switch' ? `Switch at ${t}` : `Sign in at ${t}`}</button></div>
+    <div class="sgsum">${j ? `<span style="--jc:${jobColor(j.id)}"><i class="jsw"></i><b>${esc(j.name)}${subs.includes(f.sub) ? ' · ' + esc(f.sub) : ''}</b></span><small>${j.nonjob ? 'Not a job · regular pay' : j.pw ? 'Prevailing wage job' : 'Regular pay'} · ${t}${late ? ' (set by you)' : ''}${sched.length && !sched.includes(j.id) ? ' · not on your schedule' : ''}</small>` : '<small>Pick a job above.</small>'}${j && needSub ? '<small class="sbn">Pick which part you are on.</small>' : ''}</div>
+    <div class="btns one"><button class="btn go" data-act="csave"${!j || needSub || f.busy ? ' disabled' : ''}>${f.busy ? 'Saving…' : mode === 'switch' ? `Switch at ${t}` : `Sign in at ${t}`}</button></div>
   </div></div>`);
 }
 // Put the sheet's reply (this person's lines for today) straight into the app, so signing in needs one trip, not two.
@@ -402,12 +410,12 @@ function applyClock(res) {
   if (res.today) S.data[k] = list.filter(h => !(h.who === S.me && h.date === today())).concat(res.today);
   store.set('data', S.data);
 }
-async function clock(op, job, note, at) {
+async function clock(op, job, note, at, sub) {
   if (S.clockBusy) return;
   const sw = op === 'in' && myOpen();
   if (op === 'out' && S.outArm !== job) { S.outArm = job; clearTimeout(S.outArmT); S.outArmT = setTimeout(() => { S.outArm = null; render(); }, 3500); buzz(); return render(); }
   S.outArm = null; S.clockBusy = true;
-  const body = { u: S.key, action: 'clock', op, job, date: today(), time: at || nowHM(), at: at || '', note: note || '' };
+  const body = { u: S.key, action: 'clock', op, job, sub: sub || '', date: today(), time: at || nowHM(), at: at || '', note: note || '' };
   try {
     const res = (__PREVIEW__ || DEMO) ? previewClock(body) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
     if (!res.ok) throw new Error(res.error || 'Could not save.');
@@ -416,7 +424,7 @@ async function clock(op, job, note, at) {
     buzz();
     const e = res.entry;
     S.sf = null; if ($('#sheet .sgn')) closeSheet();
-    toast(res.removed && op === 'out' ? 'Signed out right away, so that sign-in was removed.' : e?.flag === 'cap40' ? `Signed out at 40 hrs, ${time12(e.out)}. Overtime is off.` : op === 'in' ? `${sw ? 'Switched to ' + (jobById(job)?.name || job) : 'Signed in'} at ${time12(body.time)}.` : `Signed out. ${hrsL(e ? worked(e) : 0)} today${e?.lunch ? ` after a ${e.lunch} min lunch` : ''}.`);
+    toast(res.removed && op === 'out' ? 'Signed out right away, so that sign-in was removed.' : e?.flag === 'cap40' ? `Signed out at 40 hrs, ${time12(e.out)}. Overtime is off.` : op === 'in' ? `${sw ? 'Switched to ' + lineName({ job, sub }) : 'Signed in'} at ${time12(body.time)}.` : `Signed out. ${hrsL(e ? worked(e) : 0)} today${e?.lunch ? ` after a ${e.lunch} min lunch` : ''}.`);
   } catch (err) { toast(!navigator.onLine ? 'No signal. You are not signed ' + op + ' yet. Try again when you have service.' : err.message); }
   S.clockBusy = false;
 }
@@ -433,7 +441,7 @@ function previewClock(b) {  // preview only: what the sheet script does
   if (open && mins(b.time) <= mins(open.in)) drop(); else if (open) shut(b.time);
   if (!r.ot && weekSoFar(S.me, list) >= 39.99) return { ok: false, error: "You've reached 40 hrs this week and overtime is off. Talk to the office." };
   const set = b.at ? 'set:' + nowHM() : '';
-  const e = { row: 2000 + list.length, date: b.date, job: b.job, who: S.me, in: b.time, out: '', lunch: 0, ...rateFor(S.me, b.job), note: b.note || '', flag: set };
+  const e = { row: 2000 + list.length, date: b.date, job: b.job, sub: b.sub || '', who: S.me, in: b.time, out: '', lunch: 0, ...rateFor(S.me, b.job), note: b.note || '', flag: set };
   list.push(e); return { ok: true, entry: e };
 }
 setInterval(() => document.querySelectorAll('[data-tick]').forEach(el => { el.textContent = dur(Math.max(0, mins(nowHM()) - mins(el.dataset.tick))); }), 20e3);
@@ -518,7 +526,7 @@ function laborList(kind, key) {
     <p class="sub">${fromKey(S.lmonth).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })} · ${hrsL(tot)} · ${money(cost)}</p>
     <div class="card hl">${list.map(e => { const s = split.get(e);
       return `<button class="he${needsLook(e) ? ' warn' : ''}" data-hrow="${e.row}"><span class="hd">${fmtDay(e.date, { weekday: 'short' })}<b>${+e.date.slice(8)}</b></span>
-        <span class="hm"><b>${kind === 'job' ? esc(first(e.who)) : esc(jobById(e.job)?.name || e.job)}</b><small>${time12(e.in)} – ${e.out ? time12(e.out) : 'still in'}${e.lunch ? ` · ${e.lunch}m lunch` : ''}${e.type === 'PW' ? ' · PW' : ''}${e.flag === 'auto' ? ' · auto sign-out' : ''}</small></span>
+        <span class="hm"><b>${kind === 'job' ? esc(first(e.who)) + (e.sub ? ' · ' + esc(e.sub) : '') : esc(lineName(e))}</b><small>${time12(e.in)} – ${e.out ? time12(e.out) : 'still in'}${e.lunch ? ` · ${e.lunch}m lunch` : ''}${e.type === 'PW' ? ' · PW' : ''}${e.flag === 'auto' ? ' · auto sign-out' : ''}</small></span>
         <span class="hh">${e.out ? hrs(worked(e)) : '—'}${s?.ot ? `<small>${hrs(s.ot)} OT</small>` : ''}</span></button>`; }).join('') || '<div class="empty">Nothing this month.</div>'}</div>
     <div class="btns one"><button class="btn" data-act="hadd">${PLUS}Add hours${kind === 'who' ? ' for ' + esc(first(key)) : ''}</button></div>
   </div></div>`);
@@ -527,7 +535,7 @@ function laborList(kind, key) {
 function hoursForm(e) {
   const pre = S.lsheet ? S.lsheet.split('|') : [], r = rules();
   const v = e ? { ...e, lunch: String(e.lunch || 0), rate: e.rate ? (+e.rate).toFixed(2) : '' }
-    : { who: pre[0] === 'who' || pre[0] === 'ts' ? pre[1] : '', job: pre[0] === 'job' ? pre[1] : '', date: S.hdate || today(), in: '07:00', out: '15:30', lunch: String(r.lunch), type: 'Reg', rate: '', note: '' };
+    : { who: pre[0] === 'who' || pre[0] === 'ts' ? pre[1] : '', job: pre[0] === 'job' ? pre[1] : '', sub: '', date: S.hdate || today(), in: '07:00', out: '15:30', lunch: String(r.lunch), type: 'Reg', rate: '', note: '' };
   if (!e && v.job) Object.assign(v, rateFor(v.who, v.job), { rate: String(rateFor(v.who, v.job).rate || '') });
   S.hf = { row: e?.row || null, v, del: false, busy: false, err: '', back: S.lsheet };
   drawHours();
@@ -543,6 +551,7 @@ function drawHours() {
     <div class="f2"><label class="fl">Person<select data-hf="who">${opt('', 'Pick', !v.who)}${crew.map(c => opt(c.name, c.name, c.name === v.who)).join('')}</select></label>
       <label class="fl">Date<input type="date" data-hf="date" value="${v.date}" max="${today()}"></label></div>
     <label class="fl">Job<select data-hf="job">${opt('', 'Pick a job', !v.job)}${Object.values(NONJOB).map(j => opt(j.id, j.name, j.id === v.job)).join('')}${jobs.map(j => opt(j.id, `${j.id} · ${j.name}${j.pw ? ' (PW)' : ''}`, j.id === v.job)).join('')}</select></label>
+    ${subsOf(v.job).length || v.sub ? `<label class="fl">Part of the job<select data-hf="sub">${opt('', 'None', !v.sub)}${[...new Set([...subsOf(v.job), v.sub].filter(Boolean))].map(x => opt(x, x, x === v.sub)).join('')}</select></label>` : ''}
     <div class="f2"><label class="fl">Signed in<input type="time" data-hf="in" value="${v.in}"></label>
       <label class="fl">Signed out<input type="time" data-hf="out" value="${v.out}"></label></div>
     <div class="fl">Pay<div class="seg2" role="group" aria-label="Pay type"><button data-htype="Reg" aria-pressed="${v.type !== 'PW'}">Regular</button><button data-htype="PW" aria-pressed="${v.type === 'PW'}">Prevailing wage</button></div></div>
@@ -586,7 +595,7 @@ function previewHours(b) {
 function ratesForm() {
   const r = rules(), pay = S.data.pay || {};
   S.rf = S.rf || { pay: Object.fromEntries((S.data.crew || []).map(c => [c.name, pay[c.name] ? (+pay[c.name]).toFixed(2) : ''])),
-    ...Object.fromEntries(Object.entries(r).map(([k, x]) => [k, String(x)])), err: '', busy: false };
+    ...Object.fromEntries(Object.entries(r).map(([k, x]) => [k, Array.isArray(x) ? x.join(', ') : String(x)])), err: '', busy: false };
   const f = S.rf, opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
   const money_in = (k, key, v) => `<span class="amt sm"><i>$</i><input data-rf="${k}|${esc(key)}" inputmode="decimal" value="${esc(v)}" placeholder="—" autocomplete="off"><i class="u">/hr</i></span>`;
   showSheet(`<div class="ov" data-act="rclose"><div class="sheet ed lpop" role="dialog" aria-modal="true" aria-labelledby="rH">
@@ -600,6 +609,7 @@ function ratesForm() {
       <div class="rr"><span>Overtime<small>${f.ot === 'true' ? 'Over 40 hrs in a week (Mon–Sun) is paid at 1.5×' : 'Off: nobody can go past 40 hrs a week. Crews get a heads-up near 40 and are signed out at 40.'}</small></span><div class="seg2 mini" role="group" aria-label="Overtime"><button data-rfot="1" aria-pressed="${f.ot === 'true'}">On</button><button data-rfot="0" aria-pressed="${f.ot !== 'true'}">Off</button></div></div>
       <label class="rr"><span>Unpaid lunch<small>Taken out at sign-out on shifts over ${esc(f.lunchOver)} hrs</small></span><select data-rf="lunch|">${[0, 15, 30, 45, 60].map(m => opt(String(m), m ? m + ' min' : 'None', String(m) === f.lunch)).join('')}</select></label>
       <label class="rr"><span>Auto sign-out<small>Closes forgotten clocks and flags them for you</small></span><input type="time" data-rf="close|" value="${esc(f.close)}"></label>
+      <label class="rr"><span>Shop sign-in options<small>Separate with commas. Crew pick one when they sign in to Shop.</small></span><input class="rsub" data-rf="shopSubs|" value="${esc(f.shopSubs)}" autocomplete="off"></label>
       <label class="rr"><span>Cost markup<small>Payroll taxes, workers comp. 0 = wages only</small></span><span class="amt sm"><input data-rf="burden|" inputmode="decimal" value="${esc(f.burden)}" autocomplete="off"><i class="u">%</i></span></label>
     </div>
     ${f.err ? `<p class="ferr" role="alert">${esc(f.err)}</p>` : ''}
@@ -610,7 +620,7 @@ async function ratesSave() {
   const f = S.rf, num = x => String(x || '').replace(/[$,%\s]/g, '');
   for (const [k, x] of [...Object.entries(f.pay), ['burden', f.burden]]) if (num(x) !== '' && !(+num(x) >= 0)) { f.err = 'Rates should be numbers, like 29.50.'; return ratesForm(); }
   const item = { pay: Object.fromEntries(Object.entries(f.pay).map(([k, x]) => [k, +num(x) || 0])),
-    rules: { ot: f.ot === 'true', lunch: +f.lunch || 0, lunchOver: +f.lunchOver || 5, close: f.close || '19:00', burden: +num(f.burden) || 0 } };
+    rules: { ot: f.ot === 'true', lunch: +f.lunch || 0, lunchOver: +f.lunchOver || 5, close: f.close || '19:00', burden: +num(f.burden) || 0, shopSubs: String(f.shopSubs || '').split(/\s*,\s*/).filter(Boolean) } };
   f.busy = true; ratesForm();
   try {
     const body = { u: S.key, action: 'rates', item };
@@ -645,11 +655,11 @@ function payReport(w) {
       if (!rs.length) return `<tr class="nd"><td>${dl}</td><td colspan="9">No hours</td></tr>`;
       const tot = rs.reduce((t, e) => t + worked(e), 0);
       return rs.map((e, i) => { const j = jobById(e.job) || {}, pw = e.type === 'PW';
-        return `<tr class="jr${i ? ' cont' : ''}" style="--jc:${jobColor(e.job)}">${i ? '' : `<td rowspan="${rs.length}">${dl}<small>Day total ${hm(tot)}</small></td>`}<td class="jcell"><i class="jsw"></i>${esc(j.name || e.job)}${j.nonjob ? '' : `<small>${esc(e.job)}</small>`}</td><td>${time12(e.in)}</td><td>${time12(e.out)}</td><td>${hm(spanM(e) / 60)}${e.lunch ? `<small>−${e.lunch}m lunch</small>` : ''}</td>
+        return `<tr class="jr${i ? ' cont' : ''}" style="--jc:${jobColor(e.job)}">${i ? '' : `<td rowspan="${rs.length}">${dl}<small>Day total ${hm(tot)}</small></td>`}<td class="jcell"><i class="jsw"></i>${esc(j.name || e.job)}${e.sub ? ` · ${esc(e.sub)}` : ''}${j.nonjob ? '' : `<small>${esc(e.job)}</small>`}</td><td>${time12(e.in)}</td><td>${time12(e.out)}</td><td>${hm(spanM(e) / 60)}${e.lunch ? `<small>−${e.lunch}m lunch</small>` : ''}</td>
           <td>${pw ? `<b>Yes</b><small>${usd(e.rate)}/hr</small>` : 'No'}</td><td>${esc(j.type || '–')}</td><td>${esc(stateOf(j.address) || '–')}</td><td class="ad">${pw ? esc(cleanAddr(j.address)) || '–' : '–'}</td><td class="ad">${esc(e.note || '') || '–'}${e.flag === 'auto' ? ' (auto sign-out)' : ''}</td></tr>`; }).join(''); }).join('');
-    return `<section class="prp"><div class="prh"><div><b>${esc(n)}</b><span>Timesheet · ${(S.data.pay || {})[n] ? usd(S.data.pay[n]) + '/hr regular' : 'no pay rate set'}</span></div><div class="prr"><b>${range}</b><span>MP Northwest</span></div></div>
+    return `<section class="prp"><div class="prh"><div><b>${esc(n)}</b><span>Timesheet · ${(() => { const wr = weekRateOf(n, w); return wr.rate ? usd(wr.rate) + '/hr regular' : 'no pay rate set'; })()}</span></div><div class="prr"><b>${range}</b><span>MP Northwest</span></div></div>
       <div class="prst">${stat.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
-      <div class="prk">${[...new Set(p.rows.map(e => e.job))].map(id => `<span style="--jc:${jobColor(id)}"><i class="jsw"></i>${esc(jobById(id)?.name || id)} <b>${hm(p.rows.filter(e => e.job === id).reduce((t, e) => t + worked(e), 0))}</b></span>`).join('')}</div>
+      <div class="prk">${[...new Set(p.rows.map(e => e.job + '\u0000' + (e.sub || '')))].map(k => { const [id, sub] = k.split('\u0000'); return `<span style="--jc:${jobColor(id)}"><i class="jsw"></i>${esc(lineName({ job: id, sub }))} <b>${hm(p.rows.filter(e => e.job === id && (e.sub || '') === sub).reduce((t, e) => t + worked(e), 0))}</b></span>`; }).join('')}</div>
       <div class="prw"><table class="prt prd"><thead><tr><th>Day</th><th>Job</th><th>Clock in</th><th>Clock out</th><th>Total</th><th>Prevailing</th><th>Job type</th><th>State</th><th>Address</th><th>Manager notes</th></tr></thead><tbody>${body}</tbody></table></div></section>`; };
   const T = names.reduce((t, n) => { for (const k of ['reg', 'ot', 'pw', 'brk', 'gross']) t[k] += ppl[n][k]; return t; }, { reg: 0, ot: 0, pw: 0, brk: 0, gross: 0 });
   showSheet(`<div class="ov" data-act="close"><div class="sheet ed lpop payw" role="dialog" aria-modal="true" aria-labelledby="pH">
@@ -692,7 +702,7 @@ function timesheet(who, w) {
   // One editable line. Saved lines save each change as it's made; a new line saves once it has a job.
   const line = (e, key) => { const j = jobById(e.job) || {}, open = !e.out, bad = (e.row || e.tmp) && needsLook(e), h = e.out ? worked(e) : 0, s = (e.row || e.tmp) && split.get(e);
     return `<div class="tl${bad ? ' bad' : ''}${(e.row || e.tmp) ? '' : ' new'}" style="--jc:${e.job ? jobColor(e.job) : 'var(--line)'}">
-      <label class="tlj"><span class="tlk">Job</span><select data-tl="${key}|job" aria-label="Job">${(e.row || e.tmp) ? '' : opt('', 'Pick a job', !e.job)}${Object.values(NONJOB).map(x => opt(x.id, x.name, x.id === e.job)).join('')}${jobs.map(x => opt(x.id, x.name, x.id === e.job)).join('')}</select></label>
+      <label class="tlj"><span class="tlk">Job</span><select data-tl="${key}|job" aria-label="Job">${(e.row || e.tmp) ? '' : opt('', 'Pick a job', !e.job)}${Object.values(NONJOB).map(x => opt(x.id, x.name, x.id === e.job)).join('')}${jobs.map(x => opt(x.id, x.name, x.id === e.job)).join('')}</select>${subsOf(e.job).length || e.sub ? `<select class="tls" data-tl="${key}|sub" aria-label="Part of the job">${opt('', 'Pick part', !e.sub)}${[...new Set([...subsOf(e.job), e.sub].filter(Boolean))].map(x => opt(x, x, x === e.sub)).join('')}</select>` : ''}</label>
       <label><span class="tlk">In</span><input class="tin" data-tl="${key}|in" data-tpick value="${time12(e.in)}" placeholder="7:00 AM" inputmode="${TOUCH ? 'none' : 'text'}" autocomplete="off" aria-label="Signed in" aria-haspopup="listbox"></label>
       <label><span class="tlk">Out</span><input class="tin" data-tl="${key}|out" data-tpick value="${time12(e.out)}" placeholder="${(e.row || e.tmp) && !e.out ? 'Still in' : '3:30 PM'}" inputmode="${TOUCH ? 'none' : 'text'}" autocomplete="off" aria-label="Signed out" aria-haspopup="listbox"></label>
       <label><span class="tlk">Lunch</span><select data-tl="${key}|lunch" aria-label="Unpaid lunch">${[0, 15, 30, 45, 60].map(m => opt(String(m), m ? m + 'm' : 'None', +m === (+e.lunch || 0))).join('')}</select></label>
@@ -712,7 +722,7 @@ function timesheet(who, w) {
     <div class="wk tswk"><button data-act="tsprev" aria-label="Previous week">${L}</button><b>${range}<br>${now ? '<span class="mt">This week, to date</span>' : '<button class="jt" data-act="tsnow">Back to this week</button>'}</b><button data-act="tsnext" aria-label="Next week"${now ? ' disabled' : ''}>${R}</button></div>
     ${revBar(wk, n)}
     ${look ? `<p class="hint warnh">${WARN}<span>${look} line${look > 1 ? 's need' : ' needs'} a real sign-out time. It's marked in yellow below.</span></p>` : ''}
-    <div class="payrep tsr tgw"><div class="tph"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><div><b>${esc(n)}</b><span>${pay ? usd(pay) + '/hr regular' : 'No pay rate set'} · ${now ? 'live, to date' : range}</span></div><span class="tsv" aria-live="polite">${HQ.pending ? '<span class="tsvs">Saving…</span>' : ''}</span></div>
+    <div class="payrep tsr tgw"><div class="tph"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><div><b>${esc(n)}</b><span>${now ? 'Live, to date' : range}</span></div>${(() => { const wr = weekRateOf(n, wk); return `<label class="wrt"><span>Regular rate this week${wr.mixed ? '<small>Lines had different rates</small>' : !wr.saved && wr.rate ? '<small>From Pay rates</small>' : ''}</span><span class="amt sm"><i>$</i><input data-wrate="${esc(n)}|${wk}" inputmode="decimal" value="${wr.rate ? wr.rate.toFixed(2) : ''}" placeholder="0.00" autocomplete="off" aria-label="Regular rate this week"><i class="u">/hr</i></span></label>`; })()}<span class="tsv" aria-live="polite">${HQ.pending ? '<span class="tsvs">Saving…</span>' : ''}</span></div>
       <div class="prst tgs">${stat.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
       <div class="tlh" aria-hidden="true"><span>Job</span><span>In</span><span>Out</span><span>Lunch</span><span>Total</span><span>Rate</span><span>Note</span><span></span></div>
       ${body}</div>
@@ -787,7 +797,7 @@ async function hoursPost(body) {
   if (!res.ok) throw new Error(res.error || 'Could not save.');
   return res;
 }
-const hItem = e => ({ who: e.who, job: e.job, date: e.date, in: e.in, out: e.out || '', lunch: +e.lunch || 0, type: e.type, rate: +e.rate || 0, note: e.note || '', flag: e.flag || '' });
+const hItem = e => ({ who: e.who, job: e.job, sub: e.sub || '', date: e.date, in: e.in, out: e.out || '', lunch: +e.lunch || 0, type: e.type, rate: +e.rate || 0, note: e.note || '', flag: e.flag || '' });
 // Save one line as it is now. The sheet checks the row still holds the same person and day before writing.
 function hoursPut(e) {
   e.sv ||= { who: e.who, date: e.date }; const ver = e.ver = (e.ver || 0) + 1;
@@ -807,6 +817,30 @@ function hoursDel(e) {
     if (!(__PREVIEW__ || DEMO)) for (const h of S.data.hours || []) if (h.row > e.row) h.row--;  // the sheet's rows below moved up one
   });
 }
+// A person's regular rate for one week: the rate most of that week's regular lines were saved with (what was really
+// paid then), or today's rate from Pay rates and rules when there are none yet.
+function weekRateOf(who, w) {
+  const end = addDays(w, 6), n = {};
+  for (const e of S.data.hours || []) if (e.who === who && e.date >= w && e.date <= end && e.type !== 'PW' && +e.rate > 0) n[+e.rate] = (n[+e.rate] || 0) + 1;
+  const ks = Object.keys(n).sort((a, b) => n[b] - n[a]);
+  return { rate: ks.length ? +ks[0] : +(S.data.pay || {})[who] || 0, mixed: ks.length > 1, saved: ks.length > 0 };
+}
+// Change it: every regular line that week gets the new rate (prevailing wage lines keep the job's wage).
+function weekRateSet(who, w, val) {
+  const r = Math.round(+String(val).replace(/[$,\s]/g, '') * 100) / 100;
+  if (!(r > 0 && r < 1000)) { toast('Rate should be a number, like 28.00.'); return timesheet(); }
+  const end = addDays(w, 6), lines = (S.data.hours || []).filter(e => e.who === who && e.date >= w && e.date <= end && e.type !== 'PW' && +e.rate !== r);
+  if (!lines.length) return timesheet();
+  for (const e of lines) e.rate = r;
+  unreviewLocal(who, w);
+  hqRun(async () => {
+    const body = { u: S.key, action: 'weekrate', who, week: w, rate: r };
+    const res = (__PREVIEW__ || DEMO) ? { ok: true } : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(x => x.json());
+    if (!res.ok) throw new Error(res.error || 'Could not save.');
+  });
+  toast(`${first(who)}: ${usd(r)}/hr for ${lines.length} regular line${lines.length > 1 ? 's' : ''} this week.`);
+  setTimeout(timesheet);
+}
 const lineKey = e => e.row ? String(e.row) : e.tmp;
 const findLine = key => (S.data.hours || []).find(x => lineKey(x) === String(key));
 async function tlCopy(key) {
@@ -820,11 +854,11 @@ function tlSave(key, field, val) {
   const T = S.ts, d = T.drafts.find(x => x.key === key), e = d || findLine(key);
   if (!e) return;
   if (field === 'in' || field === 'out') { const t = parseT(val); if (t === null) { toast('Type a time like 7:30 AM or 330p.'); return timesheet(); } val = t; }
-  const v = { who: e.who, job: e.job, date: e.date, in: e.in, out: e.out || '', lunch: String(e.lunch || 0), type: e.type, rate: e.rate ? String(e.rate) : '', note: e.note || '', [field]: val };
-  if (field === 'job') { const r = rateFor(v.who, v.job); v.type = r.type; v.rate = String(r.rate || ''); }
+  const v = { who: e.who, job: e.job, sub: e.sub || '', date: e.date, in: e.in, out: e.out || '', lunch: String(e.lunch || 0), type: e.type, rate: e.rate ? String(e.rate) : '', note: e.note || '', [field]: val };
+  if (field === 'job') { const r = rateFor(v.who, v.job); v.type = r.type; v.rate = String(r.rate || ''); const ss = subsOf(v.job); v.sub = ss.length === 1 ? ss[0] : ''; }
   if (d) { Object.assign(d, v); if (!d.job) return timesheet(); }
   const err = hoursCheck(v); if (err) { toast(err); return timesheet(); }
-  const same = !d && ['job', 'in', 'out', 'lunch', 'rate', 'note'].every(k => String(k === 'lunch' ? +e.lunch || 0 : k === 'rate' ? +e.rate || 0 : e[k] || '') === String(k === 'lunch' ? +v.lunch || 0 : k === 'rate' ? +v.rate || 0 : v[k] || ''));
+  const same = !d && ['job', 'sub', 'in', 'out', 'lunch', 'rate', 'note'].every(k => String(k === 'lunch' ? +e.lunch || 0 : k === 'rate' ? +e.rate || 0 : e[k] || '') === String(k === 'lunch' ? +v.lunch || 0 : k === 'rate' ? +v.rate || 0 : v[k] || ''));
   if (same) return;  // nothing changed (the time list and the box both report the same pick)
   const flag = field === 'out' || field === 'in' ? '' : (e.flag || '');
   let line = e;
@@ -1249,7 +1283,7 @@ function previewWrite(b) {  // preview only: apply the change to the sample data
 /* ---------- editing jobs and scope (same "Can edit" people) ---------- */
 const STATUSES = ['Not Started', 'In Progress', 'Complete'];
 const JOB_FIELDS = [['name', 'Job name'], ['gc', 'GC'], ['address', 'Address', 'area'], ['type', 'Type', 'list', ['Commercial', 'Interior', 'Exterior', 'Interior + Exterior', 'Industrial']],
-  ['status', 'Status', 'select', STATUSES], ['start', 'Start date', 'date'], ['rate', 'Prevailing wage ($/hr)', 'num'], ['crewNotes', 'Notes for the crew', 'area'],
+  ['status', 'Status', 'select', STATUSES], ['start', 'Start date', 'date'], ['rate', 'Prevailing wage ($/hr)', 'num'], ['subs', 'Sub-jobs (optional)', 'subs'], ['crewNotes', 'Notes for the crew', 'area'],
   ['@', 'Site & contacts'], ['contact', 'Site contact', 'area'], ['phone', 'Phone', 'tel'], ['email', 'Email', 'area'], ['access', 'Site access', 'area']];
 const SCOPE_FIELDS = [['area', 'Area', 'list'], ['scope', 'Scope'], ['product', 'Product'], ['color', 'Color'], ['sheen', 'Sheen', 'list', ['Flat', 'Matte', 'Eggshell', 'Satin', 'Semi-Gloss', 'Gloss']],
   ['coats', 'Coats', 'num'], ['sqft', 'Coverage'], ['gallons', 'Qty']];
@@ -1257,9 +1291,9 @@ const nextJobId = () => { const n = (S.data?.jobs || []).map(j => +(j.id.match(/
 function jobForm(j) {  // j: a job to edit, or null for a new one
   const s = j?.site || {};
   S.form = { kind: 'job', row: j?.row || null, expect: j ? { id: j.id } : null, del: false, busy: false, err: '',
-    v: j ? { id: j.id, name: j.name, gc: j.gc, address: j.address, type: j.type, status: j.status, start: j.start || '', rate: j.pw?.rate ?? '', crewNotes: j.crewNotes || '',
+    v: j ? { id: j.id, name: j.name, gc: j.gc, address: j.address, type: j.type, status: j.status, start: j.start || '', rate: j.pw?.rate ?? '', subs: (j.subs || []).join(', '), crewNotes: j.crewNotes || '',
       contact: s.contact || '', phone: s.phone || '', email: s.email || '', access: s.access || '' }
-      : { id: '', name: '', gc: '', address: '', type: '', status: 'Not Started', start: '', rate: '', crewNotes: '', contact: '', phone: '', email: '', access: '' } };
+      : { id: '', name: '', gc: '', address: '', type: '', status: 'Not Started', start: '', rate: '', subs: '', crewNotes: '', contact: '', phone: '', email: '', access: '' } };
   drawForm();
 }
 function scopeForm(j, i) {  // i: index into j.scope, or -1 for a new line
@@ -1279,6 +1313,7 @@ function drawForm() {
     const input = type === 'select' ? `<select data-ff="${k}">${opts.map(o => `<option${o === v[k] ? ' selected' : ''}>${o}</option>`).join('')}</select>`
       : type === 'area' ? `<textarea data-ff="${k}" rows="2">${val}</textarea>`
       : `<input data-ff="${k}" value="${val}" ${type === 'date' ? 'type="date"' : type === 'num' ? 'inputmode="decimal"' : type === 'tel' ? 'type="tel"' : 'type="text"'}${list ? ` list="dl-${k}"` : ''} autocomplete="off">${list ? `<datalist id="dl-${k}">${list.map(o => `<option value="${esc(o)}">`).join('')}</datalist>` : ''}`;
+    if (type === 'subs') return `<label class="fl">${label}<input data-ff="${k}" value="${val}" type="text" placeholder="Like: Regular, T&M" autocomplete="off"><small class="fh">Separate with commas. The crew picks one when they sign in to this job.</small></label>`;
     return `<label class="fl">${label}${k === 'id' ? input.replace('autocomplete="off"', `autocomplete="off" autocapitalize="characters" placeholder="e.g. ${nextJobId()}"`) : input}</label>`;
   };
   const pairs = isJob ? (f.row ? JOB_FIELDS : [['id', 'Job number']].concat(JOB_FIELDS)) : SCOPE_FIELDS;
@@ -1326,7 +1361,7 @@ function previewForm(b) {  // preview only: apply the change to the sample data 
   if (b.action === 'job') {
     let j = jobs.find(x => x.id === (b.expect?.id || it.id));
     if (!j) { j = { id: it.id, scope: [], row: jobs.length + 2 }; jobs.push(j); }
-    Object.assign(j, { name: it.name, gc: it.gc, address: it.address, type: it.type, status: it.status, start: it.start, crewNotes: it.crewNotes, color: j.color || (() => { const used = jobs.filter(x => x !== j && !/^complete/i.test(x.status || '')).map(x => x.color); return PALETTE.find(c => !used.includes(c)) || PALETTE[jobs.length % PALETTE.length]; })(), pw: +it.rate > 0 ? { rate: +it.rate } : null,
+    Object.assign(j, { name: it.name, gc: it.gc, address: it.address, type: it.type, status: it.status, start: it.start, crewNotes: it.crewNotes, subs: String(it.subs || '').split(/\s*,\s*/).filter(Boolean), color: j.color || (() => { const used = jobs.filter(x => x !== j && !/^complete/i.test(x.status || '')).map(x => x.color); return PALETTE.find(c => !used.includes(c)) || PALETTE[jobs.length % PALETTE.length]; })(), pw: +it.rate > 0 ? { rate: +it.rate } : null,
       site: Object.fromEntries(['contact', 'phone', 'email', 'access'].filter(k => it[k]).map(k => [k, it[k]])) });
     return { ok: true };
   }
@@ -1895,10 +1930,11 @@ document.addEventListener('click', e => {
   if (d.clock) { const [op, jb] = d.clock.split('|'); return clock(op, jb); }
   if (d.csign !== undefined) { S.sf = null; return signSheet('in', d.csign); }
   if (d.act === 'cswitch') { S.sf = null; return signSheet('switch'); }
-  if (d.pickjob) { S.sf.job = d.pickjob; return signSheet(S.sf.mode); }
+  if (d.pickjob) { if (S.sf.job !== d.pickjob) S.sf.sub = ''; S.sf.job = d.pickjob; const one = subsOf(d.pickjob); if (one.length === 1) S.sf.sub = one[0]; return signSheet(S.sf.mode); }
+  if (d.picksub !== undefined && S.sf) { S.sf.sub = d.picksub; return signSheet(S.sf.mode); }
   if (d.act === 'sclose2') { S.sf = null; return closeSheet(); }
   if (d.act === 'cnow') { S.sf.at = ''; return signSheet(S.sf.mode); }
-  if (d.act === 'csave') { const f = S.sf; if (!f?.job) return; f.busy = true; signSheet(f.mode); return clock('in', f.job, f.note.trim(), f.at && f.at < nowHM() ? f.at : '').finally(() => { if (S.sf) { S.sf.busy = false; signSheet(S.sf.mode); } }); }
+  if (d.act === 'csave') { const f = S.sf; if (!f?.job) return; f.busy = true; signSheet(f.mode); return clock('in', f.job, f.note.trim(), f.at && f.at < nowHM() ? f.at : '', f.sub).finally(() => { if (S.sf) { S.sf.busy = false; signSheet(S.sf.mode); } }); }
   if (d.hrow) { if (!$('#sheet .ov') || !S.lsheet) S.lsheet = null; const e = hoursAll().find(x => x.row === +d.hrow); return e && canEdit() ? hoursForm(e) : undefined; }
   if (d.tsfix) { const i = d.tsfix.lastIndexOf('|'); S.ts = { jump: true }; return timesheet(d.tsfix.slice(0, i), mondayOf(d.tsfix.slice(i + 1))); }
   if (d.tsp) { const mm = S.lmonth.slice(0, 7), ds = (S.data.hours || []).filter(e => e.who === d.tsp && e.date.startsWith(mm)).map(e => e.date).sort(); S.ts = null; return timesheet(d.tsp, mondayOf(ds.length ? ds[ds.length - 1] : today())); }
@@ -2001,7 +2037,9 @@ const fField = e => { const el = e.target.closest('[data-ff]'); if (!el || !S.fo
 document.addEventListener('input', fField);
 const hField = e => { const el = e.target.closest('[data-hf]'); if (!el || !S.hf) return; const k = el.dataset.hf, v = S.hf.v; v[k] = el.value; S.hf.del = false; S.hf.err = '';
   if (k === 'job' || k === 'who') { const r = rateFor(v.who, v.job); v.type = r.type; v.rate = r.rate ? String(r.rate) : v.rate; }
+  if (k === 'job') { const ss = subsOf(v.job); v.sub = ss.length === 1 ? ss[0] : ''; }
   if (e.type === 'change' || k === 'job' || k === 'who') { const pos = el.selectionStart; drawHours(); const n = $(`[data-hf="${k}"]`); if (n && e.type === 'input' && n.setSelectionRange && pos != null) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } } };
+document.addEventListener('change', e => { const el = e.target.closest('[data-wrate]'); if (!el || !S.ts) return; const [who, w] = el.dataset.wrate.split('|'); weekRateSet(who, w, el.value); });
 document.addEventListener('change', e => { const el = e.target.closest('[data-tl]'); if (!el || !S.ts || S.ts.drawing || !el.isConnected) return; const [k, f] = el.dataset.tl.split('|'); tlSave(k, f, el.value); });
 document.addEventListener('input', e => { if (!S.sf) return; if (e.target.matches('[data-sn]')) S.sf.note = e.target.value; else if (e.target.matches('[data-sq2]')) { S.sf.q = e.target.value; const pos = e.target.selectionStart; signSheet(S.sf.mode); const q = $('[data-sq2]'); q.focus(); q.setSelectionRange(pos, pos); } });
 document.addEventListener('change', e => { const el = e.target.closest?.('[data-tpick=sign]'); if (!el || !S.sf) return; const t = parseT(el.value); if (!t || t > nowHM() || t < (el.dataset.tmin || '04:00')) { toast(t > nowHM() ? "Can't sign in for a time that hasn't happened yet." : 'Type a time like 7:00 AM or 7a.'); } else S.sf.at = t; signSheet(S.sf.mode); });
