@@ -38,13 +38,13 @@
   }, THEME_RULES = [];
   function applyTheme(mode) {
     if (!THEME_RULES.length) for (let sh of document.styleSheets) {
-      let rules;
+      let rules2;
       try {
-        rules = sh.cssRules;
+        rules2 = sh.cssRules;
       } catch {
         continue;
       }
-      for (let r of rules) r.media && /prefers-color-scheme/.test(r.media.mediaText) && THEME_RULES.push([r, r.media.mediaText, /dark/.test(r.media.mediaText) ? "dark" : "light"]);
+      for (let r of rules2) r.media && /prefers-color-scheme/.test(r.media.mediaText) && THEME_RULES.push([r, r.media.mediaText, /dark/.test(r.media.mediaText) ? "dark" : "light"]);
     }
     let forced = mode === "dark" || mode === "light";
     for (let [r, orig, kind] of THEME_RULES) r.media.mediaText = forced ? kind === mode ? "all" : "not all" : orig;
@@ -69,7 +69,7 @@
       DESK_MAP.loading = !1;
     }));
   }
-  var SPOTS = { today: { x: "55%", y: 100, k: 2.6, few: 1 }, bar: { x: "40%", y: 30, k: 2.6, adams: "b", few: 1 }, job: { x: "47%", y: 24, k: 2.6, adams: "b", few: 1 }, splash: { x: "50%", y: () => Math.round(innerHeight * 0.5), k: 2.6, few: 1 }, link: { x: "47%", y: () => Math.round(Math.max(510, innerHeight * 0.64)), k: 2.6 } }, TOPO = (spot) => {
+  var SPOTS = { lab: { x: "46%", y: 30, k: 2.6, adams: "b", few: 1 }, today: { x: "55%", y: 100, k: 2.6, few: 1 }, bar: { x: "40%", y: 30, k: 2.6, adams: "b", few: 1 }, job: { x: "47%", y: 24, k: 2.6, adams: "b", few: 1 }, splash: { x: "50%", y: () => Math.round(innerHeight * 0.5), k: 2.6, few: 1 }, link: { x: "47%", y: () => Math.round(Math.max(510, innerHeight * 0.64)), k: 2.6 } }, TOPO = (spot) => {
     let { x, k, adams = "a", few } = SPOTS[spot], y = typeof SPOTS[spot].y == "function" ? SPOTS[spot].y() : SPOTS[spot].y, G = "#9cc4a8", W = "#eef2ee", wide = desk() && spot !== "link" && DESK_MAP.ok;
     if (spot === "splash") {
       let b = wide ? [-440, 420, -200, 210] : [-115, 100, -90, 120], sw2 = innerWidth, sh = innerHeight;
@@ -114,6 +114,43 @@
     };
     return walk(d);
   }
+  function demoLabor(d) {
+    let t = today(), wd0 = fromKey(t).getDay(), me = d.demoUser;
+    if (wd0 % 6 && !d.schedule.some((r) => r.date === t && r.crew.includes(me)) && d.schedule.push({ date: t, job: "D-101", crew: [me, "Sam Ortiz"], start: "07:00", notes: "", row: 999 }), d.hours || !d.pay) return;
+    let seed = 7, rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, pick = (a) => a[Math.floor(rnd() * a.length)], pw = Object.fromEntries(d.jobs.map((j) => [j.id, j.pw?.rate || 0])), people = Object.keys(d.pay), out = [], hmS = (m) => pad(Math.floor(m / 60)) + ":" + pad(m % 60), row = 2, forgot = !1, add = (date, who, job, a, b, flag, lunch) => out.push({
+      row: row++,
+      date,
+      job,
+      who,
+      in: hmS(a),
+      out: b ? hmS(b) : "",
+      lunch: b && (lunch ?? b - a > 300) ? 30 : 0,
+      type: pw[job] ? "PW" : "Reg",
+      rate: pw[job] || d.pay[who],
+      note: "",
+      flag: flag || ""
+    });
+    for (let n = 63; n >= 1; n--) {
+      let date = addDays(t, -n), wd = fromKey(date).getDay();
+      if (wd % 6)
+        for (let who of people) {
+          if (rnd() < 0.12) continue;
+          let job = pick(n > 21 ? ["D-098", "D-098", "D-101", "D-103"] : ["D-101", "D-102", "D-103", "D-103"]), st = (job === "D-102" ? 390 : 420) + Math.floor(rnd() * 14) - 8, stop = st + pick(wd === 5 ? [450, 480, 600, 630] : [510, 510, 525, 540, 495, 570, 600]) + Math.floor(rnd() * 12) - 6;
+          if (!forgot && who === people[people.length - 1] && n <= 7 && n >= 2) {
+            forgot = !0, add(date, who, job, st, 19 * 60, "auto");
+            continue;
+          }
+          if (rnd() < 0.22) {
+            let mid = st + pick([150, 180, 210, 240]), other = pick(["D-101", "D-102", "D-103"].filter((x) => x !== job));
+            add(date, who, job, st, mid, "", !1), add(date, who, other, mid + 20, stop + 20, "", !0);
+            continue;
+          }
+          add(date, who, job, st, stop);
+        }
+    }
+    let now = (/* @__PURE__ */ new Date()).getHours() * 60 + (/* @__PURE__ */ new Date()).getMinutes();
+    wd0 % 6 && now > 430 && now < 19 * 60 && people.filter((p) => p !== me).forEach((who, i) => add(t, who, i ? "D-103" : "D-101", 415 + i * 17, 0)), d.hours = out;
+  }
   async function load(manual) {
     if (!S.key) return render();
     if (DEMO && S.data) {
@@ -125,7 +162,7 @@
       let r = await fetch(DEMO ? "demo.json" : PREVIEW ? DATA_URL : DATA_URL + "?u=" + encodeURIComponent(S.key), { cache: "no-store" });
       if (!r.ok) throw new Error("http");
       let d = await r.json();
-      DEMO && (d = demoDates(d)), DEMO && (d.me = d.demoUser, d.canEdit = !0), S.offline = !1, d.me ? (S.bad = !1, S.me = d.me, fresh = trackChanges(S.data, d), S.data = d, store.set("me", d.me), store.set("data", d)) : (S.bad = !0, S.me = S.data = null, store.set("me", null), store.set("data", null));
+      DEMO && (d = demoDates(d), demoLabor(d)), DEMO && (d.me = d.demoUser, d.canEdit = !/[?&]crew\b/.test(location.search), d.canEdit || (d.myHours = (d.hours || []).filter((h) => h.who === d.me).map(({ rate, ...h }) => h), delete d.hours, delete d.pay)), S.offline = !1, d.me ? (S.bad = !1, S.me = d.me, fresh = trackChanges(S.data, d), S.data = d, store.set("me", d.me), store.set("data", d)) : (S.bad = !0, S.me = S.data = null, store.set("me", null), store.set("data", null));
     } catch {
       S.offline = !0;
     }
@@ -149,6 +186,7 @@
     ${wxLine(j, r.date)}
     ${pwStrip(j)}
     ${small ? "" : `<div class="btns">${j.address ? `<a class="btn go" href="${mapsUrl(j.address)}" target="_blank" rel="noopener">${NAV}Navigate</a>` : "<span></span>"}<button class="btn" data-job="${j.id}">${INFO}Job info</button></div>`}
+    ${r.date === today() && r.crew.includes(S.me) ? clockRow(r) : ""}
     ${others.length ? `<div class="with">With ${crewChips(others)}</div>` : ""}
     ${r.notes ? `<div class="note">${WARN}<span>${esc(r.notes)}</span></div>` : ""}
     ${small ? `<div class="btns" style="grid-template-columns:1fr"><button class="btn" data-job="${j.id}">${INFO}Job info</button></div>` : ""}
@@ -246,6 +284,617 @@
     return list.length ? `<div class="sec">Daily reports</div><div class="card rpls">${list.map((x) => `<button class="rpi" data-rpview="${x.job}|${x.date}"><span class="d">${fmtDay(x.date, { weekday: "short", month: "short", day: "numeric" })}<small>${esc(first(x.by))}</small></span>
     <span class="s">${esc(x.notes || (x.progress || []).map((p) => p.scope).join(", "))}</span>${x.issues?.length ? `<span class="tag tbd">${esc(x.issues[0])}${x.issues.length > 1 ? " +" + (x.issues.length - 1) : ""}</span>` : ""}</button>`).join("")}</div>` : "";
   }
+  var CLOCK = I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 18), RULES0 = { ot: !0, lunch: 30, lunchOver: 5, close: "19:00", burden: 0 }, rules = () => ({ ...RULES0, ...S.data?.laborRules || {} }), hoursAll = () => canEdit() ? S.data?.hours || [] : S.data?.myHours || [], mins = (t) => {
+    let [h, m] = String(t || "").split(":").map(Number);
+    return (h || 0) * 60 + (m || 0);
+  }, nowHM = () => {
+    let d = /* @__PURE__ */ new Date();
+    return pad(d.getHours()) + ":" + pad(d.getMinutes());
+  }, spanM = (e) => Math.max(0, (e.out ? mins(e.out) : mins(nowHM())) - mins(e.in)), worked = (e) => e.out ? Math.max(0, spanM(e) - (+e.lunch || 0)) / 60 : 0, hrs = (h) => String(Math.round(h * 10) / 10);
+  var hrsL = (h) => hrs(h) + (Math.abs(h - 1) < 1e-3 ? " hr" : " hrs"), dur = (m) => (m >= 60 ? Math.floor(m / 60) + "h " : "") + m % 60 + "m", money0 = (n) => "$" + Math.round(+n || 0).toLocaleString("en-US"), myOpen = () => hoursAll().find((e) => e.who === S.me && !e.out && e.date === today()), rateFor = (who, job) => {
+    let j = jobById(job);
+    return j?.pw ? { type: "PW", rate: j.pw.rate } : { type: "Reg", rate: +(S.data?.pay || {})[who] || 0 };
+  };
+  function otSplit(list) {
+    var _a;
+    let on = rules().ot, out = /* @__PURE__ */ new Map(), by = {};
+    for (let e of list) e.out && (by[_a = e.who] || (by[_a] = [])).push(e);
+    for (let k in by) {
+      let wk = "", wkReg = 0;
+      for (let e of by[k].sort((a, b) => a.date.localeCompare(b.date) || mins(a.in) - mins(b.in))) {
+        let h = worked(e), w = mondayOf(e.date);
+        w !== wk && (wk = w, wkReg = 0);
+        let reg = on ? Math.min(h, Math.max(0, 40 - wkReg)) : h;
+        wkReg += reg, out.set(e, { reg, ot: h - reg });
+      }
+    }
+    return out;
+  }
+  var costOf = (e, s) => s ? (s.reg + s.ot * 1.5) * (+e.rate || 0) * (1 + (+rules().burden || 0) / 100) : 0, needsLook = (e) => e.flag === "auto" || !e.out && e.date < today();
+  function weekSoFar(who, list = hoursAll(), d = today()) {
+    let w = mondayOf(d), end = addDays(w, 6);
+    return list.filter((e) => e.who === who && e.date >= w && e.date <= end).reduce((t, e) => t + (e.out ? worked(e) : e.date === today() ? spanM(e) / 60 : 0), 0);
+  }
+  function capAt(e, list = hoursAll()) {
+    let r = rules();
+    if (r.ot) return "";
+    let w = mondayOf(e.date), end = addDays(w, 6), mine = list.filter((h) => h.who === e.who && h.out && h !== e), left = 2400 - mine.filter((h) => h.date >= w && h.date <= end).reduce((t, h) => t + worked(h) * 60, 0);
+    if (left <= 0) return e.in;
+    let day = mine.filter((h) => h.date === e.date), m = mins(e.in) + left;
+    return !day.some((h) => +h.lunch > 0) && day.reduce((n, h) => n + spanM(h), 0) + left > r.lunchOver * 60 && (m += r.lunch), m >= 1440 ? "" : pad(Math.floor(m / 60)) + ":" + pad(Math.round(m % 60));
+  }
+  var hmLeft = (h) => {
+    let m = Math.max(0, Math.round(h * 60));
+    return (m >= 60 ? Math.floor(m / 60) + "h " : "") + m % 60 + "m";
+  };
+  function clockRow(r) {
+    let first2 = mineOn(today()).find((x) => x.job);
+    if (r && first2 && first2.job !== r.job) return "";
+    let def = r?.job || "", all = hoursAll().filter((e) => e.who === S.me && e.date === today()), open2 = all.find((e) => !e.out), done = all.filter((e) => e.out), capOn = !rules().ot, wkH = capOn ? weekSoFar(S.me) : 0, full = capOn && !open2 && wkH >= 39.99;
+    if (open2) {
+      let here = !def || open2.job === def, cap = capOn && capAt(open2), past = cap && nowHM() >= cap, capw = cap && mins(cap) - mins(nowHM()) <= 240 ? `<p class="capw">${WARN}<span>${past ? `<b>You've reached 40 hrs this week.</b> Overtime is off. You're signed out at ${time12(cap)}.` : `Overtime is off. At 40 hrs this week you'll be signed out automatically, at <b>${time12(cap)}</b>.`}</span></p>` : "";
+      return `<div class="clk on"><i class="cdot" aria-hidden="true"></i><span><b>On the clock${here ? "" : " at " + esc(jobById(open2.job)?.name || open2.job)}</b><small>Since ${time12(open2.in)} \xB7 <span data-tick="${open2.in}">${dur(spanM(open2))}</span></small></span>
+      ${capw}${all.length > 1 ? dayRecap(all) : ""}<span class="cbtns"><button class="cbtn ghost" data-act="cswitch">Switch job</button><button class="cbtn${S.outArm ? " arm" : ""}" data-clock="out|${open2.job}">${S.outArm ? "Tap to confirm" : "Sign out"}</button></span></div>`;
+    }
+    if (done.length) {
+      let h = done.reduce((t, e) => t + worked(e), 0), l = done.reduce((t, e) => t + (+e.lunch || 0), 0);
+      return `<div class="clk done">${CLOCK}<span><b>Signed out \xB7 ${hrsL(h)}</b><small>${time12(done[0].in)} \u2013 ${time12(done[done.length - 1].out)}${l ? ` \xB7 ${l} min unpaid lunch` : ""}</small></span>
+      ${full ? "" : `<button class="cbtn ghost" data-csign="${esc(def)}">Sign in again</button>`}${full ? capFull() : ""}${dayRecap(done)}</div>`;
+    }
+    return full ? `<div class="clk cap">${WARN}<span><b>40 hrs reached this week</b><small>Overtime is off, so you can't sign in again until Monday. Talk to the office if you need more hours.</small></span></div>` : `<button class="clk go" data-csign="${esc(def)}">${CLOCK}<span><b>Sign in</b><small>${capOn && wkH >= 32 ? `${hmLeft(40 - wkH)} left this week before 40 hrs` : def ? "Check the job, then start your clock" : "Pick the job you are at"}</small></span><em>${time12(nowHM())}</em></button>`;
+  }
+  var capFull = () => `<p class="capw">${WARN}<span><b>40 hrs reached this week.</b> Overtime is off, so you can't sign in again until Monday.</span></p>`;
+  function dayRecap(list) {
+    return `<ol class="crec">${list.slice().sort((a, b) => mins(a.in) - mins(b.in)).map((e) => `<li style="--jc:${jobColor(e.job)}"><i class="jsw"></i><span><b>${esc(jobById(e.job)?.name || e.job)}</b><small>${time12(e.in)} \u2013 ${e.out ? time12(e.out) : "now"}${e.lunch ? ` \xB7 ${e.lunch}m lunch` : ""}</small></span><em>${e.out ? hm(worked(e)) : `<span data-tick="${e.in}">${dur(spanM(e))}</span>`}</em></li>`).join("")}</ol>`;
+  }
+  function signSheet(mode, def) {
+    let open2 = myOpen(), sched = mineOn(today()).filter((x) => x.job).map((x) => x.job), f = S.sf = S.sf && S.sf.mode === mode ? S.sf : { mode, job: mode === "switch" ? "" : def || sched[0] || "", note: "", q: "", at: "", busy: !1 }, jobs = (S.data.jobs || []).filter((j2) => j2.status !== "Complete" || sched.includes(j2.id) || j2.id === f.job), q = f.q.trim().toLowerCase(), hit = (j2) => !q || [j2.name, j2.id, j2.address, j2.gc].some((x) => String(x || "").toLowerCase().includes(q)), mineJ = jobs.filter((j2) => sched.includes(j2.id) && j2.id !== open2?.job), others = jobs.filter((j2) => !sched.includes(j2.id) && j2.id !== open2?.job && hit(j2)).sort((a, b) => (a.status === "In Progress" ? 0 : 1) - (b.status === "In Progress" ? 0 : 1) || a.name.localeCompare(b.name)), opt = (j2) => `<button class="sjo" role="radio" aria-checked="${j2.id === f.job}" data-pickjob="${esc(j2.id)}" style="--jc:${jobColor(j2.id)}"><i class="sjr"></i><span><b>${esc(j2.name)}</b><small>${[city(j2.address), j2.gc].filter(Boolean).map(esc).join(" \xB7 ")}</small></span>${j2.pw ? '<span class="pill pwp">PW</span>' : ""}</button>`, j = jobById(f.job), now = nowHM(), at = f.at && f.at < now ? f.at : "", t = time12(at || now), late = at && mins(now) - mins(at) > 0, min = mode === "switch" && open2 ? open2.in : "04:00";
+    showSheet(`<div class="ov" data-act="sclose2"><div class="sheet ed sgn" role="dialog" aria-modal="true" aria-labelledby="sgH">
+    <div class="sh"><h2 id="sgH">${mode === "switch" ? "Switch job" : "Sign in"}</h2><button class="done" data-act="sclose2">Cancel</button></div>
+    ${mode === "switch" && open2 ? `<p class="sgnow">${CLOCK}<span>You'll be signed out of <b>${esc(jobById(open2.job)?.name || open2.job)}</b> at ${t} and signed in to the job you pick.</span></p>` : ""}
+    ${mineJ.length ? `<div class="sec sgs">${mode === "switch" ? "Also on your schedule today" : "On your schedule today"}</div><div class="sjl" role="radiogroup" aria-label="Scheduled jobs">${mineJ.map(opt).join("")}</div>` : ""}
+    <div class="sec sgs">${mineJ.length ? "Somewhere else?" : "Which job are you at?"}</div>
+    ${jobs.length > 6 ? `<label class="sgq">${SEARCH}<input data-sq2 value="${esc(f.q)}" placeholder="Search jobs" autocomplete="off" aria-label="Search jobs"></label>` : ""}
+    <div class="sjl" role="radiogroup" aria-label="Other jobs">${others.map(opt).join("") || '<p class="empty">No other jobs match.</p>'}</div>
+    <div class="f2"><label class="fl">${mode === "switch" ? "Switched at" : "Started at"}<input class="tin sgt" data-tpick="sign" data-tmin="${min}" data-tmax="${now}" value="${t}" inputmode="${TOUCH ? "none" : "text"}" autocomplete="off" aria-haspopup="listbox"></label>
+      <div class="sgtn">${at ? `<b>${Math.round(mins(now) - mins(at))} min earlier than now.</b> The office sees you set it.<button class="sgnw" data-act="cnow">Use now</button>` : "Started earlier and forgot to tap? Change the time."}</div></div>
+    ${(() => {
+      if (rules().ot) return "";
+      let left = 40 - weekSoFar(S.me);
+      return left < 10 ? `<p class="hint warnh">${WARN}<span>You have <b>${hmLeft(left)}</b> left this week before 40 hrs. Overtime is off, so the app signs you out when you reach 40.</span></p>` : "";
+    })()}
+    <label class="fl">Note for the office (optional)<input data-sn value="${esc(f.note)}" placeholder="Like: GC moved us to the Camas job" autocomplete="off" maxlength="200"></label>
+    <div class="sgsum">${j ? `<span style="--jc:${jobColor(j.id)}"><i class="jsw"></i><b>${esc(j.name)}</b></span><small>${j.pw ? "Prevailing wage job" : "Regular pay"} \xB7 ${t}${late ? " (set by you)" : ""}${sched.length && !sched.includes(j.id) ? " \xB7 not on your schedule" : ""}</small>` : "<small>Pick a job above.</small>"}</div>
+    <div class="btns one"><button class="btn go" data-act="csave"${!j || f.busy ? " disabled" : ""}>${f.busy ? "Saving\u2026" : mode === "switch" ? `Switch at ${t}` : `Sign in at ${t}`}</button></div>
+  </div></div>`);
+  }
+  async function clock(op, job, note, at) {
+    if (S.clockBusy) return;
+    let sw2 = op === "in" && myOpen();
+    if (op === "out" && S.outArm !== job)
+      return S.outArm = job, clearTimeout(S.outArmT), S.outArmT = setTimeout(() => {
+        S.outArm = null, render();
+      }, 3500), buzz(), render();
+    S.outArm = null, S.clockBusy = !0;
+    let body = { u: S.key, action: "clock", op, job, date: today(), time: at || nowHM(), at: at || "", note: note || "" };
+    try {
+      let res = DEMO ? previewClock(body) : await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
+      if (!res.ok) throw new Error(res.error || "Could not save.");
+      DEMO ? render() : await load(), buzz();
+      let e = res.entry;
+      S.sf = null, $("#sheet .sgn") && closeSheet(), toast(res.removed && op === "out" ? "Signed out right away, so that sign-in was removed." : e?.flag === "cap40" ? `Signed out at 40 hrs, ${time12(e.out)}. Overtime is off.` : op === "in" ? `${sw2 ? "Switched to " + (jobById(job)?.name || job) : "Signed in"} at ${time12(body.time)}.` : `Signed out. ${hrsL(e ? worked(e) : 0)} today${e?.lunch ? ` after a ${e.lunch} min lunch` : ""}.`);
+    } catch (err) {
+      toast(navigator.onLine ? err.message : "No signal. You are not signed " + op + " yet. Try again when you have service.");
+    }
+    S.clockBusy = !1;
+  }
+  function previewClock(b) {
+    var _a, _b;
+    let list = (_a = S.data)[_b = canEdit() ? "hours" : "myHours"] || (_a[_b] = []), r = rules(), close = (e2, t) => {
+      e2.out = t, e2.lunch = 0;
+      let day = list.filter((h) => h.who === e2.who && h.date === e2.date && h.out && h !== e2);
+      return day.reduce((n, h) => n + spanM(h), spanM(e2)) > r.lunchOver * 60 && !day.some((h) => h.lunch > 0) && (e2.lunch = r.lunch), e2;
+    }, open2 = list.find((e2) => e2.who === S.me && !e2.out && e2.date === b.date), cap = open2 && !r.ot && capAt(open2, list), shut = (t) => cap && t > cap ? (close(open2, cap), open2.flag = "cap40", open2) : close(open2, t), drop = () => (list.splice(list.indexOf(open2), 1), { ok: !0, removed: !0 });
+    if (b.op === "out")
+      return open2 ? mins(b.time) <= mins(open2.in) ? drop() : { ok: !0, entry: shut(b.time) } : { ok: !1, error: "You are not signed in." };
+    if (open2 && mins(b.time) <= mins(open2.in) ? drop() : open2 && shut(b.time), !r.ot && weekSoFar(S.me, list) >= 39.99) return { ok: !1, error: "You've reached 40 hrs this week and overtime is off. Talk to the office." };
+    let set = b.at ? "set:" + nowHM() : "", e = { row: 2e3 + list.length, date: b.date, job: b.job, who: S.me, in: b.time, out: "", lunch: 0, ...rateFor(S.me, b.job), note: b.note || "", flag: set };
+    return list.push(e), { ok: !0, entry: e };
+  }
+  setInterval(() => document.querySelectorAll("[data-tick]").forEach((el) => {
+    el.textContent = dur(Math.max(0, mins(nowHM()) - mins(el.dataset.tick)));
+  }), 2e4);
+  var C_REG = "#2f7be0", C_PW = "#22a861";
+  function laborScreen() {
+    var _a, _b;
+    let m0 = S.lmonth || (S.lmonth = today().slice(0, 8) + "01"), mm = m0.slice(0, 7), all = S.data.hours || [], split = otSplit(all), list = all.filter((e) => e.date.startsWith(mm)), t = { Reg: { h: 0, c: 0 }, PW: { h: 0, c: 0 } }, jobs = {}, ppl = {}, ot = 0;
+    for (let e of list) {
+      let s = split.get(e), h = worked(e), c = costOf(e, s), k = e.type === "PW" ? "PW" : "Reg";
+      t[k].h += h, t[k].c += c, ot += s?.ot || 0;
+      let J = jobs[_a = e.job] || (jobs[_a] = { h: 0, c: 0 });
+      J.h += h, J.c += c;
+      let P = ppl[_b = e.who] || (ppl[_b] = { h: 0, c: 0, ot: 0, pw: 0 });
+      P.h += h, P.c += c, P.ot += s?.ot || 0, k === "PW" && (P.pw += h);
+    }
+    let H = t.Reg.h + t.PW.h, Ct = t.Reg.c + t.PW.c, fix = all.filter(needsLook), live = all.filter((e) => !e.out && e.date === today()), wk0 = mondayOf(today()), near = [...new Set(all.filter((e) => e.date >= wk0).map((e) => e.who))].map((n) => [n, weekSoFar(n, all)]).filter((x) => x[1] >= 32).sort((a, b) => b[1] - a[1]), nearTxt = (h) => h >= 40 ? rules().ot ? `+${hm(h - 40)} OT` : "40 reached" : `${hm(40 - h)} left`, thisMonth = mm === today().slice(0, 7), mName = fromKey(m0).toLocaleDateString("en-US", { month: "long" }), mon0 = mondayOf(m0), weeks = [];
+    for (let w = mon0; w.slice(0, 7) <= mm; w = addDays(w, 7)) w <= today() && weeks.push(w);
+    let payList = `<div class="card">${weeks.length ? weeks.slice().reverse().map((w) => {
+      let end = addDays(w, 6), ready = addDays(w, 7);
+      return `<button class="lr" data-tsweek="${w}"><span class="ln">${CLIP}<span>${fmtDay(w, { month: "short", day: "numeric" })} \u2013 ${fmtDay(end, { month: "short", day: "numeric" })}<small>${ready <= today() ? "Ready " + fmtDay(ready, { weekday: "short", month: "short", day: "numeric" }) + ", 6 AM" : "This week, so far"}</small></span></span><em>${(() => {
+        let pp = weekPeople(w), k = pp.filter((x) => reviewed(w, x)).length;
+        return pp.length && k === pp.length ? "Reviewed" : ready <= today() ? `Review ${k}/${pp.length}` : "Preview";
+      })()}</em></button>`;
+    }).join("") : '<div class="empty">No payroll weeks yet.</div>'}</div>`, nearSub = rules().ot ? "Overtime starts at 40" : "Overtime is off. They are signed out at 40";
+    if (desk()) return laborDesk({ m0, mm, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, ppl, near, nearTxt, nearSub });
+    let row = (attrs, icon, name, sub, h, c) => `<button class="lr" ${attrs}><span class="ln">${icon}<span>${name}<small>${sub}</small></span></span><span class="lh">${hrs(h)}<small>hrs</small></span><span class="lc">${money0(c)}</span></button>`;
+    $("#app").innerHTML = `<header class="band">${TOPO("bar")}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="lrates" aria-label="Pay rates and rules" title="Pay rates and rules">${DOLLAR}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
+    <div class="wk"><button data-act="lprev" aria-label="Previous month">${L}</button><b>${fromKey(m0).toLocaleDateString("en-US", { month: "long", year: "numeric" })}<br>${thisMonth ? '<span class="mt">Labor this month</span>' : '<button class="jt" data-act="lnow">Back to this month</button>'}</b><button data-act="lnext" aria-label="Next month"${thisMonth ? " disabled" : ""}>${R}</button></div></div></header>
+  <main class="w lab"><div class="col">
+    <div class="card ltot"><div class="kick">Labor cost \xB7 ${mName}${thisMonth ? " so far" : ""}</div>
+      <div class="ctot"><b>${money(Ct)}</b><span>${hrsL(H)}${ot ? ` \xB7 ${hrs(ot)} OT` : ""}</span></div>
+      ${H ? `<div class="cbar"><i style="flex:${t.Reg.c || 1e-3};background:${C_REG}"></i><i style="flex:${t.PW.c || 1e-3};background:${C_PW}"></i></div>` : ""}
+      <div class="lsp"><div><i style="background:${C_REG}"></i><span>Regular</span><b>${money0(t.Reg.c)}</b><small>${hrsL(t.Reg.h)}</small></div><div><i style="background:${C_PW}"></i><span>Prevailing wage</span><b>${money0(t.PW.c)}</b><small>${hrsL(t.PW.h)}</small></div></div>
+      ${rules().burden ? `<p class="lnote">Includes a ${rules().burden}% markup for payroll taxes and insurance.</p>` : ""}</div>
+    ${fix.length ? `<div class="sec">Needs a look</div><div class="card lfix">${fix.map((e) => `<button class="lr warn" data-tsfix="${esc(e.who)}|${e.date}"><span class="ln">${WARN}<span>${esc(first(e.who))} \xB7 ${fmtDay(e.date, { weekday: "short", month: "short", day: "numeric" })}<small>${e.flag === "auto" ? `Forgot to sign out. Closed at ${time12(e.out)}.` : "Still signed in from an earlier day."} ${esc(jobById(e.job)?.name || e.job)}</small></span></span><em>Fix</em></button>`).join("")}</div>` : ""}
+    ${near.length ? `<div class="sec">Close to 40 hrs this week${rules().ot ? "" : " \xB7 overtime off"}</div><div class="card lnear">${near.map(([n, h]) => `<button class="lr${h >= 40 ? " warn" : ""}" data-tsfix="${esc(n)}|${today()}"><span class="ln"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(first(n))}<small>${hm(h)} this week${h >= 40 && !rules().ot ? " \xB7 signed out at 40" : ""}</small></span></span><em>${nearTxt(h)}</em></button>`).join("")}</div>` : ""}
+    ${thisMonth && live.length ? `<div class="sec">On the clock now</div><div class="card">${live.map((e) => `<button class="lr" data-tsfix="${esc(e.who)}|${e.date}"><span class="ln"><i class="av" style="background:${avColor(e.who)}">${esc(e.who[0])}</i><span>${esc(first(e.who))}<small>${jdot(e.job)}${esc(jobById(e.job)?.name || e.job)} \xB7 since ${time12(e.in)}</small></span></span><span class="lh live"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span></button>`).join("")}</div>` : ""}
+    <button class="btn lrb tsb" data-act="tsopen">${PENCIL}Edit timesheets</button>
+    <div class="sec">Payroll reports</div>${payList}
+    <button class="btn lrb" data-act="lrates">${DOLLAR}Pay rates and rules</button></div><div class="col">
+    <div class="sec">By job</div><div class="card">${Object.keys(jobs).length ? Object.entries(jobs).sort((a, b) => b[1].c - a[1].c).map(([id, v]) => {
+      let j = jobById(id);
+      return row(`data-lsheet="job|${id}"`, jdot(id).replace('class="sw"', 'class="sw big"'), esc(j?.name || id), j?.pw ? `<span class="pill pwp">PW ${usd(j.pw.rate)}/hr</span>` : "Regular", v.h, v.c);
+    }).join("") : '<div class="empty">No hours yet this month.</div>'}</div>
+    <div class="sec">By person</div><div class="card">${Object.keys(ppl).length ? Object.entries(ppl).sort((a, b) => b[1].h - a[1].h).map(([n, v]) => row(`data-tsp="${esc(n)}"`, `<i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>`, esc(n), [(S.data.pay || {})[n] ? usd(S.data.pay[n]) + "/hr" : "No pay rate yet", v.pw && hrs(v.pw) + " PW", v.ot && hrs(v.ot) + " OT"].filter(Boolean).join(" \xB7 "), v.h, v.c)).join("") : '<div class="empty">No hours yet this month.</div>'}</div>
+  </div></main>`;
+  }
+  function laborDesk({ m0, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, ppl, near, nearTxt, nearSub }) {
+    let pct = (a, b) => b ? Math.round(a / b * 100) : 0, pay = S.data.pay || {}, kpi = (l, v, sub, c) => `<div class="dk"><span>${c ? `<i style="background:${c}"></i>` : ""}${l}</span><b>${v}</b><small>${sub}</small></div>`, jobRows = Object.entries(jobs).sort((a, b) => b[1].c - a[1].c).map(([id, v]) => {
+      let j = jobById(id);
+      return `<tr data-lsheet="job|${esc(id)}"><td><span class="dj">${jdot(id)}<b>${esc(j?.name || id)}</b><small>${esc(id)}</small></span></td><td>${j?.pw ? `<span class="pill pwp">PW ${usd(j.pw.rate)}</span>` : '<span class="dmute">Regular</span>'}</td><td class="n">${hrs(v.h)}</td><td class="n"><b>${money0(v.c)}</b></td><td class="n dbar"><i style="width:${pct(v.c, Ct)}%;background:${jobColor(id)}"></i></td></tr>`;
+    }).join(""), pplRows = Object.entries(ppl).sort((a, b) => b[1].h - a[1].h).map(([n, v]) => `<tr data-tsp="${esc(n)}"><td><span class="dj"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><b>${esc(n)}</b></span></td><td class="n dmute">${pay[n] ? usd(pay[n]) : "\u2014"}</td><td class="n">${hrs(v.h)}</td><td class="n">${v.pw ? hrs(v.pw) : "\u2013"}</td><td class="n">${v.ot ? `<span class="dot">${hrs(v.ot)}</span>` : "\u2013"}</td><td class="n"><b>${money0(v.c)}</b></td></tr>`).join(""), weeksRows = weeks.slice().reverse().map((w) => {
+      let end = addDays(w, 6), ready = addDays(w, 7), done = ready <= today();
+      return `<tr data-tsweek="${w}"><td><b>${fmtDay(w, { month: "short", day: "numeric" })} \u2013 ${fmtDay(end, { month: "short", day: "numeric" })}</b></td><td class="dmute">${done ? "Ready " + fmtDay(ready, { weekday: "short", month: "short", day: "numeric" }) : "This week, so far"}</td><td class="n"><span class="dlink">${(() => {
+        let pp = weekPeople(w), k = pp.filter((x) => reviewed(w, x)).length;
+        return pp.length && k === pp.length ? "Reviewed \xB7 open" : done ? `Review ${k}/${pp.length}` : "Preview";
+      })()}</span></td></tr>`;
+    }).join("");
+    $("#app").innerHTML = `<header class="band dlh">${TOPO("lab")}<div class="w"><div class="dtool">
+      <div class="dmn"><button class="icb" data-act="lprev" aria-label="Previous month">${L}</button><button class="icb" data-act="lnext" aria-label="Next month"${thisMonth ? " disabled" : ""}>${R}</button>
+        <h1>${fromKey(m0).toLocaleDateString("en-US", { month: "long", year: "numeric" })}</h1>${thisMonth ? '<span class="mt">Labor this month</span>' : '<button class="jt" data-act="lnow">Back to this month</button>'}</div>
+      <div class="dact"><button class="dbtn" data-act="lrates">${DOLLAR}Pay rates</button><button class="dbtn" data-act="hadd">${PLUS}Add hours</button><button class="dbtn pri" data-act="tsopen">${PENCIL}Timesheets</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></div></div></div></header>
+  <main class="w dlab">
+    <section class="dkpi"><div class="dk big"><span>Labor cost \xB7 ${mName}${thisMonth ? " so far" : ""}</span><b>${money(Ct)}</b>${H ? `<div class="cbar"><i style="flex:${t.Reg.c || 1e-3};background:${C_REG}"></i><i style="flex:${t.PW.c || 1e-3};background:${C_PW}"></i></div>` : ""}</div>
+      ${kpi("Regular", money0(t.Reg.c), hrsL(t.Reg.h), C_REG)}${kpi("Prevailing wage", money0(t.PW.c), hrsL(t.PW.h), C_PW)}${kpi("Hours", hrs(H), Object.keys(ppl).length + " people")}${kpi("Overtime", hrs(ot), ot ? "over 40 hrs a week" : "none yet")}</section>
+    <div class="lgrid"><div class="dcol">
+      ${fix.length ? `<section class="dpan warn"><h2>${WARN}Needs a look <span>${fix.length}</span></h2>${fix.map((e) => `<button class="drow" data-tsfix="${esc(e.who)}|${e.date}"><b>${esc(first(e.who))}</b><span>${fmtDay(e.date, { weekday: "short", month: "short", day: "numeric" })} \xB7 ${e.flag === "auto" ? `forgot to sign out, closed ${time12(e.out)}` : "still signed in"}</span><em>Fix</em></button>`).join("")}</section>` : ""}
+      ${near.length ? `<section class="dpan dnear"><h2>Close to 40 hrs <span>${near.length}</span></h2><p class="dsub">${nearSub}.</p>${near.map(([n, h]) => `<button class="drow" data-tsfix="${esc(n)}|${today()}"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><b>${esc(first(n))}</b><span>${hm(h)} this week</span><em class="${h >= 40 ? "over" : ""}">${nearTxt(h)}</em></button>`).join("")}</section>` : ""}
+      <section class="dpan"><h2>On the clock now <span>${thisMonth ? live.length : 0}</span></h2>${thisMonth && live.length ? live.map((e) => `<button class="drow" data-tsfix="${esc(e.who)}|${e.date}"><i class="av" style="background:${avColor(e.who)}">${esc(e.who[0])}</i><b>${esc(first(e.who))}</b><span>${jdot(e.job)}${esc(jobById(e.job)?.name || e.job)}</span><em class="live"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></em></button>`).join("") : '<p class="dempty">Nobody is signed in right now.</p>'}</section>
+      <section class="dpan"><h2>Payroll reports</h2>${weeksRows ? `<table class="dtab"><tbody>${weeksRows}</tbody></table>` : '<p class="dempty">No payroll weeks yet.</p>'}</section>
+    </div><div class="dcol wide">
+      <section class="dpan"><h2>By job</h2>${jobRows ? `<table class="dtab"><thead><tr><th>Job</th><th>Pay</th><th class="n">Hours</th><th class="n">Cost</th><th class="n">Share</th></tr></thead><tbody>${jobRows}</tbody></table>` : '<p class="dempty">No hours yet this month.</p>'}</section>
+      <section class="dpan"><h2>By person</h2>${pplRows ? `<table class="dtab"><thead><tr><th>Person</th><th class="n">Rate</th><th class="n">Hours</th><th class="n">PW hrs</th><th class="n">OT</th><th class="n">Cost</th></tr></thead><tbody>${pplRows}</tbody></table>` : '<p class="dempty">No hours yet this month.</p>'}</section>
+    </div></div></main>`;
+  }
+  function laborList(kind, key) {
+    S.lsheet = kind + "|" + key;
+    let mm = S.lmonth.slice(0, 7), split = otSplit(S.data.hours || []), list = (S.data.hours || []).filter((e) => e.date.startsWith(mm) && e[kind] === key).sort((a, b) => b.date.localeCompare(a.date) || mins(b.in) - mins(a.in)), title = kind === "job" && jobById(key)?.name || key, tot = list.reduce((t, e) => t + worked(e), 0), cost = list.reduce((t, e) => t + costOf(e, split.get(e)), 0);
+    showSheet(`<div class="ov" data-act="lclose"><div class="sheet ed lpop" role="dialog" aria-modal="true" aria-labelledby="lH">
+    <div class="sh"><h2 id="lH">${kind === "job" ? jdot(key) : ""}${esc(title)}</h2><button class="done" data-act="lclose">Done</button></div>
+    <p class="sub">${fromKey(S.lmonth).toLocaleDateString("en-US", { month: "long", year: "numeric" })} \xB7 ${hrsL(tot)} \xB7 ${money(cost)}</p>
+    <div class="card hl">${list.map((e) => {
+      let s = split.get(e);
+      return `<button class="he${needsLook(e) ? " warn" : ""}" data-hrow="${e.row}"><span class="hd">${fmtDay(e.date, { weekday: "short" })}<b>${+e.date.slice(8)}</b></span>
+        <span class="hm"><b>${esc(kind === "job" ? first(e.who) : jobById(e.job)?.name || e.job)}</b><small>${time12(e.in)} \u2013 ${e.out ? time12(e.out) : "still in"}${e.lunch ? ` \xB7 ${e.lunch}m lunch` : ""}${e.type === "PW" ? " \xB7 PW" : ""}${e.flag === "auto" ? " \xB7 auto sign-out" : ""}</small></span>
+        <span class="hh">${e.out ? hrs(worked(e)) : "\u2014"}${s?.ot ? `<small>${hrs(s.ot)} OT</small>` : ""}</span></button>`;
+    }).join("") || '<div class="empty">Nothing this month.</div>'}</div>
+    <div class="btns one"><button class="btn" data-act="hadd">${PLUS}Add hours${kind === "who" ? " for " + esc(first(key)) : ""}</button></div>
+  </div></div>`);
+  }
+  function hoursForm(e) {
+    let pre = S.lsheet ? S.lsheet.split("|") : [], r = rules(), v = e ? { ...e, lunch: String(e.lunch || 0), rate: e.rate ? (+e.rate).toFixed(2) : "" } : { who: pre[0] === "who" || pre[0] === "ts" ? pre[1] : "", job: pre[0] === "job" ? pre[1] : "", date: S.hdate || today(), in: "07:00", out: "15:30", lunch: String(r.lunch), type: "Reg", rate: "", note: "" };
+    !e && v.job && Object.assign(v, rateFor(v.who, v.job), { rate: String(rateFor(v.who, v.job).rate || "") }), S.hf = { row: e?.row || null, v, del: !1, busy: !1, err: "", back: S.lsheet }, drawHours();
+  }
+  function drawHours() {
+    let f = S.hf, v = f.v, crew = S.data.crew || [], jobs = S.data.jobs || [], opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? " selected" : ""}>${esc(l)}</option>`, fake = { ...v, lunch: +v.lunch || 0 }, h = v.out ? worked(fake) : 0, cost = (+v.rate || 0) * h, was = f.row && (S.data.hours || []).find((e) => e.row === f.row);
+    showSheet(`<div class="ov" data-act="hclose"><div class="sheet ed lpop" role="dialog" aria-modal="true" aria-labelledby="hH">
+    <div class="sh"><h2 id="hH">${f.row ? "Fix hours" : "Add hours"}</h2><button class="done" data-act="hclose">Cancel</button></div>
+    ${was && needsLook(was) ? `<p class="hint warnh">${WARN}<span>${was.flag === "auto" ? `${esc(first(was.who))} forgot to sign out, so the app closed it at ${time12(was.out)}. Set the real sign-out time.` : `${esc(first(was.who))} is still signed in from ${fmtDay(was.date, { weekday: "long" })}. Set the real sign-out time.`}</span></p>` : ""}
+    <div class="f2"><label class="fl">Person<select data-hf="who">${opt("", "Pick", !v.who)}${crew.map((c) => opt(c.name, c.name, c.name === v.who)).join("")}</select></label>
+      <label class="fl">Date<input type="date" data-hf="date" value="${v.date}" max="${today()}"></label></div>
+    <label class="fl">Job<select data-hf="job">${opt("", "Pick a job", !v.job)}${jobs.map((j) => opt(j.id, `${j.id} \xB7 ${j.name}${j.pw ? " (PW)" : ""}`, j.id === v.job)).join("")}</select></label>
+    <div class="f2"><label class="fl">Signed in<input type="time" data-hf="in" value="${v.in}"></label>
+      <label class="fl">Signed out<input type="time" data-hf="out" value="${v.out}"></label></div>
+    <div class="fl">Pay<div class="seg2" role="group" aria-label="Pay type"><button data-htype="Reg" aria-pressed="${v.type !== "PW"}">Regular</button><button data-htype="PW" aria-pressed="${v.type === "PW"}">Prevailing wage</button></div></div>
+    <div class="f2"><label class="fl">Rate<span class="amt"><i>$</i><input data-hf="rate" inputmode="decimal" value="${esc(v.rate)}" placeholder="0.00" autocomplete="off"><i class="u">/hr</i></span></label>
+      <label class="fl">Unpaid lunch<select data-hf="lunch">${[0, 15, 30, 45, 60].map((m) => opt(String(m), m ? m + " min" : "None", String(m) === String(v.lunch))).join("")}</select></label></div>
+    <label class="fl">Note<input data-hf="note" value="${esc(v.note || "")}" placeholder="Optional, like drive time or a call-back" autocomplete="off"></label>
+    <div class="hsum"><span>${v.out ? `<b>${hrsL(h)}</b> worked` : "Still signed in"}</span><span>${v.out && v.rate ? `<b>${money(cost)}</b> at straight time` : ""}</span></div>
+    ${f.err ? `<p class="ferr" role="alert">${esc(f.err)}</p>` : ""}
+    <div class="btns ${f.row ? "" : "one"}"><button class="btn go" data-act="hsave"${f.busy ? " disabled" : ""}>${f.busy ? "Saving\u2026" : "Save hours"}</button>${f.row ? `<button class="btn del" data-act="hdel"${f.busy ? " disabled" : ""}>${f.del ? "Tap again to delete" : "Delete"}</button>` : ""}</div>
+  </div></div>`);
+  }
+  function hoursCheck(v) {
+    if (!v.who) return "Pick who worked.";
+    if (!v.job) return "Pick the job.";
+    if (!v.date || v.date > today()) return "Pick the day they worked.";
+    if (!v.in) return "Set the sign-in time.";
+    if (v.out && mins(v.out) <= mins(v.in)) return "Sign-out has to be after sign-in.";
+    if (!v.out && v.date < today()) return "Set the sign-out time.";
+    let r = String(v.rate).replace(/[$,\s]/g, "");
+    return r !== "" && !(+r >= 0) ? "Rate should be a number, like 29.50." : (v.rate = r, "");
+  }
+  async function hoursSave(del) {
+    let f = S.hf;
+    if (f.err = del ? "" : hoursCheck(f.v), f.err) return drawHours();
+    f.busy = !0, drawHours();
+    let it = { ...f.v, lunch: +f.v.lunch || 0, rate: +f.v.rate || 0, flag: "" }, body = { u: S.key, action: "hours", op: del ? "delete" : f.row ? "update" : "add", row: f.row, item: it };
+    try {
+      let res = DEMO ? previewHours(body) : await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
+      if (!res.ok) throw new Error(res.error || "Could not save.");
+      S.hf = null, DEMO ? render() : await load(), backTo(f.back), buzz(), toast(del ? "Deleted." : "Hours saved.");
+    } catch (err) {
+      f.busy = !1, f.err = navigator.onLine ? err.message : "No signal. Nothing was saved, try again when you have service.", drawHours();
+    }
+  }
+  function previewHours(b) {
+    var _a;
+    let list = (_a = S.data).hours || (_a.hours = []), i = list.findIndex((e) => e.row === b.row);
+    return i >= 0 && unreviewLocal(list[i].who, list[i].date), b.item && unreviewLocal(b.item.who, b.item.date), b.op === "delete" ? (list.splice(i, 1), { ok: !0 }) : (i >= 0 ? Object.assign(list[i], b.item) : list.push({ ...b.item, row: 3e3 + list.length }), { ok: !0 });
+  }
+  function ratesForm() {
+    let r = rules(), pay = S.data.pay || {};
+    S.rf = S.rf || {
+      pay: Object.fromEntries((S.data.crew || []).map((c) => [c.name, pay[c.name] ? (+pay[c.name]).toFixed(2) : ""])),
+      ...Object.fromEntries(Object.entries(r).map(([k, x]) => [k, String(x)])),
+      err: "",
+      busy: !1
+    };
+    let f = S.rf, opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? " selected" : ""}>${esc(l)}</option>`, money_in = (k, key, v) => `<span class="amt sm"><i>$</i><input data-rf="${k}|${esc(key)}" inputmode="decimal" value="${esc(v)}" placeholder="\u2014" autocomplete="off"><i class="u">/hr</i></span>`;
+    showSheet(`<div class="ov" data-act="rclose"><div class="sheet ed lpop" role="dialog" aria-modal="true" aria-labelledby="rH">
+    <div class="sh"><h2 id="rH">Pay rates and rules</h2><button class="done" data-act="rclose">Cancel</button></div>
+    <p class="sub">Only you and others with Can edit see this. New rates apply to new sign-ins; past hours keep the rate they were saved with.</p>
+    <div class="sec" style="margin-top:6px">Regular pay, per person</div>
+    <div class="card rl">${(S.data.crew || []).map((c) => `<label class="rr"><i class="av" style="background:${avColor(c.name)}">${esc(c.name[0])}</i><span>${esc(c.name)}<small>${esc(c.role || "")}</small></span>${money_in("pay", c.name, f.pay[c.name])}</label>`).join("")}</div>
+    <p class="lnote">Prevailing wage comes from each job's Job info page. Whoever signs into that job gets its rate.</p>
+    <div class="sec">Rules</div>
+    <div class="card rl">
+      <div class="rr"><span>Overtime<small>${f.ot === "true" ? "Over 40 hrs in a week (Mon\u2013Sun) is paid at 1.5\xD7" : "Off: nobody can go past 40 hrs a week. Crews get a heads-up near 40 and are signed out at 40."}</small></span><div class="seg2 mini" role="group" aria-label="Overtime"><button data-rfot="1" aria-pressed="${f.ot === "true"}">On</button><button data-rfot="0" aria-pressed="${f.ot !== "true"}">Off</button></div></div>
+      <label class="rr"><span>Unpaid lunch<small>Taken out at sign-out on shifts over ${esc(f.lunchOver)} hrs</small></span><select data-rf="lunch|">${[0, 15, 30, 45, 60].map((m) => opt(String(m), m ? m + " min" : "None", String(m) === f.lunch)).join("")}</select></label>
+      <label class="rr"><span>Auto sign-out<small>Closes forgotten clocks and flags them for you</small></span><input type="time" data-rf="close|" value="${esc(f.close)}"></label>
+      <label class="rr"><span>Cost markup<small>Payroll taxes, workers comp. 0 = wages only</small></span><span class="amt sm"><input data-rf="burden|" inputmode="decimal" value="${esc(f.burden)}" autocomplete="off"><i class="u">%</i></span></label>
+    </div>
+    ${f.err ? `<p class="ferr" role="alert">${esc(f.err)}</p>` : ""}
+    <div class="btns one"><button class="btn go" data-act="rsave"${f.busy ? " disabled" : ""}>${f.busy ? "Saving\u2026" : "Save"}</button></div>
+  </div></div>`);
+  }
+  async function ratesSave() {
+    let f = S.rf, num = (x) => String(x || "").replace(/[$,%\s]/g, "");
+    for (let [k, x] of [...Object.entries(f.pay), ["burden", f.burden]]) if (num(x) !== "" && !(+num(x) >= 0))
+      return f.err = "Rates should be numbers, like 29.50.", ratesForm();
+    let item = {
+      pay: Object.fromEntries(Object.entries(f.pay).map(([k, x]) => [k, +num(x) || 0])),
+      rules: { ot: f.ot === "true", lunch: +f.lunch || 0, lunchOver: +f.lunchOver || 5, close: f.close || "19:00", burden: +num(f.burden) || 0 }
+    };
+    f.busy = !0, ratesForm();
+    try {
+      let body = { u: S.key, action: "rates", item }, res = DEMO ? previewRates(body) : await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
+      if (!res.ok) throw new Error(res.error || "Could not save.");
+      S.rf = null, closeSheet(), DEMO ? render() : await load(), buzz(), toast("Rates saved.");
+    } catch (err) {
+      f.busy = !1, f.err = err.message, ratesForm();
+    }
+  }
+  function previewRates(b) {
+    return S.data.pay = b.item.pay, S.data.laborRules = b.item.rules, { ok: !0 };
+  }
+  var hm = (h) => {
+    let m = Math.round(h * 60);
+    return Math.floor(m / 60) + ":" + pad(m % 60);
+  }, stateOf = (a) => (cleanAddr(a).match(/,\s*([A-Z]{2})\b(?:\s+\d{5})?\s*$/) || [])[1] || "";
+  function payReport(w) {
+    var _a;
+    let end = addDays(w, 6), all = S.data.hours || [], split = otSplit(all), list = all.filter((e) => e.date >= w && e.date <= end && e.out), ppl = {};
+    for (let e of list) {
+      let s = split.get(e), P = ppl[_a = e.who] || (ppl[_a] = { work: 0, brk: 0, reg: 0, ot: 0, pw: 0, gross: 0, rows: [] });
+      P.work += spanM(e) / 60, P.brk += (+e.lunch || 0) / 60, P.reg += s.reg, P.ot += s.ot, e.type === "PW" && (P.pw += s.reg + s.ot), P.gross += (s.reg + s.ot * 1.5) * (+e.rate || 0), P.rows.push(e);
+    }
+    let names = Object.keys(ppl).sort(), range = `${fmtDay(w, { month: "short", day: "numeric" })} \u2013 ${fmtDay(end, { month: "short", day: "numeric", year: "numeric" })}`, open2 = all.filter((e) => e.date >= w && e.date <= end && needsLook(e)).length, person = (n) => {
+      let p = ppl[n], paid = p.reg + p.ot, stat = [[hm(p.work), "Work hours"], ["0:00", "Paid breaks"], [hm(paid), "Total paid hours"], [hm(p.reg), "Regular"], [hm(p.ot), "Overtime"], [hm(p.brk), "Unpaid breaks"], [hm(p.pw), "Prevailing wage hrs"]], body = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(w, i)).filter((d, i) => i < 5 || p.rows.some((e) => e.date === d)).map((d) => {
+        let rs = p.rows.filter((e) => e.date === d).sort((a, b) => mins(a.in) - mins(b.in)), dl = fmtDay(d, { weekday: "short" }) + " " + +d.slice(5, 7) + "/" + +d.slice(8);
+        if (!rs.length) return `<tr class="nd"><td>${dl}</td><td colspan="9">No hours</td></tr>`;
+        let tot = rs.reduce((t, e) => t + worked(e), 0);
+        return rs.map((e, i) => {
+          let j = jobById(e.job) || {}, pw = e.type === "PW";
+          return `<tr class="jr${i ? " cont" : ""}" style="--jc:${jobColor(e.job)}">${i ? "" : `<td rowspan="${rs.length}">${dl}<small>Day total ${hm(tot)}</small></td>`}<td class="jcell"><i class="jsw"></i>${esc(j.name || e.job)}<small>${esc(e.job)}</small></td><td>${time12(e.in)}</td><td>${time12(e.out)}</td><td>${hm(spanM(e) / 60)}${e.lunch ? `<small>\u2212${e.lunch}m lunch</small>` : ""}</td>
+          <td>${pw ? `<b>Yes</b><small>${usd(e.rate)}/hr</small>` : "No"}</td><td>${esc(j.type || "\u2013")}</td><td>${esc(stateOf(j.address) || "\u2013")}</td><td class="ad">${pw && esc(cleanAddr(j.address)) || "\u2013"}</td><td class="ad">${esc(e.note || "") || "\u2013"}${e.flag === "auto" ? " (auto sign-out)" : ""}</td></tr>`;
+        }).join("");
+      }).join("");
+      return `<section class="prp"><div class="prh"><div><b>${esc(n)}</b><span>Timesheet \xB7 ${(S.data.pay || {})[n] ? usd(S.data.pay[n]) + "/hr regular" : "no pay rate set"}</span></div><div class="prr"><b>${range}</b><span>MP Northwest</span></div></div>
+      <div class="prst">${stat.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("")}</div>
+      <div class="prk">${[...new Set(p.rows.map((e) => e.job))].map((id) => `<span style="--jc:${jobColor(id)}"><i class="jsw"></i>${esc(jobById(id)?.name || id)} <b>${hm(p.rows.filter((e) => e.job === id).reduce((t, e) => t + worked(e), 0))}</b></span>`).join("")}</div>
+      <div class="prw"><table class="prt prd"><thead><tr><th>Day</th><th>Job</th><th>Clock in</th><th>Clock out</th><th>Total</th><th>Prevailing</th><th>Job type</th><th>State</th><th>Address</th><th>Manager notes</th></tr></thead><tbody>${body}</tbody></table></div></section>`;
+    }, T = names.reduce((t, n) => {
+      for (let k of ["reg", "ot", "pw", "brk", "gross"]) t[k] += ppl[n][k];
+      return t;
+    }, { reg: 0, ot: 0, pw: 0, brk: 0, gross: 0 });
+    showSheet(`<div class="ov" data-act="close"><div class="sheet ed lpop payw" role="dialog" aria-modal="true" aria-labelledby="pH">
+    <div class="sh"><h2 id="pH">${S.fromTs ? `<button class="shb" data-act="tsback" aria-label="Back to timesheets">${L}</button>` : ""}Payroll report</h2><button class="done" data-act="${S.fromTs ? "tsclose" : "close"}">Done</button></div>
+    ${(() => {
+      let left = names.filter((x) => !reviewed(w, x));
+      return left.length ? `<p class="hint warnh">${WARN}<span>Not reviewed yet: ${left.map((x) => esc(first(x))).join(", ")}. <button class="sgnw" data-act="${S.fromTs ? "tsback" : "tsopen"}">Review in timesheets</button></span></p>` : `<p class="hint okh">${CHECK}<span>Everyone is reviewed. Save the PDF and send it.</span></p>`;
+    })()}
+    ${open2 ? `<p class="hint warnh">${WARN}<span>${open2} entr${open2 > 1 ? "ies need" : "y needs"} a look this week before you send it. Fix ${open2 > 1 ? "them" : "it"} in timesheets.</span></p>` : ""}
+    <div class="payrep">
+      <section class="prp"><div class="prh"><div><b>MP Northwest</b><span>Payroll summary</span></div><div class="prr"><b>${range}</b><span>${names.length} employee${names.length === 1 ? "" : "s"}</span></div></div>
+      <div class="prw"><table class="prt"><thead><tr><th>Employee</th><th>Regular</th><th>Overtime</th><th>Total paid</th><th>Unpaid breaks</th><th>PW hrs</th><th>Gross est.</th></tr></thead>
+      <tbody>${names.map((n) => {
+      let p = ppl[n];
+      return `<tr><td>${esc(n)}</td><td>${hm(p.reg)}</td><td>${hm(p.ot)}</td><td><b>${hm(p.reg + p.ot)}</b></td><td>${hm(p.brk)}</td><td>${p.pw ? hm(p.pw) : "\u2013"}</td><td>${money(p.gross)}</td></tr>`;
+    }).join("")}</tbody>
+      <tfoot><tr><td>Total</td><td>${hm(T.reg)}</td><td>${hm(T.ot)}</td><td><b>${hm(T.reg + T.ot)}</b></td><td>${hm(T.brk)}</td><td>${T.pw ? hm(T.pw) : "\u2013"}</td><td><b>${money(T.gross)}</b></td></tr></tfoot></table></div>
+      <p class="prf">Hours as h:mm. Overtime is over 40 hrs in the week, paid at 1.5\xD7. Prevailing wage lines show the job's wage and address. Gross is an estimate before taxes and deductions.</p></section>
+      ${names.map(person).join("")}
+    </div>
+    <div class="btns one"><button class="btn go" data-act="pprint">${CLIP}Save as PDF</button></div>
+    <p class="empty" style="margin:2px 0 0;font-size:13px;text-align:center">One page for the summary, then one per person.</p>
+  </div></div>`);
+  }
+  function tsPeople() {
+    let set = new Set((S.data.crew || []).map((c) => c.name));
+    for (let e of S.data.hours || []) set.add(e.who);
+    return [...set].filter(Boolean).sort((a, b) => a.localeCompare(b));
+  }
+  function timesheet(who, w) {
+    let T = S.ts || (S.ts = {});
+    if (who && (who !== T.who && (T.drafts = []), T.who = who), w && (T.w = w, T.drafts = []), T.w || (T.w = mondayOf(today())), T.drafts || (T.drafts = []), !T.who) return tsWeek();
+    S.lsheet = "ts|" + T.who;
+    let n = T.who, wk = T.w, end = addDays(wk, 6), now = mondayOf(today()) === wk, all = S.data.hours || [], split = otSplit(all), jobs = S.data.jobs || [], rows = all.filter((e) => e.who === n && e.date >= wk && e.date <= end), p = { work: 0, brk: 0, reg: 0, ot: 0, pw: 0, gross: 0 };
+    for (let e of rows) {
+      if (!e.out) continue;
+      let s = split.get(e);
+      p.work += spanM(e) / 60, p.brk += (+e.lunch || 0) / 60, p.reg += s.reg, p.ot += s.ot, e.type === "PW" && (p.pw += s.reg + s.ot), p.gross += (s.reg + s.ot * 1.5) * (+e.rate || 0);
+    }
+    let look = rows.filter(needsLook).length, pay = (S.data.pay || {})[n], range = `${fmtDay(wk, { month: "short", day: "numeric" })} \u2013 ${fmtDay(end, { month: "short", day: "numeric", year: "numeric" })}`, stat = [[hm(p.reg), "Regular"], [hm(p.ot), "Overtime"], [hm(p.reg + p.ot), "Total paid hours"], [hm(p.brk), "Unpaid breaks"], [hm(p.pw), "Prevailing wage hrs"], [money0(p.gross), "Gross est."]], days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(wk, i)).filter((d, i) => i < 5 || rows.some((e) => e.date === d) || T.drafts.some((x) => x.date === d)), opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? " selected" : ""}>${esc(l)}</option>`, line = (e, key) => {
+      let j = jobById(e.job) || {}, open2 = !e.out, bad = e.row && needsLook(e), h = e.out ? worked(e) : 0, s = e.row && split.get(e);
+      return `<div class="tl${bad ? " bad" : ""}${e.row ? "" : " new"}" style="--jc:${e.job ? jobColor(e.job) : "var(--line)"}">
+      <label class="tlj"><span class="tlk">Job</span><select data-tl="${key}|job" aria-label="Job">${e.row ? "" : opt("", "Pick a job", !e.job)}${jobs.map((x) => opt(x.id, x.name, x.id === e.job)).join("")}</select></label>
+      <label><span class="tlk">In</span><input class="tin" data-tl="${key}|in" data-tpick value="${time12(e.in)}" placeholder="7:00 AM" inputmode="${TOUCH ? "none" : "text"}" autocomplete="off" aria-label="Signed in" aria-haspopup="listbox"></label>
+      <label><span class="tlk">Out</span><input class="tin" data-tl="${key}|out" data-tpick value="${time12(e.out)}" placeholder="${e.row && !e.out ? "Still in" : "3:30 PM"}" inputmode="${TOUCH ? "none" : "text"}" autocomplete="off" aria-label="Signed out" aria-haspopup="listbox"></label>
+      <label><span class="tlk">Lunch</span><select data-tl="${key}|lunch" aria-label="Unpaid lunch">${[0, 15, 30, 45, 60].map((m) => opt(String(m), m ? m + "m" : "None", +m == (+e.lunch || 0))).join("")}</select></label>
+      <div class="tlt"><span class="tlk">Total</span>${open2 && e.row ? `<span class="tson"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span>` : `<b>${e.out ? hm(h) : "\u2013"}</b>`}${s?.ot ? `<small>${hm(s.ot)} OT</small>` : ""}</div>
+      <label class="tlp"><span class="tlk">${e.type === "PW" ? "PW rate" : "Rate"}</span><span class="amt sm"><i>$</i><input data-tl="${key}|rate" inputmode="decimal" value="${e.rate ? (+e.rate).toFixed(2) : ""}" placeholder="0.00" aria-label="Rate per hour" autocomplete="off"></span></label>
+      <label class="tln"><span class="tlk">Note</span><input data-tl="${key}|note" value="${esc(e.note || "")}" placeholder="${bad ? e.flag === "auto" ? "Forgot to sign out. Closed at 7 PM." : "Still signed in. Set the sign-out." : "Add a note"}" autocomplete="off" aria-label="Manager note"></label>
+      <button class="tlx${T.del === key ? " arm" : ""}" data-tldel="${key}" aria-label="${T.del === key ? "Tap again to delete" : "Delete this line"}" title="Delete">${T.del === key ? "Delete?" : TRASH}</button>
+      ${copyBtn(e, key)}${j.pw || j.type || j.address || e.flag ? `<div class="tlm">${[String(e.flag || "").startsWith("set:") && `Time set by ${first(e.who)}, tapped at ${time12(e.flag.slice(4))}`, e.flag === "cap40" && "Signed out at 40 hrs (overtime is off)", matchNote(e), j.type, stateOf(j.address), e.type === "PW" && cleanAddr(j.address)].filter(Boolean).map(esc).join(" \xB7 ")}</div>` : ""}</div>`;
+    }, body = days.map((d) => {
+      let rs = rows.filter((e) => e.date === d).sort((a, b) => mins(a.in) - mins(b.in)), dr = T.drafts.filter((x) => x.date === d), tot = rs.reduce((t, e) => t + worked(e), 0), fut = d > today();
+      return `<section class="tday${fut ? " fut" : ""}"><div class="tdh"><b>${fmtDay(d, { weekday: "short" })} <span>${+d.slice(5, 7)}/${+d.slice(8)}</span></b>
+      <em>${rs.length ? tot || rs.every((e) => e.out) ? hm(tot) : "On the clock" : fut ? "" : d === today() ? "Not signed in yet" : "No hours"}</em>${fut ? "" : `<button class="tsadd" data-tladd="${d}" aria-label="Add hours on ${fmtDay(d, { weekday: "long" })}">${PLUS}</button>`}</div>
+      ${rs.map((e) => line(e, e.row)).join("")}${dr.map((x) => line(x, x.key)).join("")}</section>`;
+    }).join(""), box = $("#sheet .sheet"), top = box?.scrollTop || 0, foc = document.activeElement?.dataset?.tl;
+    T.drawing = !0;
+    try {
+      showSheet(`<div class="ov" data-act="tsclose"><div class="sheet ed lpop payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
+    <div class="sh"><h2 id="tH">Timesheets</h2><button class="done" data-act="tsclose">Done</button></div>
+    <div class="tsp" role="tablist" aria-label="Person"><button role="tab" aria-selected="false" data-tsw="">${PEOPLE_I}Everyone</button>${tsPeople().map((x) => `<button role="tab" aria-selected="${x === n}" data-tsw="${esc(x)}"><i class="av" style="background:${avColor(x)}">${esc(x[0])}</i>${esc(first(x))}</button>`).join("")}</div>
+    <div class="wk tswk"><button data-act="tsprev" aria-label="Previous week">${L}</button><b>${range}<br>${now ? '<span class="mt">This week, to date</span>' : '<button class="jt" data-act="tsnow">Back to this week</button>'}</b><button data-act="tsnext" aria-label="Next week"${now ? " disabled" : ""}>${R}</button></div>
+    ${revBar(wk, n)}
+    ${look ? `<p class="hint warnh">${WARN}<span>${look} line${look > 1 ? "s need" : " needs"} a real sign-out time. It's marked in yellow below.</span></p>` : ""}
+    <div class="payrep tsr tgw"><div class="tph"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><div><b>${esc(n)}</b><span>${pay ? usd(pay) + "/hr regular" : "No pay rate set"} \xB7 ${now ? "live, to date" : range}</span></div><span class="tsv" aria-live="polite">${T.saved ? `${CHECK}Saved` : ""}</span></div>
+      <div class="prst tgs">${stat.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("")}</div>
+      <div class="tlh" aria-hidden="true"><span>Job</span><span>In</span><span>Out</span><span>Lunch</span><span>Total</span><span>Rate</span><span>Note</span><span></span></div>
+      ${body}</div>
+    <p class="tsn">Changes save as you make them. Prevailing wage and the rate come from the job, and you can change a line's rate here.</p>
+  </div></div>`);
+    } finally {
+      T.drawing = !1;
+    }
+    let nb = $("#sheet .sheet");
+    nb && top && (nb.scrollTop = top), foc && $(`[data-tl="${foc}"]`)?.focus(), T.jump && (T.jump = !1, $("#sheet .tl.bad")?.scrollIntoView({ block: "center" }));
+  }
+  function parseT(v) {
+    if (v = String(v || "").trim().toLowerCase(), !v) return "";
+    let m = v.replace(/\s+/g, "").match(/^(\d{1,2})(?::?(\d{2}))?(a|am|p|pm)?$/);
+    if (!m) return null;
+    let h = +m[1], mi = +(m[2] || 0);
+    if (mi > 59 || h > 23) return null;
+    if (m[3]) {
+      if (h < 1 || h > 12) return null;
+      h = h % 12 + (m[3][0] === "p" ? 12 : 0);
+    } else h >= 1 && h <= 5 && (h += 12);
+    return pad(h) + ":" + pad(mi);
+  }
+  var tPop = null, TOUCH = matchMedia("(pointer: coarse)").matches;
+  function tpOpen(inp) {
+    tpClose();
+    let cur = parseT(inp.value) || (inp.dataset.tl?.endsWith("|out") ? "15:30" : "07:00"), list = [], lo = inp.dataset.tmin || "04:00", hi = inp.dataset.tmax || "21:00";
+    for (let m = 4 * 60; m <= 21 * 60; m += 15) {
+      let t = pad(Math.floor(m / 60)) + ":" + pad(m % 60);
+      t >= lo && t <= hi && list.push(t);
+    }
+    inp.dataset.tmax && !list.includes(hi) && list.push(hi);
+    let near = list.reduce((a, t) => Math.abs(mins(t) - mins(cur)) < Math.abs(mins(a) - mins(cur)) ? t : a, list[0]);
+    tPop = document.createElement("div"), tPop.className = "tpop", tPop.setAttribute("role", "listbox"), tPop.innerHTML = list.map((t) => `<button type="button" role="option" data-tval="${t}" aria-selected="${t === near}">${time12(t)}</button>`).join(""), document.body.appendChild(tPop), tPop._for = inp, tpPlace();
+    let sel = tPop.querySelector("[aria-selected=true]");
+    sel && (tPop.scrollTop = sel.offsetTop - tPop.clientHeight / 2 + 20), tPop.addEventListener("mousedown", (e) => e.preventDefault()), tPop.addEventListener("click", (e) => {
+      let b = e.target.closest("[data-tval]");
+      if (!b) return;
+      if (inp.value = time12(b.dataset.tval), tpClose(), inp.blur(), inp.dataset.tpick === "sign")
+        return S.sf.at = b.dataset.tval, signSheet(S.sf.mode);
+      let [k, f] = inp.dataset.tl.split("|");
+      tlSave(k, f, b.dataset.tval);
+    });
+  }
+  function tpPlace() {
+    let inp = tPop._for, r = inp.getBoundingClientRect(), H = Math.min(260, innerHeight - 20), below = innerHeight - r.bottom > H + 8;
+    if (!inp.isConnected || r.bottom < 0 || r.top > innerHeight) return tpClose();
+    Object.assign(tPop.style, { left: Math.max(8, Math.min(r.left, innerWidth - Math.max(r.width, 130) - 8)) + "px", top: (below ? r.bottom + 4 : Math.max(10, r.top - H - 4)) + "px", width: Math.max(r.width, 130) + "px", maxHeight: H + "px" });
+  }
+  function tpClose() {
+    tPop?.remove(), tPop = null;
+  }
+  document.addEventListener("focusin", (e) => {
+    let el = e.target.closest?.("[data-tpick]");
+    el ? (el.select(), tpOpen(el)) : e.target.closest?.(".tpop") || tpClose();
+  });
+  document.addEventListener("focusout", (e) => {
+    e.target.closest?.("[data-tpick]") && setTimeout(() => {
+      tPop && document.activeElement !== tPop._for && tpClose();
+    }, 0);
+  });
+  document.addEventListener("keydown", (e) => {
+    e.target.closest?.("[data-tpick]") && (e.key === "Enter" ? (e.preventDefault(), e.target.blur()) : (e.key === "Escape" || e.key !== "Tab") && tpClose());
+  });
+  document.addEventListener("scroll", (e) => {
+    tPop && e.target !== tPop && tpPlace();
+  }, !0);
+  addEventListener("resize", () => tPop && tpPlace());
+  var mates = (e) => e.row && e.out ? (S.data.hours || []).filter((x) => x.date === e.date && x.job === e.job && x.who !== e.who && x.row) : [], offBy = (e) => mates(e).filter((x) => x.in !== e.in || (x.out || "") !== e.out || (+x.lunch || 0) != (+e.lunch || 0)), nameList = (l) => {
+    let n = [...new Set(l.map((x) => first(x.who)))];
+    return n.length > 1 ? n.slice(0, -1).join(", ") + " and " + n[n.length - 1] : n[0] || "";
+  }, matchNote = (e) => {
+    let m = mates(e);
+    return m.length && !offBy(e).length ? `Same times as ${nameList(m)}` : "";
+  };
+  function copyBtn(e, key) {
+    let d = offBy(e);
+    if (!d.length) return "";
+    let arm = S.ts.copy === String(key), rng = `${time12(e.in)} \u2013 ${time12(e.out)}${+e.lunch ? `, ${e.lunch}m lunch` : ""}`;
+    return `<button class="tlc${arm ? " arm" : ""}" data-tlcopy="${key}">${COPY_I}${arm ? `Tap again: ${nameList(d)} get ${rng}` : `Copy these times to ${nameList(d)}`}</button>`;
+  }
+  async function tlCopy(key) {
+    let T = S.ts, e = (S.data.hours || []).find((x) => x.row === +key);
+    if (!e) return;
+    if (T.copy !== key)
+      return T.copy = key, clearTimeout(T.ct), T.ct = setTimeout(() => {
+        T.copy === key && (T.copy = null, timesheet());
+      }, 4e3), timesheet();
+    T.copy = null;
+    let list = offBy(e);
+    try {
+      for (let x of list) {
+        let body = { u: S.key, action: "hours", op: "update", row: x.row, item: { who: x.who, job: x.job, date: x.date, in: e.in, out: e.out, lunch: +e.lunch || 0, type: x.type, rate: +x.rate || 0, note: x.note || "", flag: "" } }, res = DEMO ? previewHours(body) : await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
+        if (!res.ok) throw new Error(res.error || "Could not save.");
+      }
+      DEMO || await load(), toast(`${nameList(list)} now match${list.length > 1 ? "" : "es"}: ${time12(e.in)} \u2013 ${time12(e.out)}.`), timesheet();
+    } catch (x) {
+      toast(x.message || "Could not save. Check your signal."), timesheet();
+    }
+  }
+  async function tlSave(key, field, val) {
+    let T = S.ts, d = T.drafts.find((x) => x.key === key), e = d || (S.data.hours || []).find((x) => x.row === +key);
+    if (!e) return;
+    if (field === "in" || field === "out") {
+      let t = parseT(val);
+      if (t === null)
+        return toast("Type a time like 7:30 AM or 330p."), timesheet();
+      val = t;
+    }
+    let v = { who: e.who, job: e.job, date: e.date, in: e.in, out: e.out || "", lunch: String(e.lunch || 0), type: e.type, rate: e.rate ? String(e.rate) : "", note: e.note || "", [field]: val };
+    if (field === "job") {
+      let r = rateFor(v.who, v.job);
+      v.type = r.type, v.rate = String(r.rate || "");
+    }
+    if (d && (Object.assign(d, v), !d.job))
+      return timesheet();
+    let err = hoursCheck(v);
+    if (err)
+      return toast(err), timesheet();
+    let body = { u: S.key, action: "hours", op: d ? "add" : "update", row: d ? null : e.row, item: { ...v, lunch: +v.lunch || 0, rate: +v.rate || 0, flag: field === "out" || field === "in" ? "" : e.flag || "" } };
+    try {
+      let res = DEMO ? previewHours(body) : await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
+      if (!res.ok) throw new Error(res.error || "Could not save.");
+      d && (T.drafts = T.drafts.filter((x) => x !== d)), DEMO || await load(), T.saved = !0, clearTimeout(T.st), T.st = setTimeout(() => {
+        T.saved = !1, $(".tsv") && ($(".tsv").innerHTML = "");
+      }, 2200), setTimeout(timesheet);
+    } catch (x) {
+      toast(x.message || "Could not save. Check your signal."), timesheet();
+    }
+  }
+  async function tlDelete(key) {
+    let T = S.ts;
+    if (T.del !== key)
+      return T.del = key, clearTimeout(T.dt), T.dt = setTimeout(() => {
+        T.del === key && (T.del = null, timesheet());
+      }, 3e3), timesheet();
+    if (T.del = null, String(key).startsWith("d"))
+      return T.drafts = T.drafts.filter((x) => x.key !== key), timesheet();
+    let body = { u: S.key, action: "hours", op: "delete", row: +key };
+    try {
+      let res = DEMO ? previewHours(body) : await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
+      if (!res.ok) throw new Error(res.error || "Could not delete.");
+      DEMO || await load(), toast("Line deleted."), timesheet();
+    } catch (x) {
+      toast(x.message || "Could not delete.");
+    }
+  }
+  function tlAdd(date) {
+    let T = S.ts, r = rules(), same = (S.data.hours || []).filter((e) => e.who === T.who).sort((a, b) => b.date.localeCompare(a.date))[0], job = rowsOn(date).find((x) => x.job && (x.crew || []).includes(T.who))?.job || same?.job || "", rr = job ? rateFor(T.who, job) : { type: "Reg", rate: "" };
+    if (T.drafts.push({ key: "d" + Date.now(), who: T.who, date, job, in: "07:00", out: date < today() ? "15:30" : "", lunch: r.lunch, type: rr.type, rate: rr.rate, note: "" }), job) {
+      let x = T.drafts[T.drafts.length - 1];
+      return tlSave(x.key, "job", job);
+    }
+    timesheet();
+  }
+  var weekPeople = (wk) => [...new Set((S.data.hours || []).filter((e) => e.date >= wk && e.date <= addDays(wk, 6)).map((e) => e.who))].sort(), toFix = (wk, n) => (S.data.hours || []).filter((e) => e.who === n && e.date >= wk && e.date <= addDays(wk, 6) && needsLook(e)).length, reviewed = (wk, n) => !!((S.data.reviews || {})[wk] || {})[n];
+  function revBar(wk, n) {
+    let ppl = weekPeople(wk), done = ppl.filter((x) => reviewed(wk, x)).length, all = ppl.length && done === ppl.length, fix = n ? toFix(wk, n) : 0, done1 = n && reviewed(wk, n);
+    return `<div class="pqb${all ? " all" : ""}">${n && ppl.includes(n) ? fix && !done1 ? `<button class="pqt fix" data-act="tsfixln">${WARN}Fix ${fix} line${fix > 1 ? "s" : ""} first</button>` : `<button class="pqt${done1 ? " on" : ""}" data-act="tsrev">${CHECK}${done1 ? "Reviewed" : `Mark ${esc(first(n))} reviewed`}</button>` : ""}
+    <span class="pqp"><b>${done} of ${ppl.length}</b> reviewed for payroll${all ? " \xB7 ready to send" : ""}</span><button class="pqpdf" data-act="tspdf">${CLIP}Payroll PDF</button></div>`;
+  }
+  async function setReview(wk, n, on) {
+    if (on && toFix(wk, n))
+      return S.ts.jump = !0, toast("Fix the flagged lines first."), timesheet();
+    let body = { u: S.key, action: "review", week: wk, who: n, on };
+    try {
+      let res = DEMO ? (() => {
+        var _a;
+        let rv = (_a = S.data).reviews || (_a.reviews = {});
+        return rv[wk] || (rv[wk] = {}), on ? rv[wk][n] = (/* @__PURE__ */ new Date()).toISOString() : delete rv[wk][n], { ok: !0 };
+      })() : await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
+      if (!res.ok) throw new Error(res.error || "Could not save.");
+      if (res.reviews && (S.data.reviews = res.reviews), buzz(), !on) return timesheet();
+      let next = weekPeople(wk).find((x) => !reviewed(wk, x));
+      return next ? (toast(`${first(n)} reviewed. Next: ${first(next)}.`), timesheet(next)) : (toast("Everyone is reviewed. Payroll is ready."), S.ts.who = null, tsWeek());
+    } catch (x) {
+      toast(x.message || "Could not save.");
+    }
+  }
+  var unreviewLocal = (who, date) => {
+    let rv = S.data.reviews, w = date && mondayOf(date);
+    rv?.[w]?.[who] && delete rv[w][who];
+  }, COPY_I = I('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>', 15), TRASH = I('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', 17), CHECK = I('<path d="M5 12.5l4.5 4.5L19 7"/>', 16), PEOPLE_I = I('<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14c2.4.1 4 1.6 4.5 4.5"/>', 18);
+  function tsWeek() {
+    let T = S.ts, wk = T.w, end = addDays(wk, 6), now = mondayOf(today()) === wk, all = S.data.hours || [], split = otSplit(all);
+    S.lsheet = "ts|";
+    let rows = all.filter((e) => e.date >= wk && e.date <= end), ppl = tsPeople(), days = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(wk, i)).filter((d, i) => i < 5 || rows.some((e) => e.date === d)), t = { reg: 0, ot: 0, brk: 0, gross: 0, pw: 0 };
+    for (let e of rows) {
+      if (!e.out) continue;
+      let s = split.get(e);
+      t.reg += s.reg, t.ot += s.ot, t.brk += (+e.lunch || 0) / 60, t.gross += (s.reg + s.ot * 1.5) * (+e.rate || 0), e.type === "PW" && (t.pw += s.reg + s.ot);
+    }
+    let look = rows.filter(needsLook).length, range = `${fmtDay(wk, { month: "short", day: "numeric" })} \u2013 ${fmtDay(end, { month: "short", day: "numeric", year: "numeric" })}`, cell = (n, d) => {
+      let rs = rows.filter((e) => e.who === n && e.date === d), h = rs.reduce((a, e) => a + worked(e), 0), live = rs.some((e) => !e.out && e.date === today()), bad = rs.some(needsLook);
+      if (!rs.length) return `<td class="tgc${d > today() ? " fut" : ""}">${d > today() ? "" : "\u2013"}</td>`;
+      let lv = h >= 8.5 ? 4 : h >= 7.5 ? 3 : h >= 5 ? 2 : 1;
+      return `<td class="tgc"><span class="tgh l${live ? "v" : lv}${bad ? " bad" : ""}">${live ? `<i class="cdot"></i>${h ? hm(h) : "In"}` : hm(h)}${bad ? WARN : ""}</span>${rs.length > 1 ? `<small>${rs.length} jobs</small>` : ""}</td>`;
+    }, body = ppl.map((n) => {
+      let mine = rows.filter((e) => e.who === n), tot = mine.reduce((a, e) => a + worked(e), 0), ot = mine.reduce((a, e) => a + (split.get(e)?.ot || 0), 0), iss = mine.filter(needsLook).length;
+      return `<tr class="tgr" data-tsw="${esc(n)}"><td class="tgn"><button data-tsw="${esc(n)}"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(n)}${reviewed(wk, n) ? `<small class="pqk">${CHECK}Reviewed</small>` : mine.length ? '<small class="pqn">To review</small>' : ""}${iss ? `<small class="wn">${iss} to fix</small>` : ""}</span></button></td>${days.map((d) => cell(n, d)).join("")}<td class="tgt"><b>${tot ? hm(tot) : "\u2013"}</b>${ot ? `<small>${hm(ot)} OT</small>` : ""}</td></tr>`;
+    }).join(""), stat = [[hm(t.reg), "Regular"], [hm(t.ot), "Overtime"], [hm(t.reg + t.ot), "Total paid hours"], [hm(t.brk), "Unpaid breaks"], [hm(t.pw), "Prevailing wage hrs"], [money0(t.gross), "Gross est."]];
+    showSheet(`<div class="ov" data-act="tsclose"><div class="sheet ed lpop payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
+    <div class="sh"><h2 id="tH">Timesheets</h2><button class="done" data-act="tsclose">Done</button></div>
+    <div class="tsp" role="tablist" aria-label="Person"><button role="tab" aria-selected="true" data-tsw="">${PEOPLE_I}Everyone</button>${ppl.map((x) => `<button role="tab" aria-selected="false" data-tsw="${esc(x)}"><i class="av" style="background:${avColor(x)}">${esc(x[0])}</i>${esc(first(x))}</button>`).join("")}</div>
+    <div class="wk tswk"><button data-act="tsprev" aria-label="Previous week">${L}</button><b>${range}<br>${now ? '<span class="mt">This week, to date</span>' : '<button class="jt" data-act="tsnow">Back to this week</button>'}</b><button data-act="tsnext" aria-label="Next week"${now ? " disabled" : ""}>${R}</button></div>
+    ${revBar(wk)}
+    ${look ? `<p class="hint warnh">${WARN}<span>${look} line${look > 1 ? "s need" : " needs"} a real sign-out time before payroll. Tap the person to fix.</span></p>` : ""}
+    <div class="payrep tsr tgw"><div class="prst tgs">${stat.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("")}</div>
+      <div class="prw"><table class="prt tgt0"><thead><tr><th>Person</th>${days.map((d) => `<th class="${d === today() ? "td" : ""}">${fmtDay(d, { weekday: "short" })}<small>${+d.slice(5, 7)}/${+d.slice(8)}</small></th>`).join("")}<th>Week</th></tr></thead><tbody>${body}</tbody></table></div></div>
+    <p class="tsn">Each box is that day's paid hours, after lunch. Tap a person to see every line and fix anything.</p>
+  </div></div>`);
+  }
+  var backTo = (b) => b ? b.startsWith("ts|") ? timesheet() : laborList(...b.split("|")) : closeSheet();
   function linkScreen() {
     if (APP && !DEMO && (!S.key || S.bad)) return location.replace(APP_HOME + (S.bad ? "#bad" : "#signin"));
     $("#tabs").hidden = !0;
@@ -262,17 +911,30 @@
     }
     let tmr = addDays(k, 1), tmrRows = mineOn(tmr), evening = (/* @__PURE__ */ new Date()).getHours() >= 15 && tmrRows.length;
     S.rpTop = !!evening;
-    let todayBlock = mine.length ? mine.map((r) => assignCard(r, "Today", !!evening)).join("") : `<div class="card calm${evening ? " sm" : " hero"}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || "No work today") : "Not scheduled today"}</div><div class="empty">${off ? "" : "Nothing on the schedule for you. Check with Riley if that seems wrong."}</div></div>`, tmrLabel = fmtDay(tmr, { weekday: "short", month: "short", day: "numeric" });
+    let todayBlock = mine.length ? mine.map((r) => assignCard(r, "Today", !!evening)).join("") : `<div class="card calm${evening ? " sm" : " hero"}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || "No work today") : "Not scheduled today"}</div><div class="empty">${off ? "" : "Nothing on the schedule for you. Check with Riley if that seems wrong."}</div>${evening ? "" : clockRow(null)}</div>`, tmrLabel = fmtDay(tmr, { weekday: "short", month: "short", day: "numeric" });
     $("#app").innerHTML = `<header class="band tall">${TOPO("today")}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="hi"><h1>Hi ${esc(first(S.me))}</h1><p>${fmtDay(k, { weekday: "long", month: "long", day: "numeric" })}</p>${DEMO ? '<span class="demo-pill">Demo \xB7 made-up company</span>' : updated()}</div></div></header>`;
-    let colA = evening ? mine.map(rpRow).join("") + tmrRows.map((r) => assignCard(r, "Tomorrow \xB7 " + tmrLabel, !1)).join("") : todayBlock, colB = (evening ? '<div class="sec">Earlier today</div>' + todayBlock : tmrRows.length ? `<div class="sec">Tomorrow \xB7 ${tmrLabel}</div>` + tmrRows.map((r) => assignCard(r, fmtDay(tmr, { weekday: "long" }), !0)).join("") : next ? `<div class="sec">Next up \xB7 ${fmtDay(next.d, { weekday: "short", month: "short", day: "numeric" })}</div>` + next.r.map((r) => assignCard(r, fmtDay(next.d, { weekday: "long" }), !0)).join("") : "") + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>`;
-    $("#app").innerHTML += `<main class="w lift tcols">${pinCard()}<div class="col">${colA}</div><div class="col">${colB}</div></main>`, S.rpTop = !1;
+    let colA = evening ? (myOpen() ? clockRow(null) : "") + mine.map((r) => rpRow(r)).join("") + tmrRows.map((r) => assignCard(r, "Tomorrow \xB7 " + tmrLabel, !1)).join("") : todayBlock, colB = (evening ? '<div class="sec">Earlier today</div>' + todayBlock : tmrRows.length ? `<div class="sec">Tomorrow \xB7 ${tmrLabel}</div>` + tmrRows.map((r) => assignCard(r, fmtDay(tmr, { weekday: "long" }), !0)).join("") : next ? `<div class="sec">Next up \xB7 ${fmtDay(next.d, { weekday: "short", month: "short", day: "numeric" })}</div>` + next.r.map((r) => assignCard(r, fmtDay(next.d, { weekday: "long" }), !0)).join("") : "") + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>`, board = desk() && canEdit() ? crewsToday(all) : "";
+    $("#app").innerHTML += `<main class="w lift tcols">${pinCard()}<div class="col">${colA}</div><div class="col">${board}${colB}</div></main>`, S.rpTop = !1;
+  }
+  function crewsToday(all) {
+    let jobs = all.filter((r) => r.job).sort((a, b) => mins(a.start) - mins(b.start)), hrsT = hoursAll().filter((e) => e.date === today()), who = (n, job, start) => {
+      let es = hrsT.filter((e) => e.who === n && e.job === job), open2 = es.find((e) => !e.out), h = es.reduce((t, e) => t + worked(e), 0), st = open2 ? `<em class="on"><i class="cdot"></i>${time12(open2.in)}</em>` : es.length ? `<em class="done">${hm(h)}</em>` : `<em${mins(nowHM()) > mins(start) + 30 ? ' class="late"' : ""}>Not in</em>`;
+      return `<span class="ctw"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>${esc(first(n))}${st}</span>`;
+    }, ins = new Set(hrsT.filter((e) => !e.out).map((e) => e.who)).size, crew = new Set(jobs.flatMap((r) => r.crew)).size;
+    return `<section class="dpan ctd"><h2>Crews today <span>${ins} of ${crew} signed in</span><button class="dlinkb" data-tab="week">Week</button></h2>
+    ${jobs.length ? jobs.map((r) => {
+      let j = jobById(r.job) || {};
+      return `<button class="ctr" data-job="${esc(r.job)}" style="--jc:${jobColor(r.job)}"><span class="ctj"><b>${esc(j.name || r.job)}</b><small>${time12(r.start)}${j.pw ? " \xB7 PW" : ""}${j.address ? " \xB7 " + esc(cleanAddr(j.address).split(",").slice(-2, -1)[0]?.trim() || "") : ""}</small></span><span class="ctc">${r.crew.map((n) => who(n, r.job, r.start)).join("")}</span></button>`;
+    }).join("") : '<p class="dempty">Nothing on the schedule today.</p>'}</section>`;
   }
   function daySection(d, rows) {
     return `<section class="day${d === today() ? " now" : ""}${S.changed.has(d) ? " chg" : ""}" data-date="${d}"><div class="dh">${fmtDay(d, { weekday: "long" })}<span>${fmtDay(d, { month: "short", day: "numeric" })}</span>${S.changed.has(d) ? '<strong class="ctag">Updated</strong>' : ""}${d === today() ? "<em>Today</em>" : ""}</div>
       ${rows.length ? rows.map((r) => r.job ? `<button class="as${canEdit() ? " ed" : ""}${r.crew.includes(S.me) ? " me" : ""}" ${canEdit() ? `data-edrow="${esc(JSON.stringify(r))}"` : `data-job="${r.job}"`}><span class="t">${time12(r.start).replace(" ", "\xA0")}</span><span class="n">${jdot(r.job)}${esc(jobById(r.job)?.name || r.job)}${pwPill(jobById(r.job))}</span><span class="c">${crewChips(r.crew)}${wxMini(jobById(r.job), r.date)}</span>${canEdit() ? `<span class="pen" aria-hidden="true">${PENCIL}</span>` : ""}${r.notes ? `<span class="x">${esc(r.notes)}</span>` : ""}</button>` : canEdit() ? `<button class="dn dno" data-edrow="${esc(JSON.stringify(r))}">${esc(r.notes || "No work")}<span class="pen" aria-hidden="true">${PENCIL}</span></button>` : `<div class="dn">${esc(r.notes || "No work")}</div>`).join("") : '<div class="dn dcalm"><svg class="ctopo" viewBox="-20 -6 40 12" aria-hidden="true"><use href="#topo-map"/></svg><span>Open day</span></div>'}</section>`;
   }
-  var PALETTE = ["#22a861", "#2f7be0", "#eba312", "#ec5b37", "#8b5cf6", "#0ea5a5", "#e0418f", "#7fae12", "#b5793a"], jobColor = (id) => {
+  var PALETTE = ["#22a861", "#2f7be0", "#eba312", "#ec5b37", "#8b5cf6", "#0ea5a5", "#e0418f", "#7fae12", "#b5793a", "#4f6bd8", "#1f4e9c", "#6b7a8f", "#821717", "#824417", "#826717", "#678217", "#3b8217", "#17823b", "#178270", "#176782", "#174482", "#201782", "#551782", "#821770", "#da6262", "#da9462", "#dabc62", "#bcda62", "#8ada62", "#62da8a", "#62dac6", "#62bcda", "#6294da", "#6c62da", "#a862da", "#da62c6", "#914646", "#916546", "#917e46", "#7e9146", "#5f9146", "#46915f", "#469184", "#467e91", "#466591", "#4c4691", "#714691", "#914684"], jobColor = (id) => {
+    let c = jobById(id)?.color;
+    if (c) return c;
     let i = [...new Set((S.data?.schedule || []).filter((r) => r.job).map((r) => r.job))].sort().indexOf(id);
     return i < 0 ? "#8a938c" : PALETTE[i % PALETTE.length];
   };
@@ -404,7 +1066,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202611301907".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612050444".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -656,6 +1318,10 @@
         status: it.status,
         start: it.start,
         crewNotes: it.crewNotes,
+        color: j2.color || (() => {
+          let used = jobs.filter((x) => x !== j2 && !/^complete/i.test(x.status || "")).map((x) => x.color);
+          return PALETTE.find((c) => !used.includes(c)) || PALETTE[jobs.length % PALETTE.length];
+        })(),
         pw: +it.rate > 0 ? { rate: +it.rate } : null,
         site: Object.fromEntries(["contact", "phone", "email", "access"].filter((k) => it[k]).map((k) => [k, it[k]]))
       }), { ok: !0 };
@@ -865,14 +1531,14 @@
     let end = +el.textContent.replace(/[^0-9.]/g, "");
     if (!end) return;
     el.dataset.counted = 1;
-    let t0 = performance.now(), dur = 750, f = (now) => {
-      let p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    let t0 = performance.now(), dur2 = 750, f = (now) => {
+      let p = Math.min(1, (now - t0) / dur2), e = 1 - Math.pow(1 - p, 3);
       el.textContent = money(end * e), p < 1 && requestAnimationFrame(f);
     };
     requestAnimationFrame(f);
   }
   function cbarTitle() {
-    return S.job ? jobById(S.job)?.name || "" : S.tab === "week" ? S.week === mondayOf(today()) ? "This week" : `Week of ${fmtDay(S.week, { month: "short", day: "numeric" })}` : S.tab === "cal" ? fromKey(S.month).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : S.tab === "jobs" ? "Jobs" : "Today \xB7 " + fmtDay(today(), { weekday: "short", month: "short", day: "numeric" });
+    return S.job ? jobById(S.job)?.name || "" : S.tab === "week" ? S.week === mondayOf(today()) ? "This week" : `Week of ${fmtDay(S.week, { month: "short", day: "numeric" })}` : S.tab === "cal" ? fromKey(S.month).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : S.tab === "jobs" ? "Jobs" : S.tab === "labor" ? "Labor \xB7 " + fromKey(S.lmonth || today()).toLocaleDateString("en-US", { month: "long" }) : "Today \xB7 " + fmtDay(today(), { weekday: "short", month: "short", day: "numeric" });
   }
   function cbarUpdate() {
     let bar = $("#cbar"), band = $("#app .band");
@@ -951,7 +1617,13 @@
   function showSheet(html) {
     clearTimeout(sheetT);
     let box = $("#sheet"), fresh = !box.firstChild || box.querySelector(".ov.out");
-    box.innerHTML = html, document.documentElement.classList.add("locked"), fresh && motionOK.matches && box.querySelector(".ov").classList.add("anim");
+    box.innerHTML = html, document.documentElement.classList.add("locked");
+    let sh = box.querySelector(".sheet");
+    if (sh) {
+      let bar = sh.querySelector(":scope>.sh");
+      bar && sh.style.setProperty("--shh", bar.offsetHeight + "px"), sh.addEventListener("scroll", () => sh.classList.toggle("scrolled", sh.scrollTop > 4), { passive: !0 });
+    }
+    fresh && motionOK.matches && box.querySelector(".ov").classList.add("anim");
   }
   function closeSheet() {
     let box = $("#sheet"), ov = box.querySelector(".ov");
@@ -1021,8 +1693,8 @@
       return;
     }
     render2();
-    let fab = canEdit() && S.me && (!S.job || desk() && S.tab === "jobs") && ["today", "week", "cal", "jobs"].includes(S.tab) && !!S.data;
-    fab && $("#app").insertAdjacentHTML("beforeend", S.tab === "jobs" ? `<button class="fab" data-act="jnew">${PLUS}New job</button>` : `<button class="fab" data-act="edadd">${PLUS}Add</button>`);
+    let fab = canEdit() && S.me && (!S.job || desk() && S.tab === "jobs") && ["today", "week", "cal", "jobs", "labor"].includes(S.tab) && !!S.data && !(desk() && S.tab === "labor");
+    fab && $("#app").insertAdjacentHTML("beforeend", S.tab === "labor" ? `<button class="fab" data-act="hadd">${PLUS}Add hours</button>` : S.tab === "jobs" ? `<button class="fab" data-act="jnew">${PLUS}New job</button>` : `<button class="fab" data-act="edadd">${PLUS}Add</button>`);
     let a = $("#app");
     a.className = "", fab && a.classList.add("has-fab"), nav && motionOK.matches && (a.offsetWidth, a.classList.add("nv-" + nav), clearTimeout(navT), navT = setTimeout(() => {
       a.classList.remove("nv-" + nav);
@@ -1030,7 +1702,7 @@
     let cbt = $("#cbt");
     cbt && (cbt.textContent = cbarTitle()), cbarUpdate(), nav === "push" && countUp(), deskAfter(), goShortcut();
   }
-  var deskMQ = matchMedia("(min-width: 1100px)"), desk = () => deskMQ.matches, setDesk = () => document.documentElement.classList.toggle("desk", desk());
+  var deskMQ = matchMedia("(min-width: 960px)"), desk = () => deskMQ.matches, setDesk = () => document.documentElement.classList.toggle("desk", desk());
   setDesk();
   loadDeskMap();
   deskMQ.addEventListener?.("change", () => {
@@ -1038,16 +1710,21 @@
   });
   function sideBar() {
     let nav = $("#tabs");
-    nav.querySelector(".slg") || (nav.insertAdjacentHTML("afterbegin", `<div class="slg" aria-hidden="true">${LOGO}</div>`), nav.insertAdjacentHTML("beforeend", '<div class="sfoot"></div>')), nav.querySelector(".sfoot").innerHTML = `<span class="av" style="background:${avColor(S.me)}">${esc(S.me[0])}</span><span><b>${esc(first(S.me))}</b><small>${DEMO ? "Demo" : canEdit() ? "Can edit" : "Crew"}</small></span>`, nav.querySelector(".scol") || nav.querySelector(".slg").insertAdjacentHTML("afterend", `<button class="scol" data-act="slim" aria-label="Collapse the sidebar" title="Collapse the sidebar">${I('<path d="M15 6l-6 6 6 6"/>', 18)}</button>`), nav.querySelectorAll("button[data-tab]").forEach((b) => {
+    nav.querySelector(".slg") || (nav.insertAdjacentHTML("afterbegin", `<div class="slg" aria-hidden="true">${LOGO}</div>`), nav.insertAdjacentHTML("beforeend", '<div class="sfoot"></div>')), nav.querySelector(".sfoot").innerHTML = `<span class="av" style="background:${avColor(S.me)}">${esc(S.me[0])}</span><span><b>${esc(first(S.me))}</b><small>${DEMO ? "Demo" : canEdit() ? "Can edit" : "Crew"}</small></span>`, nav.querySelector(".scol") || nav.querySelector(".slg").insertAdjacentHTML("afterend", `<button class="scol" data-act="slim" aria-label="Collapse the sidebar" title="Collapse the sidebar">${I('<path d="M15 6l-6 6 6 6"/>', 18)}</button>`), canEdit() && !nav.querySelector("[data-tab=labor]") && nav.querySelector("[data-tab=jobs]").insertAdjacentHTML("afterend", `<button data-tab="labor">${I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 24)}Labor</button>`), canEdit() || nav.querySelector("[data-tab=labor]")?.remove(), nav.style.setProperty("--tn", nav.querySelectorAll("button[data-tab]").length), nav.querySelectorAll("button[data-tab]").forEach((b) => {
       b.title = b.textContent.trim();
     });
+    let lb = nav.querySelector("[data-tab=labor]");
+    if (lb) {
+      let w = addDays(mondayOf(today()), -7), n = S.data ? weekPeople(w).filter((x) => !reviewed(w, x)).length : 0, bd = lb.querySelector(".nbd");
+      n ? (bd || (lb.insertAdjacentHTML("beforeend", '<i class="nbd"></i>'), bd = lb.querySelector(".nbd")), bd.textContent = n, lb.title = `Labor \xB7 ${n} to review for payroll`) : (bd?.remove(), lb.title = "Labor");
+    }
   }
   var setSlim = (on) => {
     document.documentElement.classList.toggle("slim", on);
     let b = $("#tabs .scol");
     b && (b.title = b.ariaLabel = on ? "Expand the sidebar" : "Collapse the sidebar");
   };
-  setSlim(!!store.get("slim"));
+  setSlim(store.get("slim") ?? innerWidth < 1240);
   var wcoMQ = matchMedia("(display-mode: window-controls-overlay)"), setWco = () => document.documentElement.classList.toggle("wco", wcoMQ.matches);
   setWco();
   wcoMQ.addEventListener?.("change", setWco);
@@ -1278,10 +1955,10 @@
       return document.querySelectorAll("#tabs button").forEach((b) => b.toggleAttribute("aria-current", b.dataset.tab === "jobs")), deskJobs();
     document.querySelectorAll("#tabs button[data-tab]").forEach((b, i) => {
       b.toggleAttribute("aria-current", !1), b.dataset.tab === S.tab && (b.setAttribute("aria-current", "page"), $("#tabs").style.setProperty("--ti", i));
-    }), S.job ? jobScreen() : S.tab === "week" ? weekScreen() : S.tab === "jobs" ? jobsScreen() : S.tab === "cal" ? calScreen() : todayScreen();
+    }), S.job ? jobScreen() : S.tab === "week" ? weekScreen() : S.tab === "jobs" ? jobsScreen() : S.tab === "cal" ? calScreen() : S.tab === "labor" && canEdit() ? laborScreen() : todayScreen();
   }
   document.addEventListener("click", (e) => {
-    let b = e.target.closest("button, .ov");
+    let b = e.target.closest("button, .ov, tr[data-hrow], tr[data-tsw], tr[data-lsheet], tr[data-tsp], tr[data-payweek], tr[data-tsweek]");
     if (!b) return;
     let d = b.dataset;
     if (b.classList.contains("ov") && e.target !== b) return;
@@ -1320,6 +1997,97 @@
     if (d.act === "fclose") {
       S.form = null, closeSheet();
       return;
+    }
+    if (d.clock) {
+      let [op, jb] = d.clock.split("|");
+      return clock(op, jb);
+    }
+    if (d.csign !== void 0)
+      return S.sf = null, signSheet("in", d.csign);
+    if (d.act === "cswitch")
+      return S.sf = null, signSheet("switch");
+    if (d.pickjob)
+      return S.sf.job = d.pickjob, signSheet(S.sf.mode);
+    if (d.act === "sclose2")
+      return S.sf = null, closeSheet();
+    if (d.act === "cnow")
+      return S.sf.at = "", signSheet(S.sf.mode);
+    if (d.act === "csave") {
+      let f = S.sf;
+      return f?.job ? (f.busy = !0, signSheet(f.mode), clock("in", f.job, f.note.trim(), f.at && f.at < nowHM() ? f.at : "").finally(() => {
+        S.sf && (S.sf.busy = !1, signSheet(S.sf.mode));
+      })) : void 0;
+    }
+    if (d.hrow) {
+      (!$("#sheet .ov") || !S.lsheet) && (S.lsheet = null);
+      let e2 = hoursAll().find((x) => x.row === +d.hrow);
+      return e2 && canEdit() ? hoursForm(e2) : void 0;
+    }
+    if (d.tsfix) {
+      let i = d.tsfix.lastIndexOf("|");
+      return S.ts = { jump: !0 }, timesheet(d.tsfix.slice(0, i), mondayOf(d.tsfix.slice(i + 1)));
+    }
+    if (d.tsp) {
+      let mm = S.lmonth.slice(0, 7), ds = (S.data.hours || []).filter((e2) => e2.who === d.tsp && e2.date.startsWith(mm)).map((e2) => e2.date).sort();
+      return S.ts = null, timesheet(d.tsp, mondayOf(ds.length ? ds[ds.length - 1] : today()));
+    }
+    if (d.lsheet) {
+      let i = d.lsheet.indexOf("|");
+      return laborList(d.lsheet.slice(0, i), d.lsheet.slice(i + 1));
+    }
+    if (d.payweek) return payReport(d.payweek);
+    if (d.htype && S.hf) {
+      S.hf.v.type = d.htype;
+      let j = jobById(S.hf.v.job);
+      return S.hf.v.rate = String(d.htype === "PW" ? j?.pw?.rate ?? S.hf.v.rate : (S.data.pay || {})[S.hf.v.who] ?? S.hf.v.rate), drawHours();
+    }
+    if (d.rfot && S.rf)
+      return S.rf.ot = d.rfot === "1" ? "true" : "false", ratesForm();
+    if (d.hadd) {
+      S.hdate = d.hadd;
+      let r = hoursForm(null);
+      return S.hdate = null, r;
+    }
+    if (d.act === "tsclose")
+      return S.lsheet = null, S.ts = null, closeSheet();
+    if (d.act === "tsrev") return setReview(S.ts.w, S.ts.who, !reviewed(S.ts.w, S.ts.who));
+    if (d.tlcopy) return tlCopy(d.tlcopy);
+    if (d.act === "tsfixln")
+      return S.ts.jump = !0, timesheet();
+    if (d.act === "tspdf")
+      return S.fromTs = !0, payReport(S.ts.w);
+    if (d.act === "tsback")
+      return S.fromTs = !1, timesheet();
+    if (d.tsweek)
+      return S.ts = null, timesheet(null, d.tsweek);
+    if (d.tladd) return tlAdd(d.tladd);
+    if (d.tldel) return tlDelete(d.tldel);
+    if (d.tsw !== void 0)
+      return d.tsw ? timesheet(d.tsw) : (S.ts.who = null, tsWeek());
+    if (d.act === "tsprev" || d.act === "tsnext") return timesheet(null, addDays(S.ts.w, d.act === "tsprev" ? -7 : 7));
+    if (d.act === "tsnow") return timesheet(null, mondayOf(today()));
+    if (d.act === "tsopen")
+      return S.ts = null, timesheet();
+    if (d.act === "hadd")
+      return $("#sheet .ov") || (S.lsheet = null), hoursForm(null);
+    if (d.act === "hclose") {
+      let back = S.hf?.back;
+      return S.hf = null, backTo(back);
+    }
+    if (d.act === "hsave") return hoursSave(!1);
+    if (d.act === "hdel")
+      return S.hf.del ? hoursSave(!0) : (S.hf.del = !0, drawHours());
+    if (d.act === "lclose")
+      return S.lsheet = null, closeSheet();
+    if (d.act === "lrates")
+      return S.rf = null, ratesForm();
+    if (d.act === "rclose")
+      return S.rf = null, closeSheet();
+    if (d.act === "rsave") return ratesSave();
+    if (d.act === "pprint") return window.print();
+    if (d.act === "lprev" || d.act === "lnext" || d.act === "lnow") {
+      let f = fromKey(S.lmonth);
+      return d.act === "lnow" ? S.lmonth = today().slice(0, 8) + "01" : (f.setMonth(f.getMonth() + (d.act === "lprev" ? -1 : 1)), S.lmonth = keyOf(f)), render(d.act === "lprev" ? "prev" : d.act === "lnext" ? "next" : "tab");
     }
     if (d.sidx !== void 0) return scopeForm(jobById(S.job), +d.sidx);
     if (d.rrow) return rcptForm((canEdit() ? S.data.receipts : S.data.myReceipts).find((r) => r.row === +d.rrow));
@@ -1461,6 +2229,63 @@
     !el || !S.form || (S.form.v[el.dataset.ff] = el.value, S.form.del = !1, el.dataset.ff === "status" && drawForm(), el.dataset.ff === "card" && S.form.kind === "rcpt" && (S.form.v.cat = el.value === "Gas card" ? "Fuel" : S.form.v.cat === "Fuel" ? "Materials" : S.form.v.cat, drawForm()));
   };
   document.addEventListener("input", fField);
+  var hField = (e) => {
+    let el = e.target.closest("[data-hf]");
+    if (!el || !S.hf) return;
+    let k = el.dataset.hf, v = S.hf.v;
+    if (v[k] = el.value, S.hf.del = !1, S.hf.err = "", k === "job" || k === "who") {
+      let r = rateFor(v.who, v.job);
+      v.type = r.type, v.rate = r.rate ? String(r.rate) : v.rate;
+    }
+    if (e.type === "change" || k === "job" || k === "who") {
+      let pos = el.selectionStart;
+      drawHours();
+      let n = $(`[data-hf="${k}"]`);
+      if (n && e.type === "input" && n.setSelectionRange && pos != null) {
+        n.focus();
+        try {
+          n.setSelectionRange(pos, pos);
+        } catch {
+        }
+      }
+    }
+  };
+  document.addEventListener("change", (e) => {
+    let el = e.target.closest("[data-tl]");
+    if (!el || !S.ts || S.ts.drawing || !el.isConnected) return;
+    let [k, f] = el.dataset.tl.split("|");
+    tlSave(k, f, el.value);
+  });
+  document.addEventListener("input", (e) => {
+    if (S.sf) {
+      if (e.target.matches("[data-sn]")) S.sf.note = e.target.value;
+      else if (e.target.matches("[data-sq2]")) {
+        S.sf.q = e.target.value;
+        let pos = e.target.selectionStart;
+        signSheet(S.sf.mode);
+        let q = $("[data-sq2]");
+        q.focus(), q.setSelectionRange(pos, pos);
+      }
+    }
+  });
+  document.addEventListener("change", (e) => {
+    let el = e.target.closest?.("[data-tpick=sign]");
+    if (!el || !S.sf) return;
+    let t = parseT(el.value);
+    !t || t > nowHM() || t < (el.dataset.tmin || "04:00") ? toast(t > nowHM() ? "Can't sign in for a time that hasn't happened yet." : "Type a time like 7:00 AM or 7a.") : S.sf.at = t, signSheet(S.sf.mode);
+  });
+  document.addEventListener("input", hField);
+  document.addEventListener("change", hField);
+  document.addEventListener("input", (e) => {
+    let el = e.target.closest("[data-rf]");
+    if (!el || !S.rf) return;
+    let [k, key] = el.dataset.rf.split("|");
+    key ? S.rf[k][key] = el.value : S.rf[k] = el.value, S.rf.err = "";
+  });
+  document.addEventListener("change", (e) => {
+    let el = e.target.closest("select[data-rf]");
+    el && S.rf && (S.rf[el.dataset.rf.split("|")[0]] = el.value);
+  });
   document.addEventListener("input", (e) => {
     e.target.id === "sq" && (S.sq = e.target.value, S.sAll = null, drawResults());
   });
