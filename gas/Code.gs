@@ -666,6 +666,33 @@ function closeOut_(e, t, rules, all) {
   return e;
 }
 
+/* Overtime off: nobody goes past 40 hrs in a Mon-Sun week. capAt_ is the time an open entry reaches 40
+   (the day's lunch comes out first when it applies), or '' when that's after midnight. Same math as the app. */
+function mondayOf_(ymd) { var p = ymd.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
+function addDays_(ymd, n) { var p = ymd.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] + n); return Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
+function workedM_(h) { return h.out ? Math.max(0, mins_(h.out) - mins_(h['in']) - (Number(h.lunch) || 0)) : 0; }
+function weekM_(hours, who, ymd, skip) {
+  var w = mondayOf_(ymd), end = addDays_(w, 6);
+  return hours.reduce(function (n, h) { return n + (h !== skip && h.who === who && h.out && h.date >= w && h.date <= end ? workedM_(h) : 0); }, 0);
+}
+function capAt_(e, hours, rules) {
+  if (rules.ot) return '';
+  var left = 2400 - weekM_(hours, e.who, e.date, e);
+  if (left <= 0) return e['in'];
+  var day = hours.filter(function (h) { return h !== e && h.who === e.who && h.date === e.date && h.out; });
+  var m = mins_(e['in']) + left, span = day.reduce(function (n, h) { return n + mins_(h.out) - mins_(h['in']); }, 0);
+  if (!day.some(function (h) { return h.lunch > 0; }) && span + left > rules.lunchOver * 60) m += rules.lunch;
+  if (m >= 1440) return '';
+  var hh = Math.floor(m / 60), mm = Math.round(m % 60);
+  return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm;
+}
+// Close an open entry at t, or at the 40-hour mark if overtime is off and t is past it.
+function shut_(e, t, rules, hours) {
+  var cap = capAt_(e, hours, rules);
+  if (cap && t > cap) { closeOut_(e, cap, rules, hours); e.flag = 'cap40'; } else closeOut_(e, t, rules, hours);
+  return e;
+}
+
 /* {action:'clock', op:'in'|'out', job, date, time}: a person signs themselves in or out, today only.
    Signing in while already in on another job signs them out of that one first. */
 function saveClock_(b, data, me) {
@@ -680,7 +707,7 @@ function saveClock_(b, data, me) {
     var open = data.hours.filter(function (h) { return h.who === me && !h.out && h.date === today; })[0];
     if (b.op === 'out') {
       if (!open) return { ok: false, error: 'You are not signed in.' };
-      closeOut_(open, now, rules, data.hours); sh.getRange(open.row, 1, 1, head.length).setValues([hoursRow_(open, head, me)]);
+      shut_(open, now, rules, data.hours); sh.getRange(open.row, 1, 1, head.length).setValues([hoursRow_(open, head, me)]);
       onEdit(); return { ok: true, entry: open };
     }
     // Forgot to tap at the start: the person can set an earlier time today. It's kept, and flagged so the office sees it.
@@ -689,7 +716,11 @@ function saveClock_(b, data, me) {
       if (b.at < '04:00' || (open && b.at < open['in'])) return { ok: false, error: 'That time is too early. Pick a later one.' };
       at = b.at; flag = 'set:' + now;
     }
-    if (open) { closeOut_(open, at, rules, data.hours); sh.getRange(open.row, 1, 1, head.length).setValues([hoursRow_(open, head, me)]); }
+    if (open) { shut_(open, at, rules, data.hours); sh.getRange(open.row, 1, 1, head.length).setValues([hoursRow_(open, head, me)]); }
+    if (!rules.ot && weekM_(data.hours, me, today) >= 2400) {
+      if (open) onEdit();
+      return { ok: false, error: "You've reached 40 hrs this week and overtime is off. Talk to the office." };
+    }
     var r = rateFor_(data, me, job.id), e = { date: today, job: job.id, who: me, 'in': at, out: '', lunch: 0, type: r.type, rate: r.rate, note: String(b.note || '').slice(0, 200), flag: flag };
     sh.appendRow(hoursRow_(e, head, me)); e.row = sh.getLastRow();
     onEdit(); return { ok: true, entry: e };
@@ -728,7 +759,7 @@ function saveHours_(b, data, me) {
     unreview_(was && was.who, was && was.date); if (b.op !== 'delete') unreview_(it.who, it.date);  // a change re-opens that person's week for review
     if (b.op === 'delete') { sh.deleteRow(b.row); onEdit(); return { ok: true }; }
     var e = { date: it.date, job: it.job, who: it.who, 'in': it['in'], out: it.out || '', lunch: Number(it.lunch) || 0, type: it.type === 'PW' ? 'PW' : 'Reg',
-              rate: Math.max(0, Number(it.rate) || 0), note: String(it.note || '').slice(0, 300), flag: /^(auto|set:\d{2}:\d{2})$/.test(it.flag || '') ? it.flag : '' };
+              rate: Math.max(0, Number(it.rate) || 0), note: String(it.note || '').slice(0, 300), flag: /^(auto|cap40|set:\d{2}:\d{2})$/.test(it.flag || '') ? it.flag : '' };
     if (b.op === 'update') sh.getRange(b.row, 1, 1, head.length).setValues([hoursRow_(e, head, me)]); else sh.appendRow(hoursRow_(e, head, me));
     onEdit(); return { ok: true };
   } finally { lock.releaseLock(); }
@@ -755,7 +786,7 @@ function saveRates_(b, data, me) {
   } finally { lock.releaseLock(); }
 }
 
-/* Runs every hour: anyone still signed in after the auto sign-out time (or from an earlier day) is signed out
+/* Runs every 15 minutes: anyone still signed in after the auto sign-out time (or from an earlier day) is signed out
    at that time and flagged, so it shows under "Needs a look" on the Labor page. */
 function autoSignOut() {
   var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), rules = laborRules_();
@@ -763,7 +794,10 @@ function autoSignOut() {
   var data = build_(), sh = ss.getSheetByName('Hours'); if (!sh) return;
   var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); }), n = 0;
   data.hours.forEach(function (e) {
-    if (e.out || (e.date === today && now < rules.close)) return;
+    if (e.out) return;
+    var cap = e.date === today && capAt_(e, data.hours, rules);  // overtime off: signed out at 40 hrs
+    if (cap && now >= cap && cap < rules.close) { closeOut_(e, cap, rules, data.hours); e.flag = 'cap40'; sh.getRange(e.row, 1, 1, head.length).setValues([hoursRow_(e, head, 'Signed out at 40 hrs')]); n++; return; }
+    if (e.date === today && now < rules.close) return;
     var t = mins_(rules.close) > mins_(e['in']) ? rules.close : Utilities.formatDate(new Date(), tz, 'HH:mm');
     closeOut_(e, t, rules, data.hours); e.flag = 'auto'; sh.getRange(e.row, 1, 1, head.length).setValues([hoursRow_(e, head, 'Auto sign-out')]); n++;
   });
@@ -771,7 +805,7 @@ function autoSignOut() {
 }
 function installLaborTriggers() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'autoSignOut') ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('autoSignOut').timeBased().everyHours(1).create();
+  ScriptApp.newTrigger('autoSignOut').timeBased().everyMinutes(15).create();  // every 15 min so the 40-hour sign-out lands on time
 }
 
 /* Every job gets its own color in the app (calendar, Labor page, payroll report). A job without one gets the

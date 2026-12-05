@@ -971,6 +971,18 @@ html.desk .sheet.ed>.btns{bottom:-24px;margin-bottom:-24px;padding-bottom:22px}
 .sheet.payw>.btns{margin-bottom:0}
 .tsw .tlh{position:sticky;top:calc(var(--shh,56px) - var(--pt));z-index:4;background:var(--card)}
 .tsw .tgt0 thead th{position:sticky;top:calc(var(--shh,56px) - var(--pt));z-index:4;background:var(--card)}
+/* Overtime off: heads-up on the clock card; "close to 40" on Labor; copy times to the crew; payroll badge. */
+.capw{flex-basis:100%;display:flex;gap:8px;align-items:flex-start;margin:2px 0 0;padding:8px 10px;border-radius:10px;background:var(--amber);border:1px solid var(--amberline);color:var(--amberink);font-size:13.5px;line-height:1.35}
+.capw svg{flex:none;width:16px;height:16px;margin-top:1px}.capw b{display:inline;font-size:inherit}
+.clk.cap{background:var(--amber);box-shadow:inset 0 0 0 1px var(--amberline)}.clk.cap>svg{color:var(--amberink)}.clk.cap small{color:var(--amberink)}
+.tlc{grid-column:1/-1;justify-self:start;display:inline-flex;align-items:center;gap:6px;min-height:32px;margin:2px 0 0;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--green2);font:inherit;font-size:13px;font-weight:750;cursor:pointer}
+.tlc.arm{background:var(--green2);border-color:var(--green2);color:#fff}
+.lnear .lr em{color:var(--green2)}.lnear .lr.warn em{color:var(--amberink)}
+.dsub{margin:-4px 16px 8px;font-size:13px;color:var(--mute)}.drow em.over{color:var(--amberink)}
+.tabbar button{position:relative}
+.nbd{position:absolute;top:4px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:#e5484d;color:#fff;font-style:normal;font-size:11px;font-weight:800;line-height:18px;text-align:center;box-shadow:0 0 0 2px var(--card)}
+html.desk .nbd{position:static;margin-left:auto;box-shadow:none}
+html.desk.slim .nbd{position:absolute;top:6px;left:auto;right:6px;margin:0}
 /* Payroll review: check each person off, then save the PDF. */
 .pqb{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:2px 0 12px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
 .pqb.all{background:var(--tint);border-color:var(--tintline)}
