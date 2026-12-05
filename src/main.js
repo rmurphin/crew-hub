@@ -72,7 +72,7 @@ function loadDeskMap() {
     if (S.data && !S.splashHold) render();
   }).catch(() => { DESK_MAP.loading = false; });
 }
-const SPOTS = { today: { x: '55%', y: 100, k: 2.6, few: 1 }, bar: { x: '40%', y: 30, k: 2.6, adams: 'b', few: 1 }, job: { x: '47%', y: 24, k: 2.6, adams: 'b', few: 1 }, splash: { x: '50%', y: () => Math.round(innerHeight * .5), k: 2.6, few: 1 }, link: { x: '47%', y: () => Math.round(Math.max(510, innerHeight * .64)), k: 2.6 } };
+const SPOTS = { lab: { x: '46%', y: 30, k: 2.6, adams: 'b', few: 1 }, today: { x: '55%', y: 100, k: 2.6, few: 1 }, bar: { x: '40%', y: 30, k: 2.6, adams: 'b', few: 1 }, job: { x: '47%', y: 24, k: 2.6, adams: 'b', few: 1 }, splash: { x: '50%', y: () => Math.round(innerHeight * .5), k: 2.6, few: 1 }, link: { x: '47%', y: () => Math.round(Math.max(510, innerHeight * .64)), k: 2.6 } };
 const TOPO = spot => {
   let { x, k, adams = 'a', few } = SPOTS[spot], y = typeof SPOTS[spot].y === 'function' ? SPOTS[spot].y() : SPOTS[spot].y; const G = '#9cc4a8', W = '#eef2ee';
   // Computers: header bands use the wide map so the lines reach both edges.
@@ -382,6 +382,7 @@ function laborScreen() {
   for (let w = mon0; w.slice(0, 7) <= mm; w = addDays(w, 7)) if (w <= today()) weeks.push(w);
   const payList = `<div class="card">${weeks.length ? weeks.slice().reverse().map(w => { const end = addDays(w, 6), ready = addDays(w, 7);
       return `<button class="lr" data-payweek="${w}"><span class="ln">${CLIP}<span>${fmtDay(w, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric' })}<small>${ready <= today() ? 'Ready ' + fmtDay(ready, { weekday: 'short', month: 'short', day: 'numeric' }) + ', 6 AM' : 'This week, so far'}</small></span></span><em>${ready <= today() ? 'Open' : 'Preview'}</em></button>`; }).join('') : '<div class="empty">No payroll weeks yet.</div>'}</div>`;
+  if (desk()) return laborDesk({ m0, mm, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, ppl });
   const row = (attrs, icon, name, sub, h, c) => `<button class="lr" ${attrs}><span class="ln">${icon}<span>${name}<small>${sub}</small></span></span><span class="lh">${hrs(h)}<small>hrs</small></span><span class="lc">${money0(c)}</span></button>`;
   $('#app').innerHTML = `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="lrates" aria-label="Pay rates and rules" title="Pay rates and rules">${DOLLAR}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="wk"><button data-act="lprev" aria-label="Previous month">${L}</button><b>${fromKey(m0).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}<br>${thisMonth ? '<span class="mt">Labor this month</span>' : '<button class="jt" data-act="lnow">Back to this month</button>'}</b><button data-act="lnext" aria-label="Next month"${thisMonth ? ' disabled' : ''}>${R}</button></div></div></header>
@@ -391,8 +392,8 @@ function laborScreen() {
       ${H ? `<div class="cbar"><i style="flex:${t.Reg.c || .001};background:${C_REG}"></i><i style="flex:${t.PW.c || .001};background:${C_PW}"></i></div>` : ''}
       <div class="lsp"><div><i style="background:${C_REG}"></i><span>Regular</span><b>${money0(t.Reg.c)}</b><small>${hrsL(t.Reg.h)}</small></div><div><i style="background:${C_PW}"></i><span>Prevailing wage</span><b>${money0(t.PW.c)}</b><small>${hrsL(t.PW.h)}</small></div></div>
       ${rules().burden ? `<p class="lnote">Includes a ${rules().burden}% markup for payroll taxes and insurance.</p>` : ''}</div>
-    ${fix.length ? `<div class="sec">Needs a look</div><div class="card lfix">${fix.map(e => `<button class="lr warn" data-hrow="${e.row}"><span class="ln">${WARN}<span>${esc(first(e.who))} · ${fmtDay(e.date, { weekday: 'short', month: 'short', day: 'numeric' })}<small>${e.flag === 'auto' ? `Forgot to sign out. Closed at ${time12(e.out)}.` : 'Still signed in from an earlier day.'} ${esc(jobById(e.job)?.name || e.job)}</small></span></span><em>Fix</em></button>`).join('')}</div>` : ''}
-    ${thisMonth && live.length ? `<div class="sec">On the clock now</div><div class="card">${live.map(e => `<button class="lr" data-hrow="${e.row}"><span class="ln"><i class="av" style="background:${avColor(e.who)}">${esc(e.who[0])}</i><span>${esc(first(e.who))}<small>${jdot(e.job)}${esc(jobById(e.job)?.name || e.job)} · since ${time12(e.in)}</small></span></span><span class="lh live"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span></button>`).join('')}</div>` : ''}
+    ${fix.length ? `<div class="sec">Needs a look</div><div class="card lfix">${fix.map(e => `<button class="lr warn" data-tsfix="${esc(e.who)}|${e.date}"><span class="ln">${WARN}<span>${esc(first(e.who))} · ${fmtDay(e.date, { weekday: 'short', month: 'short', day: 'numeric' })}<small>${e.flag === 'auto' ? `Forgot to sign out. Closed at ${time12(e.out)}.` : 'Still signed in from an earlier day.'} ${esc(jobById(e.job)?.name || e.job)}</small></span></span><em>Fix</em></button>`).join('')}</div>` : ''}
+    ${thisMonth && live.length ? `<div class="sec">On the clock now</div><div class="card">${live.map(e => `<button class="lr" data-tsfix="${esc(e.who)}|${e.date}"><span class="ln"><i class="av" style="background:${avColor(e.who)}">${esc(e.who[0])}</i><span>${esc(first(e.who))}<small>${jdot(e.job)}${esc(jobById(e.job)?.name || e.job)} · since ${time12(e.in)}</small></span></span><span class="lh live"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span></button>`).join('')}</div>` : ''}
     <button class="btn lrb tsb" data-act="tsopen">${PENCIL}Edit timesheets</button>
     <div class="sec">Payroll reports</div>${payList}
     <button class="btn lrb" data-act="lrates">${DOLLAR}Pay rates and rules</button></div><div class="col">
@@ -401,6 +402,32 @@ function laborScreen() {
     <div class="sec">By person</div><div class="card">${Object.keys(ppl).length ? Object.entries(ppl).sort((a, b) => b[1].h - a[1].h).map(([n, v]) =>
       row(`data-tsp="${esc(n)}"`, `<i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>`, esc(n), [(S.data.pay || {})[n] ? usd(S.data.pay[n]) + '/hr' : 'No pay rate yet', v.pw && hrs(v.pw) + ' PW', v.ot && hrs(v.ot) + ' OT'].filter(Boolean).join(' · '), v.h, v.c)).join('') : '<div class="empty">No hours yet this month.</div>'}</div>
   </div></main>`;
+}
+// Computer layout: a toolbar of actions, one row of totals, then tables you can scan and click.
+function laborDesk({ m0, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, ppl }) {
+  const pct = (a, b) => b ? Math.round(a / b * 100) : 0, pay = S.data.pay || {};
+  const kpi = (l, v, sub, c) => `<div class="dk"><span>${c ? `<i style="background:${c}"></i>` : ''}${l}</span><b>${v}</b><small>${sub}</small></div>`;
+  const jobRows = Object.entries(jobs).sort((a, b) => b[1].c - a[1].c).map(([id, v]) => { const j = jobById(id);
+    return `<tr data-lsheet="job|${esc(id)}"><td><span class="dj">${jdot(id)}<b>${esc(j?.name || id)}</b><small>${esc(id)}</small></span></td><td>${j?.pw ? `<span class="pill pwp">PW ${usd(j.pw.rate)}</span>` : '<span class="dmute">Regular</span>'}</td><td class="n">${hrs(v.h)}</td><td class="n"><b>${money0(v.c)}</b></td><td class="n dbar"><i style="width:${pct(v.c, Ct)}%;background:${jobColor(id)}"></i></td></tr>`; }).join('');
+  const pplRows = Object.entries(ppl).sort((a, b) => b[1].h - a[1].h).map(([n, v]) =>
+    `<tr data-tsp="${esc(n)}"><td><span class="dj"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><b>${esc(n)}</b></span></td><td class="n dmute">${pay[n] ? usd(pay[n]) : '—'}</td><td class="n">${hrs(v.h)}</td><td class="n">${v.pw ? hrs(v.pw) : '–'}</td><td class="n">${v.ot ? `<span class="dot">${hrs(v.ot)}</span>` : '–'}</td><td class="n"><b>${money0(v.c)}</b></td></tr>`).join('');
+  const weeksRows = weeks.slice().reverse().map(w => { const end = addDays(w, 6), ready = addDays(w, 7), done = ready <= today();
+    return `<tr data-payweek="${w}"><td><b>${fmtDay(w, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric' })}</b></td><td class="dmute">${done ? 'Ready ' + fmtDay(ready, { weekday: 'short', month: 'short', day: 'numeric' }) : 'This week, so far'}</td><td class="n"><span class="dlink">${done ? 'Open report' : 'Preview'}</span></td></tr>`; }).join('');
+  $('#app').innerHTML = `<header class="band dlh">${TOPO('lab')}<div class="w"><div class="dtool">
+      <div class="dmn"><button class="icb" data-act="lprev" aria-label="Previous month">${L}</button><button class="icb" data-act="lnext" aria-label="Next month"${thisMonth ? ' disabled' : ''}>${R}</button>
+        <h1>${fromKey(m0).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h1>${thisMonth ? '<span class="mt">Labor this month</span>' : '<button class="jt" data-act="lnow">Back to this month</button>'}</div>
+      <div class="dact"><button class="dbtn" data-act="lrates">${DOLLAR}Pay rates</button><button class="dbtn" data-act="hadd">${PLUS}Add hours</button><button class="dbtn pri" data-act="tsopen">${PENCIL}Timesheets</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></div></div></div></header>
+  <main class="w dlab">
+    <section class="dkpi"><div class="dk big"><span>Labor cost · ${mName}${thisMonth ? ' so far' : ''}</span><b>${money(Ct)}</b>${H ? `<div class="cbar"><i style="flex:${t.Reg.c || .001};background:${C_REG}"></i><i style="flex:${t.PW.c || .001};background:${C_PW}"></i></div>` : ''}</div>
+      ${kpi('Regular', money0(t.Reg.c), hrsL(t.Reg.h), C_REG)}${kpi('Prevailing wage', money0(t.PW.c), hrsL(t.PW.h), C_PW)}${kpi('Hours', hrs(H), Object.keys(ppl).length + ' people')}${kpi('Overtime', hrs(ot), ot ? 'over 40 hrs a week' : 'none yet')}</section>
+    <div class="lgrid"><div class="dcol">
+      ${fix.length ? `<section class="dpan warn"><h2>${WARN}Needs a look <span>${fix.length}</span></h2>${fix.map(e => `<button class="drow" data-tsfix="${esc(e.who)}|${e.date}"><b>${esc(first(e.who))}</b><span>${fmtDay(e.date, { weekday: 'short', month: 'short', day: 'numeric' })} · ${e.flag === 'auto' ? `forgot to sign out, closed ${time12(e.out)}` : 'still signed in'}</span><em>Fix</em></button>`).join('')}</section>` : ''}
+      <section class="dpan"><h2>On the clock now <span>${thisMonth ? live.length : 0}</span></h2>${thisMonth && live.length ? live.map(e => `<button class="drow" data-tsfix="${esc(e.who)}|${e.date}"><i class="av" style="background:${avColor(e.who)}">${esc(e.who[0])}</i><b>${esc(first(e.who))}</b><span>${jdot(e.job)}${esc(jobById(e.job)?.name || e.job)}</span><em class="live"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></em></button>`).join('') : '<p class="dempty">Nobody is signed in right now.</p>'}</section>
+      <section class="dpan"><h2>Payroll reports</h2>${weeksRows ? `<table class="dtab"><tbody>${weeksRows}</tbody></table>` : '<p class="dempty">No payroll weeks yet.</p>'}</section>
+    </div><div class="dcol wide">
+      <section class="dpan"><h2>By job</h2>${jobRows ? `<table class="dtab"><thead><tr><th>Job</th><th>Pay</th><th class="n">Hours</th><th class="n">Cost</th><th class="n">Share</th></tr></thead><tbody>${jobRows}</tbody></table>` : '<p class="dempty">No hours yet this month.</p>'}</section>
+      <section class="dpan"><h2>By person</h2>${pplRows ? `<table class="dtab"><thead><tr><th>Person</th><th class="n">Rate</th><th class="n">Hours</th><th class="n">PW hrs</th><th class="n">OT</th><th class="n">Cost</th></tr></thead><tbody>${pplRows}</tbody></table>` : '<p class="dempty">No hours yet this month.</p>'}</section>
+    </div></div></main>`;
 }
 // A list of entries for one job or one person this month, each one tappable to fix.
 function laborList(kind, key) {
@@ -614,6 +641,7 @@ function timesheet(who, w) {
   </div></div>`); } finally { T.drawing = false; }
   const nb = $('#sheet .sheet'); if (nb && top) nb.scrollTop = top;
   if (foc) $(`[data-tl="${foc}"]`)?.focus();
+  if (T.jump) { T.jump = false; $('#sheet .tl.bad')?.scrollIntoView({ block: 'center' }); }
 }
 // Save one changed field. A new line waits until it has a job, then it's added.
 // One box per time: tap it for a list in 15-minute steps, or type it ("7", "730a", "5:30 pm", "17:30").
@@ -744,9 +772,21 @@ function todayScreen() {
       : tmrRows.length ? `<div class="sec">Tomorrow · ${tmrLabel}</div>` + tmrRows.map(r => assignCard(r, fmtDay(tmr, { weekday: 'long' }), true)).join('')
       : next ? `<div class="sec">Next up · ${fmtDay(next.d, { weekday: 'short', month: 'short', day: 'numeric' })}</div>` + next.r.map(r => assignCard(r, fmtDay(next.d, { weekday: 'long' }), true)).join('') : '')
     + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>`;
-  // Two columns on a computer; on a phone the columns just stack.
-  $('#app').innerHTML += `<main class="w lift tcols">${pinCard()}<div class="col">${colA}</div><div class="col">${colB}</div></main>`;
+  // Two columns on a computer; on a phone the columns just stack. Office people on a computer also see every crew's day.
+  const board = desk() && canEdit() ? crewsToday(all) : '';
+  $('#app').innerHTML += `<main class="w lift tcols">${pinCard()}<div class="col">${colA}</div><div class="col">${board}${colB}</div></main>`;
   S.rpTop = false;
+}
+// Computer, editors: every job today with who's on it and whether they've signed in.
+function crewsToday(all) {
+  const jobs = all.filter(r => r.job).sort((a, b) => mins(a.start) - mins(b.start)), hrsT = hoursAll().filter(e => e.date === today());
+  const who = (n, job, start) => { const es = hrsT.filter(e => e.who === n && e.job === job), open = es.find(e => !e.out), h = es.reduce((t, e) => t + worked(e), 0);
+    const st = open ? `<em class="on"><i class="cdot"></i>${time12(open.in)}</em>` : es.length ? `<em class="done">${hm(h)}</em>` : `<em${mins(nowHM()) > mins(start) + 30 ? ' class="late"' : ''}>Not in</em>`;
+    return `<span class="ctw"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>${esc(first(n))}${st}</span>`; };
+  const ins = new Set(hrsT.filter(e => !e.out).map(e => e.who)).size, crew = new Set(jobs.flatMap(r => r.crew)).size;
+  return `<section class="dpan ctd"><h2>Crews today <span>${ins} of ${crew} signed in</span><button class="dlinkb" data-tab="week">Week</button></h2>
+    ${jobs.length ? jobs.map(r => { const j = jobById(r.job) || {};
+      return `<button class="ctr" data-job="${esc(r.job)}" style="--jc:${jobColor(r.job)}"><span class="ctj"><b>${esc(j.name || r.job)}</b><small>${time12(r.start)}${j.pw ? ' · PW' : ''}${j.address ? ' · ' + esc(cleanAddr(j.address).split(',').slice(-2, -1)[0]?.trim() || '') : ''}</small></span><span class="ctc">${r.crew.map(n => who(n, r.job, r.start)).join('')}</span></button>`; }).join('') : '<p class="dempty">Nothing on the schedule today.</p>'}</section>`;
 }
 function daySection(d, rows) {
   return `<section class="day${d === today() ? ' now' : ''}${S.changed.has(d) ? ' chg' : ''}" data-date="${d}"><div class="dh">${fmtDay(d, { weekday: 'long' })}<span>${fmtDay(d, { month: 'short', day: 'numeric' })}</span>${S.changed.has(d) ? '<strong class="ctag">Updated</strong>' : ''}${d === today() ? '<em>Today</em>' : ''}</div>
@@ -1459,7 +1499,7 @@ function motion() {
 let navT = 0;
 function render(nav) {
   if (S.splashHold) { S.splashDirty = true; return; }  // no redraws while the opening animation plays
-  render2(); const fab = canEdit() && S.me && (!S.job || (desk() && S.tab === 'jobs')) && ['today', 'week', 'cal', 'jobs', 'labor'].includes(S.tab) && !!S.data;
+  render2(); const fab = canEdit() && S.me && (!S.job || (desk() && S.tab === 'jobs')) && ['today', 'week', 'cal', 'jobs', 'labor'].includes(S.tab) && !!S.data && !(desk() && S.tab === 'labor');
   if (fab) $('#app').insertAdjacentHTML('beforeend', S.tab === 'labor' ? `<button class="fab" data-act="hadd">${PLUS}Add hours</button>` : S.tab === 'jobs' ? `<button class="fab" data-act="jnew">${PLUS}New job</button>` : `<button class="fab" data-act="edadd">${PLUS}Add</button>`);
   const a = $('#app'); a.className = '';
   if (fab) a.classList.add('has-fab');
@@ -1470,7 +1510,7 @@ function render(nav) {
   deskAfter(); goShortcut();
 }
 // Computer layout: wide windows get a sidebar, a week board, a split Jobs view and centered pop-ups.
-const deskMQ = matchMedia('(min-width: 1100px)'), desk = () => deskMQ.matches;
+const deskMQ = matchMedia('(min-width: 960px)'), desk = () => deskMQ.matches;
 const setDesk = () => document.documentElement.classList.toggle('desk', desk());
 setDesk(); loadDeskMap(); deskMQ.addEventListener?.('change', () => { setDesk(); loadDeskMap(); if (S.data && !S.splashHold) { if (!desk() && S.tab === 'jobs') S.job = null; render(); } });
 function sideBar() {
@@ -1483,7 +1523,7 @@ function sideBar() {
   nav.querySelectorAll('button[data-tab]').forEach(b => { b.title = b.textContent.trim(); });
 }
 const setSlim = on => { document.documentElement.classList.toggle('slim', on); const b = $('#tabs .scol'); if (b) { b.title = b.ariaLabel = on ? 'Expand the sidebar' : 'Collapse the sidebar'; } };
-setSlim(!!store.get('slim'));
+setSlim(store.get('slim') ?? innerWidth < 1240);  // narrow computer windows start with the icon-only sidebar
 // Installed on a computer: the dark header runs up into the window's title bar.
 const wcoMQ = matchMedia('(display-mode: window-controls-overlay)');
 const setWco = () => document.documentElement.classList.toggle('wco', wcoMQ.matches);
@@ -1664,7 +1704,7 @@ function render2() {
   if (S.job) jobScreen(); else if (S.tab === 'week') weekScreen(); else if (S.tab === 'jobs') jobsScreen(); else if (S.tab === 'cal') calScreen(); else if (S.tab === 'labor' && canEdit()) laborScreen(); else todayScreen();
 }
 document.addEventListener('click', e => {
-  const b = e.target.closest('button, .ov, tr[data-hrow], tr[data-tsw]'); if (!b) return; const d = b.dataset;
+  const b = e.target.closest('button, .ov, tr[data-hrow], tr[data-tsw], tr[data-lsheet], tr[data-tsp], tr[data-payweek]'); if (!b) return; const d = b.dataset;
   if (b.classList.contains('ov') && e.target !== b) return;
   if (d.act === 'sclose') { closeSheet(); S.sAll = null; return; }
   if (d.jf) { S.jf = d.jf; $('.jlist').innerHTML = deskList(); return; }
@@ -1684,6 +1724,7 @@ document.addEventListener('click', e => {
   if (d.act === 'fclose') { S.form = null; closeSheet(); return; }
   if (d.clock) { const [op, jb] = d.clock.split('|'); return clock(op, jb); }
   if (d.hrow) { if (!$('#sheet .ov') || !S.lsheet) S.lsheet = null; const e = hoursAll().find(x => x.row === +d.hrow); return e && canEdit() ? hoursForm(e) : undefined; }
+  if (d.tsfix) { const i = d.tsfix.lastIndexOf('|'); S.ts = { jump: true }; return timesheet(d.tsfix.slice(0, i), mondayOf(d.tsfix.slice(i + 1))); }
   if (d.tsp) { const mm = S.lmonth.slice(0, 7), ds = (S.data.hours || []).filter(e => e.who === d.tsp && e.date.startsWith(mm)).map(e => e.date).sort(); S.ts = null; return timesheet(d.tsp, mondayOf(ds.length ? ds[ds.length - 1] : today())); }
   if (d.lsheet) { const i = d.lsheet.indexOf('|'); return laborList(d.lsheet.slice(0, i), d.lsheet.slice(i + 1)); }
   if (d.payweek) return payReport(d.payweek);
