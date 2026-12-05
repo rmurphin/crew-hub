@@ -17,7 +17,8 @@
  *             rewrite the past. Flag "auto" = forgot to sign out, closed by autoSignOut(). Editors fix rows in the app.
  *             People with Can edit ticked can add, change and delete schedule rows from the app.
  *   Jobs      Job ID | Job name | GC | Address | Type | Status | Start date | Prevailing wage ($/hr) |
- *             Crew notes | Site contact | Phone | Email | Site access
+ *             Crew notes | Site contact | Phone | Email | Site access | App color
+ *             App color is filled in once per job (see jobColors_) and can be changed in the app's Edit job.
  *   Scope     Job ID | Area | Scope | Product | Color | Sheen | Coats | Coverage | Qty
  *   Reports   Date | Job | Sent by | Sent at | Crew | Progress | What got done | Held up by | What happened | Need tomorrow
  *             Daily reports from the app, one per job per day. Anyone on that day's crew can send it; the sender or
@@ -293,6 +294,7 @@ function saveJob_(b, data, me) {
       var put = function (h, v) { if (col(h) >= 0) vals[col(h)] = v; };
       put('job id', id); put('job name', clip(it.name, 200)); put('gc', clip(it.gc, 200)); put('address', clip(it.address, 300)); put('type', clip(it.type, 60));
       put('status', status); put('start date', start); put('prevailing wage ($/hr)', rate === '' ? '' : Math.round(Number(rate) * 100) / 100);
+      if (/^#[0-9a-f]{6}$/i.test(it.jcolor || '')) { if (col('app color') < 0) { sh.getRange(1, head.length + 1).setValue('App color').setFontWeight('bold'); head.push('app color'); vals.push(''); } put('app color', it.jcolor.toLowerCase()); }
       put('crew notes', clip(it.crewNotes, 1000)); put('site contact', clip(it.contact)); put('phone', clip(it.phone, 200)); put('email', clip(it.email)); put('site access', clip(it.access, 1000));
       if (op === 'add') row = firstEmpty_(sh, ['job id', 'job name']);
       sh.getRange(row, 1, 1, head.length).setValues([vals]);
@@ -541,11 +543,13 @@ function build_() {
     [['contact', 'site contact'], ['phone', 'phone'], ['email', 'email'], ['access', 'site access']].forEach(function (p) {
       var v = txt_(r, p[1]); if (v) site[p[0]] = v;
     });
-    jobs.push({ id: id, row: r._row, name: name, gc: txt_(r, 'gc'), address: txt_(r, 'address'), type: txt_(r, 'type'), status: status || 'Not Started',
+    var jc = txt_(r, 'app color').toLowerCase();
+    jobs.push({ color: /^#[0-9a-f]{6}$/.test(jc) ? jc : '', id: id, row: r._row, name: name, gc: txt_(r, 'gc'), address: txt_(r, 'address'), type: txt_(r, 'type'), status: status || 'Not Started',
                 start: day(r['start date']), pw: rate > 0 ? { rate: Math.round(rate * 100) / 100 } : null,
                 crewNotes: txt_(r, 'crew notes'), site: site, scope: scope[id] || [], geo: geo_(txt_(r, 'address'), budget) });
   });
 
+  jobColors_(ss, jobs, schedule);
   var updated = PropertiesService.getScriptProperties().getProperty('updated');
   // Receipts from the last 400 days.
   var receipts = [], since = Utilities.formatDate(new Date(Date.now() - 400 * 864e5), tz, 'yyyy-MM-dd');
@@ -747,4 +751,25 @@ function autoSignOut() {
 function installLaborTriggers() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'autoSignOut') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('autoSignOut').timeBased().everyHours(1).create();
+}
+
+/* Every job gets its own color in the app (calendar, Labor page, payroll report). A job without one gets the
+   palette color fewest open jobs are using, saved to the Jobs tab's App color column so it never changes on its own.
+   The first time, jobs keep the colors they already had (scheduled jobs in job-number order). Same list as the app. */
+var JOB_PALETTE = ['#22a861', '#2f7be0', '#eba312', '#ec5b37', '#8b5cf6', '#0ea5a5', '#e0418f', '#7fae12', '#b5793a', '#4f6bd8', '#1f4e9c', '#6b7a8f'];
+function jobColors_(ss, jobs, schedule) {
+  var missing = jobs.filter(function (j) { return !j.color; });
+  if (!missing.length) return;
+  var sh = ss.getSheetByName('Jobs'), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
+  var c = head.indexOf('app color');
+  if (c < 0) { c = head.length; sh.getRange(1, c + 1).setValue('App color').setFontWeight('bold'); }
+  var firstTime = jobs.every(function (j) { return !j.color; });
+  var was = firstTime ? Object.keys(schedule.reduce(function (o, r) { if (r.job) o[r.job] = 1; return o; }, {})).sort() : [];
+  var use = function (col) { return jobs.filter(function (j) { return j.color === col && !DONE.test(j.status); }).length; };
+  missing.sort(function (a, b) { var ia = was.indexOf(a.id), ib = was.indexOf(b.id); return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || (a.id < b.id ? -1 : 1); });
+  missing.forEach(function (j) {
+    var i = was.indexOf(j.id);
+    j.color = i >= 0 ? JOB_PALETTE[i % JOB_PALETTE.length] : JOB_PALETTE.slice().sort(function (x, y) { return use(x) - use(y); })[0];
+    sh.getRange(j.row, c + 1).setValue(j.color);
+  });
 }

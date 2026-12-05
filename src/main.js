@@ -514,10 +514,11 @@ function payReport(w) {
       if (!rs.length) return `<tr class="nd"><td>${dl}</td><td colspan="9">No hours</td></tr>`;
       const tot = rs.reduce((t, e) => t + worked(e), 0);
       return rs.map((e, i) => { const j = jobById(e.job) || {}, pw = e.type === 'PW';
-        return `<tr${i ? ' class="cont"' : ''}>${i ? '' : `<td rowspan="${rs.length}">${dl}<small>Day total ${hm(tot)}</small></td>`}<td>${esc(j.name || e.job)}<small>${esc(e.job)}</small></td><td>${time12(e.in)}</td><td>${time12(e.out)}</td><td>${hm(spanM(e) / 60)}${e.lunch ? `<small>−${e.lunch}m lunch</small>` : ''}</td>
+        return `<tr class="jr${i ? ' cont' : ''}" style="--jc:${jobColor(e.job)}">${i ? '' : `<td rowspan="${rs.length}">${dl}<small>Day total ${hm(tot)}</small></td>`}<td class="jcell"><i class="jsw"></i>${esc(j.name || e.job)}<small>${esc(e.job)}</small></td><td>${time12(e.in)}</td><td>${time12(e.out)}</td><td>${hm(spanM(e) / 60)}${e.lunch ? `<small>−${e.lunch}m lunch</small>` : ''}</td>
           <td>${pw ? `<b>Yes</b><small>${usd(e.rate)}/hr</small>` : 'No'}</td><td>${esc(j.type || '–')}</td><td>${esc(stateOf(j.address) || '–')}</td><td class="ad">${pw ? esc(cleanAddr(j.address)) || '–' : '–'}</td><td class="ad">${esc(e.note || '') || '–'}${e.flag === 'auto' ? ' (auto sign-out)' : ''}</td></tr>`; }).join(''); }).join('');
     return `<section class="prp"><div class="prh"><div><b>${esc(n)}</b><span>Timesheet · ${(S.data.pay || {})[n] ? usd(S.data.pay[n]) + '/hr regular' : 'no pay rate set'}</span></div><div class="prr"><b>${range}</b><span>MP Northwest</span></div></div>
       <div class="prst">${stat.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+      <div class="prk">${[...new Set(p.rows.map(e => e.job))].map(id => `<span style="--jc:${jobColor(id)}"><i class="jsw"></i>${esc(jobById(id)?.name || id)} <b>${hm(p.rows.filter(e => e.job === id).reduce((t, e) => t + worked(e), 0))}</b></span>`).join('')}</div>
       <div class="prw"><table class="prt prd"><thead><tr><th>Day</th><th>Job</th><th>Clock in</th><th>Clock out</th><th>Total</th><th>Prevailing</th><th>Job type</th><th>State</th><th>Address</th><th>Manager notes</th></tr></thead><tbody>${body}</tbody></table></div></section>`; };
   const T = names.reduce((t, n) => { for (const k of ['reg', 'ot', 'pw', 'brk', 'gross']) t[k] += ppl[n][k]; return t; }, { reg: 0, ot: 0, pw: 0, brk: 0, gross: 0 });
   showSheet(`<div class="ov" data-act="close"><div class="sheet ed payw" role="dialog" aria-modal="true" aria-labelledby="pH">
@@ -573,8 +574,9 @@ function daySection(d, rows) {
         : canEdit() ? `<button class="dn dno" data-edrow="${esc(JSON.stringify(r))}">${esc(r.notes || 'No work')}<span class="pen" aria-hidden="true">${PENCIL}</span></button>` : `<div class="dn">${esc(r.notes || 'No work')}</div>`).join('') : `<div class="dn dcalm"><svg class="ctopo" viewBox="-20 -6 40 12" aria-hidden="true"><use href="#topo-map"/></svg><span>Open day</span></div>`}</section>`;
 }
 // Each job keeps one color everywhere on the calendar (bars, legend, day list). Mid tones read on light and dark.
-const PALETTE = ['#22a861', '#2f7be0', '#eba312', '#ec5b37', '#8b5cf6', '#0ea5a5', '#e0418f', '#7fae12', '#b5793a'];
-const jobColor = id => { const ids = [...new Set((S.data?.schedule || []).filter(r => r.job).map(r => r.job))].sort(); const i = ids.indexOf(id); return i < 0 ? '#8a938c' : PALETTE[i % PALETTE.length]; };
+// Same list and order as the sheet script, which gives every job its own color once and saves it (Jobs tab, App color).
+const PALETTE = ['#22a861', '#2f7be0', '#eba312', '#ec5b37', '#8b5cf6', '#0ea5a5', '#e0418f', '#7fae12', '#b5793a', '#4f6bd8', '#1f4e9c', '#6b7a8f'];
+const jobColor = id => { const c = jobById(id)?.color; if (c) return c; const ids = [...new Set((S.data?.schedule || []).filter(r => r.job).map(r => r.job))].sort(); const i = ids.indexOf(id); return i < 0 ? '#8a938c' : PALETTE[i % PALETTE.length]; };
 function calScreen() {
   const m0 = S.month, first = fromKey(m0), start = mondayOf(m0), mm = m0.slice(0, 7);
   const lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0), weeks = Math.ceil(((first.getDay() + 6) % 7 + lastDay.getDate()) / 7);
@@ -867,12 +869,13 @@ const JOB_FIELDS = [['name', 'Job name'], ['gc', 'GC'], ['address', 'Address', '
 const SCOPE_FIELDS = [['area', 'Area', 'list'], ['scope', 'Scope'], ['product', 'Product'], ['color', 'Color'], ['sheen', 'Sheen', 'list', ['Flat', 'Matte', 'Eggshell', 'Satin', 'Semi-Gloss', 'Gloss']],
   ['coats', 'Coats', 'num'], ['sqft', 'Coverage'], ['gallons', 'Qty']];
 const nextJobId = () => { const n = (S.data?.jobs || []).map(j => +(j.id.match(/\d+/) || [0])[0]); return 'P-' + pad(Math.max(0, ...n) + 1); };
+const freeColor = () => { const used = (S.data?.jobs || []).filter(j => !/^complete/i.test(j.status || '')).map(j => jobColor(j.id)); return PALETTE.map(c => [c, used.filter(u => u === c).length]).sort((a, b) => a[1] - b[1])[0][0]; };
 function jobForm(j) {  // j: a job to edit, or null for a new one
   const s = j?.site || {};
   S.form = { kind: 'job', row: j?.row || null, expect: j ? { id: j.id } : null, del: false, busy: false, err: '',
-    v: j ? { id: j.id, name: j.name, gc: j.gc, address: j.address, type: j.type, status: j.status, start: j.start || '', rate: j.pw?.rate ?? '', crewNotes: j.crewNotes || '',
+    v: j ? { id: j.id, name: j.name, gc: j.gc, address: j.address, type: j.type, status: j.status, start: j.start || '', rate: j.pw?.rate ?? '', crewNotes: j.crewNotes || '', jcolor: jobColor(j.id),
       contact: s.contact || '', phone: s.phone || '', email: s.email || '', access: s.access || '' }
-      : { id: '', name: '', gc: '', address: '', type: '', status: 'Not Started', start: '', rate: '', crewNotes: '', contact: '', phone: '', email: '', access: '' } };
+      : { id: '', name: '', gc: '', address: '', type: '', status: 'Not Started', start: '', rate: '', crewNotes: '', jcolor: freeColor(), contact: '', phone: '', email: '', access: '' } };
   drawForm();
 }
 function scopeForm(j, i) {  // i: index into j.scope, or -1 for a new line
@@ -901,6 +904,7 @@ function drawForm() {
     <div class="sh"><h2 id="fH">${title}</h2><button class="done" data-act="fclose">Cancel</button></div>
     ${isJob && !f.row ? '<p class="sub">Use the same job number as your company tracker.</p>' : `<p class="sub">${isJob ? `<b>${esc(v.id)}</b>` : esc(job ? job.id + ' · ' + job.name : '')}</p>`}
     ${body}
+    ${isJob ? `<div class="fl">Color in the app<div class="swp" role="group" aria-label="Job color">${PALETTE.map(c => `<button data-jcolor="${c}" style="--c:${c}" aria-pressed="${c === v.jcolor}" aria-label="Color ${c}"></button>`).join('')}</div></div>` : ''}
     ${isJob && v.status === 'Complete' ? '<p class="hint">Complete jobs drop off the crew\'s Jobs list once they\'re off the schedule.</p>' : ''}
     ${f.err ? `<p class="ferr" role="alert">${esc(f.err)}</p>` : ''}
     <div class="btns ${f.row && !isJob ? '' : 'one'}"><button class="btn go" data-act="fsave"${f.busy ? ' disabled' : ''}>${f.busy ? 'Saving…' : 'Save'}</button>${f.row && !isJob ? `<button class="btn del" data-act="fdel"${f.busy ? ' disabled' : ''}>${f.del ? 'Tap again to delete' : 'Delete'}</button>` : ''}</div>
@@ -939,7 +943,7 @@ function previewForm(b) {  // preview only: apply the change to the sample data 
   if (b.action === 'job') {
     let j = jobs.find(x => x.id === (b.expect?.id || it.id));
     if (!j) { j = { id: it.id, scope: [], row: jobs.length + 2 }; jobs.push(j); }
-    Object.assign(j, { name: it.name, gc: it.gc, address: it.address, type: it.type, status: it.status, start: it.start, crewNotes: it.crewNotes, pw: +it.rate > 0 ? { rate: +it.rate } : null,
+    Object.assign(j, { name: it.name, gc: it.gc, address: it.address, type: it.type, status: it.status, start: it.start, crewNotes: it.crewNotes, color: it.jcolor || j.color, pw: +it.rate > 0 ? { rate: +it.rate } : null,
       site: Object.fromEntries(['contact', 'phone', 'email', 'access'].filter(k => it[k]).map(k => [k, it[k]])) });
     return { ok: true };
   }
@@ -1516,6 +1520,7 @@ document.addEventListener('click', e => {
   if (d.act === 'rsave') return ratesSave();
   if (d.act === 'pprint') return window.print();
   if (d.act === 'lprev' || d.act === 'lnext' || d.act === 'lnow') { const f = fromKey(S.lmonth); if (d.act === 'lnow') S.lmonth = today().slice(0, 8) + '01'; else { f.setMonth(f.getMonth() + (d.act === 'lprev' ? -1 : 1)); S.lmonth = keyOf(f); } return render(d.act === 'lprev' ? 'prev' : d.act === 'lnext' ? 'next' : 'tab'); }
+  if (d.jcolor && S.form) { S.form.v.jcolor = d.jcolor; buzz(); return drawForm(); }
   if (d.sidx !== undefined) return scopeForm(jobById(S.job), +d.sidx);
   if (d.rrow) return rcptForm((canEdit() ? S.data.receipts : S.data.myReceipts).find(r => r.row === +d.rrow));
   if (d.rpnew) { const [jb, dt] = d.rpnew.split('|'); return rpNew(jb, dt); }

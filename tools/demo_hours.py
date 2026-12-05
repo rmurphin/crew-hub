@@ -44,6 +44,9 @@ for day in range(-42, 2):  # six weeks back through Tuesday
 add(2, 'Sam Ortiz', 'D-101', 6 * 60 + 57, 0)
 add(2, 'Casey Brooks', 'D-103', 7 * 60 + 54, 0)
 add(2, 'Drew Nolan', 'D-103', 8 * 60 + 3, 0)
+PALETTE = ['#22a861', '#2f7be0', '#eba312', '#ec5b37', '#8b5cf6', '#0ea5a5', '#e0418f', '#7fae12', '#b5793a', '#4f6bd8', '#1f4e9c', '#6b7a8f']
+order = sorted({s['job'] for s in d['schedule'] if s.get('job')}); order += [j['id'] for j in d['jobs'] if j['id'] not in order]
+for j in d['jobs']: j['color'] = PALETTE[order.index(j['id']) % len(PALETTE)]
 d['hours'] = hours
 d['pay'] = pay
 d['laborRules'] = {'ot': True, 'lunch': 30, 'lunchOver': 5, 'close': '19:00', 'burden': 0}
