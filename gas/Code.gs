@@ -687,8 +687,9 @@ function hoursRow_(e, head, me) {
   return vals;
 }
 // Drive time and Shop are paid time that isn't a job. Saved in the Hours tab's Job column as DRIVE or SHOP.
-var NONJOB = { DRIVE: 'Drive time', SHOP: 'Shop' };
-function hoursJob_(v) { var t = String(v || '').trim(); if (/^drive/i.test(t)) return 'DRIVE'; if (/^shop/i.test(t)) return 'SHOP'; return jobId(t); }
+// NEW: someone signed in to a job that isn't on the Jobs tab yet. The name they typed is kept in Sub-job until an editor matches it.
+var NONJOB = { DRIVE: 'Drive time', SHOP: 'Shop', NEW: 'Job not listed' };
+function hoursJob_(v) { var t = String(v || '').trim(); if (/^drive/i.test(t)) return 'DRIVE'; if (/^shop/i.test(t)) return 'SHOP'; if (/^(job )?not listed|^new job/i.test(t)) return 'NEW'; return jobId(t); }
 function subsOf_(data, id, rules) {
   if (id === 'SHOP') return (rules || laborRules_()).shopSubs || [];
   var j = data.jobs.filter(function (x) { return x.id === id; })[0];
@@ -745,6 +746,7 @@ function saveClock_(b, data, me) {
   if (b.op === 'in' && !job) return { ok: false, error: 'That job is not on the Jobs tab.' };
   var subs = b.op === 'in' ? subsOf_(data, job.id, rules) : [], sub = subs.indexOf(String(b.sub || '')) >= 0 ? String(b.sub) : '';
   if (subs.length && !sub) return { ok: false, error: 'Pick which part of the job you are on.' };
+  if (b.op === 'in' && job.id === 'NEW') { sub = String(b.sub || '').replace(/\s+/g, ' ').trim().slice(0, 60); if (sub.length < 2) return { ok: false, error: 'Type the name of the job you are at.' }; }
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) return { ok: false, error: 'Someone else is saving. Try again in a moment.' };
   // The reply carries the person's lines for today (and any row that was removed) so the app updates without a reload.
@@ -811,7 +813,7 @@ function saveHours_(b, data, me) {
     unreview_(was && was.who, was && was.date); if (b.op !== 'delete') unreview_(it.who, it.date);  // a change re-opens that person's week for review
     if (b.op === 'delete') { sh.deleteRow(b.row); onEdit(); return { ok: true }; }
     var e = { date: it.date, job: it.job, who: it.who, 'in': it['in'], out: it.out || '', lunch: Number(it.lunch) || 0, type: it.type === 'PW' ? 'PW' : 'Reg',
-              rate: Math.max(0, Number(it.rate) || 0), note: String(it.note || '').slice(0, 300), sub: String(it.sub || '').trim().slice(0, 40), flag: /^(auto|cap40|set:\d{2}:\d{2})$/.test(it.flag || '') ? it.flag : '' };
+              rate: Math.max(0, Number(it.rate) || 0), note: String(it.note || '').slice(0, 300), sub: String(it.sub || '').trim().slice(0, 60), flag: /^(auto|cap40|set:\d{2}:\d{2})$/.test(it.flag || '') ? it.flag : '' };
     if (b.op === 'update') { sh.getRange(b.row, 1, 1, head.length).setValues([hoursRow_(e, head, me)]); e.row = b.row; } else { sh.appendRow(hoursRow_(e, head, me)); e.row = sh.getLastRow(); }
     onEdit(); return { ok: true, entry: e };
   } finally { lock.releaseLock(); }
