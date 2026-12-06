@@ -645,15 +645,17 @@
       let s = split.get(e), P = ppl[_b = e.who] || (ppl[_b] = blank());
       P.work += spanM(e) / 60, P.brk += (+e.lunch || 0) / 60, P.reg += s.reg, P.ot += s.ot, e.type === "PW" && (P.pw += s.reg + s.ot), P.gross += (s.reg + s.ot * 1.5) * (+e.rate || 0), P.rows.push(e);
     }
-    let names = Object.keys(ppl).sort(), range = `${fmtDay(w, { month: "short", day: "numeric" })} \u2013 ${fmtDay(end, { month: "short", day: "numeric", year: "numeric" })}`, open2 = all.filter((e) => e.date >= w && e.date <= end && needsLook(e)).length, person = (n) => {
-      let p = ppl[n], paid = p.reg + p.ot, stat = [[hm(p.work), "Work hours"], [hm(p.pto), "PTO (paid)"], [hm(paid + p.pto), "Total paid hours"], [hm(p.reg), "Regular"], [hm(p.ot), "Overtime"], [hm(p.brk), "Unpaid breaks"], [hm(p.pw), "Prevailing wage hrs"]], body = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(w, i)).filter((d, i) => i < 5 || p.rows.some((e) => e.date === d) || ptoUsedOn(n, d).length).map((d) => {
+    let names = Object.keys(ppl).sort(), range = `${fmtDay(w, { month: "short", day: "numeric" })} \u2013 ${fmtDay(end, { month: "short", day: "numeric", year: "numeric" })}`, open2 = all.filter((e) => e.date >= w && e.date <= end && needsLook(e)).length;
+    S.payTitle = `MPNW Payroll ${fmtDay(w, { month: "short", day: "numeric" })} - ${fmtDay(end, { month: "short", day: "numeric", year: "numeric" }).replace(",", "")}`;
+    let person = (n) => {
+      let p = ppl[n], paid = p.reg + p.ot, stat = [[hm(p.work), "Work hours"], [hm(p.pto), "PTO (paid)"], [hm(paid + p.pto), "Total paid hours"], [hm(p.reg), "Regular"], [hm(p.ot), "Overtime"], [hm(p.brk), "Unpaid breaks"], [hm(p.pw), "Prevailing wage"]], body = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(w, i)).filter((d, i) => i < 5 || p.rows.some((e) => e.date === d) || ptoUsedOn(n, d).length).map((d) => {
         let rs = p.rows.filter((e) => e.date === d).sort((a, b) => mins(a.in) - mins(b.in)), dl = fmtDay(d, { weekday: "short" }) + " " + +d.slice(5, 7) + "/" + +d.slice(8), off = ptoUsedOn(n, d);
-        if (!rs.length && !off.length) return `<tr class="nd"><td>${dl}</td><td colspan="9">No hours</td></tr>`;
-        let tot = rs.reduce((t, e) => t + worked(e), 0) + off.reduce((t, x) => t + x.hours, 0), span = rs.length + off.length, ptoRows = off.map((x, i) => `<tr class="jr ptor${i + rs.length ? " cont" : ""}" style="--jc:#0e9f8a">${i + rs.length ? "" : `<td rowspan="${span}">${dl}<small>Day total ${hm(tot)}</small></td>`}<td class="jcell"><i class="jsw"></i>PTO<small>Paid sick leave</small></td><td>\u2013</td><td>\u2013</td><td>${hm(x.hours)}</td><td>No</td><td>\u2013</td><td>\u2013</td><td class="ad">\u2013</td><td class="ad">${esc(x.note || "") || "\u2013"}</td></tr>`).join("");
+        if (!rs.length && !off.length) return `<tr class="nd"><td class="dy">${dl}</td><td colspan="10">No hours</td></tr>`;
+        let tot = rs.reduce((t, e) => t + worked(e), 0) + off.reduce((t, x) => t + x.hours, 0), span = rs.length + off.length, ptoRows = off.map((x, i) => `<tr class="jr ptor${i + rs.length ? " cont" : ""}" style="--jc:#0e9f8a">${i + rs.length ? "" : `<td class="dy" rowspan="${span}">${dl}</td>`}<td class="jcell"><i class="jsw"></i>PTO<small>Paid sick leave</small></td><td class="n">\u2013</td><td class="n">\u2013</td><td class="n">${hm(x.hours)}</td>${i + rs.length ? "" : `<td class="n dtot" rowspan="${span}">${hm(tot)}</td>`}<td class="c">No</td><td class="c">\u2013</td><td class="c st">WA</td><td class="ad">\u2013</td><td class="ad">${esc(x.note || "") || "\u2013"}</td></tr>`).join("");
         return rs.map((e, i) => {
           let j = jobById(e.job) || {}, pw = e.type === "PW";
-          return `<tr class="jr${i ? " cont" : ""}" style="--jc:${jobColor(e.job)}">${i ? "" : `<td rowspan="${span}">${dl}<small>Day total ${hm(tot)}</small></td>`}<td class="jcell"><i class="jsw"></i>${esc(j.name || e.job)}${e.sub ? ` \xB7 ${esc(e.sub)}` : ""}${j.nonjob ? "" : `<small>${esc(e.job)}</small>`}</td><td>${time12(e.in)}</td><td>${time12(e.out)}</td><td>${hm(spanM(e) / 60)}${e.lunch ? `<small>\u2212${e.lunch}m lunch</small>` : ""}</td>
-          <td>${pw ? `<b>Yes</b><small>${usd(e.rate)}/hr</small>` : "No"}</td><td>${esc(j.type || "\u2013")}</td><td>${esc(stateOf(j.address) || "\u2013")}</td><td class="ad">${pw && esc(cleanAddr(j.address)) || "\u2013"}</td><td class="ad">${esc(e.note || "") || "\u2013"}${e.flag === "auto" ? " (auto sign-out)" : ""}</td></tr>`;
+          return `<tr class="jr${i ? " cont" : ""}" style="--jc:${jobColor(e.job)}">${i ? "" : `<td class="dy" rowspan="${span}">${dl}</td>`}<td class="jcell"><i class="jsw"></i>${esc(j.name || e.job)}${e.sub ? ` \xB7 ${esc(e.sub)}` : ""}</td><td class="n">${time12(e.in)}</td><td class="n">${time12(e.out)}</td><td class="n">${hm(spanM(e) / 60)}${e.lunch ? `<small>\u2212${e.lunch}m lunch</small>` : ""}</td>${i ? "" : `<td class="n dtot" rowspan="${span}">${hm(tot)}</td>`}
+          <td class="c">${pw ? `<b>Yes</b><small>${usd(e.rate)}/hr</small>` : "No"}</td><td class="c">${esc(j.type || "\u2013")}</td><td class="c st">${esc(stateOf(j.address) || "WA")}</td><td class="ad">${pw && esc(cleanAddr(j.address)) || "\u2013"}</td><td class="ad">${esc(e.note || "") || "\u2013"}${e.flag === "auto" ? " (auto sign-out)" : ""}</td></tr>`;
         }).join("") + ptoRows;
       }).join("");
       return `<section class="prp"><div class="prh"><div><b>${esc(n)}</b><span>Timesheet \xB7 ${(() => {
@@ -665,7 +667,7 @@
         let [id, sub] = k.split("\0");
         return `<span style="--jc:${jobColor(id)}"><i class="jsw"></i>${esc(lineName({ job: id, sub }))} <b>${hm(p.rows.filter((e) => e.job === id && (e.sub || "") === sub).reduce((t, e) => t + worked(e), 0))}</b></span>`;
       }).join("")}</div>
-      <div class="prw"><table class="prt prd"><thead><tr><th>Day</th><th>Job</th><th>Clock in</th><th>Clock out</th><th>Total</th><th>Prevailing</th><th>Job type</th><th>State</th><th>Address</th><th>Manager notes</th></tr></thead><tbody>${body}</tbody></table></div></section>`;
+      <div class="prw"><table class="prt prd"><thead><tr><th class="dy">Day</th><th class="jh">Job</th><th class="n">Clock in</th><th class="n">Clock out</th><th class="n">Total</th><th class="n">Day total</th><th class="c">Prevailing</th><th class="c">Job type</th><th class="c st">State</th><th class="ad">Address</th><th class="ad">Manager notes</th></tr></thead><tbody>${body}</tbody></table></div></section>`;
     }, T = names.reduce((t, n) => {
       for (let k of ["reg", "ot", "pw", "brk", "gross", "pto"]) t[k] += ppl[n][k];
       return t;
@@ -1337,7 +1339,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612061617".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612061651".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -2407,7 +2409,12 @@
     if (d.act === "rclose")
       return S.rf = null, closeSheet();
     if (d.act === "rsave") return ratesSave();
-    if (d.act === "pprint") return window.print();
+    if (d.act === "pprint") {
+      let t = document.title;
+      return document.title = S.payTitle || t, addEventListener("afterprint", () => {
+        document.title = t;
+      }, { once: !0 }), window.print();
+    }
     if (d.act === "lprev" || d.act === "lnext" || d.act === "lnow") {
       let f = fromKey(S.lmonth);
       return d.act === "lnow" ? S.lmonth = today().slice(0, 8) + "01" : (f.setMonth(f.getMonth() + (d.act === "lprev" ? -1 : 1)), S.lmonth = keyOf(f)), render(d.act === "lprev" ? "prev" : d.act === "lnext" ? "next" : "tab");

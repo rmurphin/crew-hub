@@ -669,20 +669,21 @@ function payReport(w) {
   const names = Object.keys(ppl).sort();
   const range = `${fmtDay(w, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric', year: 'numeric' })}`;
   const open = all.filter(e => e.date >= w && e.date <= end && needsLook(e)).length;
+  S.payTitle = `MPNW Payroll ${fmtDay(w, { month: 'short', day: 'numeric' })} - ${fmtDay(end, { month: 'short', day: 'numeric', year: 'numeric' }).replace(',', '')}`;
   const person = n => { const p = ppl[n], paid = p.reg + p.ot;
-    const stat = [[hm(p.work), 'Work hours'], [hm(p.pto), 'PTO (paid)'], [hm(paid + p.pto), 'Total paid hours'], [hm(p.reg), 'Regular'], [hm(p.ot), 'Overtime'], [hm(p.brk), 'Unpaid breaks'], [hm(p.pw), 'Prevailing wage hrs']];
+    const stat = [[hm(p.work), 'Work hours'], [hm(p.pto), 'PTO (paid)'], [hm(paid + p.pto), 'Total paid hours'], [hm(p.reg), 'Regular'], [hm(p.ot), 'Overtime'], [hm(p.brk), 'Unpaid breaks'], [hm(p.pw), 'Prevailing wage']];
     const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(w, i)).filter((d, i) => i < 5 || p.rows.some(e => e.date === d) || ptoUsedOn(n, d).length);  // Mon-Fri, plus a weekend day only if worked
     const body = days.map(d => { const rs = p.rows.filter(e => e.date === d).sort((a, b) => mins(a.in) - mins(b.in)), dl = fmtDay(d, { weekday: 'short' }) + ' ' + (+d.slice(5, 7)) + '/' + (+d.slice(8)), off = ptoUsedOn(n, d);
-      if (!rs.length && !off.length) return `<tr class="nd"><td>${dl}</td><td colspan="9">No hours</td></tr>`;
+      if (!rs.length && !off.length) return `<tr class="nd"><td class="dy">${dl}</td><td colspan="10">No hours</td></tr>`;
       const tot = rs.reduce((t, e) => t + worked(e), 0) + off.reduce((t, x) => t + x.hours, 0), span = rs.length + off.length;
-      const ptoRows = off.map((x, i) => `<tr class="jr ptor${i + rs.length ? ' cont' : ''}" style="--jc:#0e9f8a">${i + rs.length ? '' : `<td rowspan="${span}">${dl}<small>Day total ${hm(tot)}</small></td>`}<td class="jcell"><i class="jsw"></i>PTO<small>Paid sick leave</small></td><td>–</td><td>–</td><td>${hm(x.hours)}</td><td>No</td><td>–</td><td>–</td><td class="ad">–</td><td class="ad">${esc(x.note || '') || '–'}</td></tr>`).join('');
+      const ptoRows = off.map((x, i) => `<tr class="jr ptor${i + rs.length ? ' cont' : ''}" style="--jc:#0e9f8a">${i + rs.length ? '' : `<td class="dy" rowspan="${span}">${dl}</td>`}<td class="jcell"><i class="jsw"></i>PTO<small>Paid sick leave</small></td><td class="n">–</td><td class="n">–</td><td class="n">${hm(x.hours)}</td>${i + rs.length ? '' : `<td class="n dtot" rowspan="${span}">${hm(tot)}</td>`}<td class="c">No</td><td class="c">–</td><td class="c st">WA</td><td class="ad">–</td><td class="ad">${esc(x.note || '') || '–'}</td></tr>`).join('');
       return rs.map((e, i) => { const j = jobById(e.job) || {}, pw = e.type === 'PW';
-        return `<tr class="jr${i ? ' cont' : ''}" style="--jc:${jobColor(e.job)}">${i ? '' : `<td rowspan="${span}">${dl}<small>Day total ${hm(tot)}</small></td>`}<td class="jcell"><i class="jsw"></i>${esc(j.name || e.job)}${e.sub ? ` · ${esc(e.sub)}` : ''}${j.nonjob ? '' : `<small>${esc(e.job)}</small>`}</td><td>${time12(e.in)}</td><td>${time12(e.out)}</td><td>${hm(spanM(e) / 60)}${e.lunch ? `<small>−${e.lunch}m lunch</small>` : ''}</td>
-          <td>${pw ? `<b>Yes</b><small>${usd(e.rate)}/hr</small>` : 'No'}</td><td>${esc(j.type || '–')}</td><td>${esc(stateOf(j.address) || '–')}</td><td class="ad">${pw ? esc(cleanAddr(j.address)) || '–' : '–'}</td><td class="ad">${esc(e.note || '') || '–'}${e.flag === 'auto' ? ' (auto sign-out)' : ''}</td></tr>`; }).join('') + ptoRows; }).join('');
+        return `<tr class="jr${i ? ' cont' : ''}" style="--jc:${jobColor(e.job)}">${i ? '' : `<td class="dy" rowspan="${span}">${dl}</td>`}<td class="jcell"><i class="jsw"></i>${esc(j.name || e.job)}${e.sub ? ` · ${esc(e.sub)}` : ''}</td><td class="n">${time12(e.in)}</td><td class="n">${time12(e.out)}</td><td class="n">${hm(spanM(e) / 60)}${e.lunch ? `<small>−${e.lunch}m lunch</small>` : ''}</td>${i ? '' : `<td class="n dtot" rowspan="${span}">${hm(tot)}</td>`}
+          <td class="c">${pw ? `<b>Yes</b><small>${usd(e.rate)}/hr</small>` : 'No'}</td><td class="c">${esc(j.type || '–')}</td><td class="c st">${esc(stateOf(j.address) || 'WA')}</td><td class="ad">${pw ? esc(cleanAddr(j.address)) || '–' : '–'}</td><td class="ad">${esc(e.note || '') || '–'}${e.flag === 'auto' ? ' (auto sign-out)' : ''}</td></tr>`; }).join('') + ptoRows; }).join('');
     return `<section class="prp"><div class="prh"><div><b>${esc(n)}</b><span>Timesheet · ${(() => { const wr = weekRateOf(n, w); return wr.rate ? usd(wr.rate) + '/hr regular' : 'no pay rate set'; })()}</span></div><div class="prr"><b>${range}</b><span>MP Northwest</span></div></div>
       <div class="prst">${stat.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
       <div class="prk">${[...new Set(p.rows.map(e => e.job + '\u0000' + (e.sub || '')))].map(k => { const [id, sub] = k.split('\u0000'); return `<span style="--jc:${jobColor(id)}"><i class="jsw"></i>${esc(lineName({ job: id, sub }))} <b>${hm(p.rows.filter(e => e.job === id && (e.sub || '') === sub).reduce((t, e) => t + worked(e), 0))}</b></span>`; }).join('')}</div>
-      <div class="prw"><table class="prt prd"><thead><tr><th>Day</th><th>Job</th><th>Clock in</th><th>Clock out</th><th>Total</th><th>Prevailing</th><th>Job type</th><th>State</th><th>Address</th><th>Manager notes</th></tr></thead><tbody>${body}</tbody></table></div></section>`; };
+      <div class="prw"><table class="prt prd"><thead><tr><th class="dy">Day</th><th class="jh">Job</th><th class="n">Clock in</th><th class="n">Clock out</th><th class="n">Total</th><th class="n">Day total</th><th class="c">Prevailing</th><th class="c">Job type</th><th class="c st">State</th><th class="ad">Address</th><th class="ad">Manager notes</th></tr></thead><tbody>${body}</tbody></table></div></section>`; };
   const T = names.reduce((t, n) => { for (const k of ['reg', 'ot', 'pw', 'brk', 'gross', 'pto']) t[k] += ppl[n][k]; return t; }, { reg: 0, ot: 0, pw: 0, brk: 0, gross: 0, pto: 0 });
   showSheet(`<div class="ov" data-act="close"><div class="sheet ed lpop payw" role="dialog" aria-modal="true" aria-labelledby="pH">
     <div class="sh"><h2 id="pH">${S.fromTs ? `<button class="shb" data-act="tsback" aria-label="Back to timesheets">${L}</button>` : ''}Payroll report</h2><button class="done" data-act="${S.fromTs ? 'tsclose' : 'close'}">Done</button></div>
@@ -2156,7 +2157,11 @@ document.addEventListener('click', e => {
   if (d.act === 'lrates') { S.rf = null; return ratesForm(); }
   if (d.act === 'rclose') { S.rf = null; return closeSheet(); }
   if (d.act === 'rsave') return ratesSave();
-  if (d.act === 'pprint') return window.print();
+  if (d.act === 'pprint') {  // the PDF is saved under the document title, so name it for the week
+    const t = document.title; document.title = S.payTitle || t;
+    addEventListener('afterprint', () => { document.title = t; }, { once: true });
+    return window.print();
+  }
   if (d.act === 'lprev' || d.act === 'lnext' || d.act === 'lnow') { const f = fromKey(S.lmonth); if (d.act === 'lnow') S.lmonth = today().slice(0, 8) + '01'; else { f.setMonth(f.getMonth() + (d.act === 'lprev' ? -1 : 1)); S.lmonth = keyOf(f); } return render(d.act === 'lprev' ? 'prev' : d.act === 'lnext' ? 'next' : 'tab'); }
   if (d.sidx !== undefined) return scopeForm(jobById(S.job), +d.sidx);
   if (d.rrow) return rcptForm((canEdit() ? S.data.receipts : S.data.myReceipts).find(r => r.row === +d.rrow));
