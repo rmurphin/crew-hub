@@ -107,6 +107,11 @@ const NONJOB = { DRIVE: { id: 'DRIVE', name: 'Drive time', color: '#64748b', non
 // Job not listed: the crew typed a name (kept as the line's part) and the office matches it to a job later.
 const NEWJOB = { id: 'NEW', name: 'Job not listed', color: '#c2410c', nonjob: 'Typed in by the crew', status: 'In Progress' };
 const NJ_NEW = I('<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>', 18);
+// Every job line is Interior or Exterior, and every line has a state (the accountant needs both). Drive time and Shop show –.
+const WTS = ['Interior', 'Exterior'], needWT = id => !!id && id !== 'DRIVE' && id !== 'SHOP';
+const wtDef = id => { const t = needWT(id) && jobById(id)?.type; return WTS.includes(t) ? t : ''; };  // a job that is only one kind
+const lineWT = e => needWT(e.job) ? e.wt || wtDef(e.job) : '–', noWT = e => needWT(e.job) && !lineWT(e);
+const stDef = id => (needWT(id) && stateOf(jobById(id)?.address)) || 'WA', lineST = e => e.st || stDef(e.job);
 const jobById = id => id === 'NEW' ? NEWJOB : NONJOB[id] || (S.data?.jobs || []).find(j => j.id === id) || (S.data?.doneJobs || []).find(j => j.id === id);
 // Sub-jobs: parts of a job people pick when they sign in (BP Church: Regular or T&M). Shop's are set in Pay rates and rules.
 const subsOf = id => id === 'SHOP' ? (rules().shopSubs || []) : (jobById(id)?.subs || []);
@@ -389,17 +394,19 @@ function dayRecap(list) {
 // The confirm sheet. Scheduled jobs come first; any other open job can be picked if plans changed.
 function signSheet(mode, def) {
   const open = myOpen(), sched = mineOn(today()).filter(x => x.job).map(x => x.job);
-  const f = S.sf = S.sf && S.sf.mode === mode ? S.sf : { mode, job: mode === 'switch' ? '' : (def || sched[0] || ''), sub: '', note: '', q: '', at: '', busy: false };
+  const f = S.sf = S.sf && S.sf.mode === mode ? S.sf : { mode, job: mode === 'switch' ? '' : (def || sched[0] || ''), sub: '', wt: '', st: '', note: '', q: '', at: '', busy: false };
   const keep = id => id !== open?.job || subsOf(id).length > 1;  // switching parts of the same job is a switch too
   const jobs = (S.data.jobs || []).filter(j => j.status !== 'Complete' || sched.includes(j.id) || j.id === f.job);
   const q = f.q.trim().toLowerCase(), hit = j => !q || [j.name, j.id, j.address, j.gc].some(x => String(x || '').toLowerCase().includes(q));
   const mineJ = jobs.filter(j => sched.includes(j.id) && keep(j.id)), others = jobs.filter(j => !sched.includes(j.id) && keep(j.id) && hit(j))
     .sort((a, b) => (a.status === 'In Progress' ? 0 : 1) - (b.status === 'In Progress' ? 0 : 1) || a.name.localeCompare(b.name));
   const partsOf = id => subsOf(id).filter(x => !(open && open.job === id && open.sub === x));
-  const chips = id => { const l = id === f.job ? partsOf(id) : []; return l.length ? `<div class="sbc" role="radiogroup" aria-label="Which part" style="--jc:${jobColor(id)}"><span class="sbq">Which part?</span>${l.map(x => `<button class="sbj" role="radio" aria-checked="${x === f.sub}" data-picksub="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''; };
+  const wtChips = id => id === f.job && needWT(id) ? `<div class="sbc sbw" style="--jc:${jobColor(id)}"><span class="sbq">Interior or exterior?</span><span class="sbwr" role="radiogroup" aria-label="Interior or exterior">${WTS.map(x => `<button class="sbj" role="radio" aria-checked="${x === f.wt}" data-pickwt="${x}">${x}</button>`).join('')}</span><span class="sbst" role="radiogroup" aria-label="State"><small>State</small>${['WA', 'OR'].map(x => `<button role="radio" aria-checked="${x === (f.st || stDef(id))}" data-pickst="${x}">${x}</button>`).join('')}</span></div>` : '';
+  const chips = id => { const l = id === f.job ? partsOf(id) : []; return (l.length ? `<div class="sbc" role="radiogroup" aria-label="Which part" style="--jc:${jobColor(id)}"><span class="sbq">Which part?</span>${l.map(x => `<button class="sbj" role="radio" aria-checked="${x === f.sub}" data-picksub="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : '') + wtChips(id); };
   const opt = j => `<button class="sjo" role="radio" aria-checked="${j.id === f.job}" data-pickjob="${esc(j.id)}" style="--jc:${jobColor(j.id)}"><i class="sjr"></i><span><b>${esc(j.name)}</b><small>${[city(j.address), j.gc].filter(Boolean).map(esc).join(' · ')}</small></span>${j.pw ? '<span class="pill pwp">PW</span>' : ''}</button>${chips(j.id)}`;
   const j = jobById(f.job), now = nowHM(), at = f.at && f.at < now ? f.at : '', t = time12(at || now), late = at && mins(now) - mins(at) > 0;
-  const subs = j ? partsOf(j.id) : [], needSub = (subs.length && !subs.includes(f.sub)) || (f.job === 'NEW' && String(f.newName || '').trim().length < 2);
+  const subs = j ? partsOf(j.id) : [], needName = f.job === 'NEW' && String(f.newName || '').trim().length < 2, needW = needWT(f.job) && !WTS.includes(f.wt);
+  const needSub = (subs.length && !subs.includes(f.sub)) || needName || needW;
   const min = mode === 'switch' && open ? open.in : '04:00';
   showSheet(`<div class="ov" data-act="sclose2"><div class="sheet ed sgn" role="dialog" aria-modal="true" aria-labelledby="sgH">
     <div class="sh"><h2 id="sgH">${mode === 'switch' ? 'Switch job' : 'Sign in'}</h2><button class="done" data-act="sclose2">Cancel</button></div>
@@ -409,12 +416,12 @@ function signSheet(mode, def) {
     <div class="sec sgs">${mineJ.length ? 'Somewhere else?' : 'Which job are you at?'}</div>
     ${jobs.length > 6 ? `<label class="sgq">${SEARCH}<input data-sq2 value="${esc(f.q)}" placeholder="Search jobs" autocomplete="off" aria-label="Search jobs"></label>` : ''}
     <div class="sjl" role="radiogroup" aria-label="Other jobs">${others.map(opt).join('') || '<p class="empty">No other jobs match.</p>'}</div>
-    ${keep('NEW') ? `<div class="sjl njl"><button class="sjo" role="radio" aria-checked="${f.job === 'NEW'}" data-pickjob="NEW" style="--jc:${NEWJOB.color}"><i class="sjr"></i><span><b>Job not listed?</b><small>Type its name. The office adds it to the app.</small></span><span class="njic" style="color:${NEWJOB.color}">${NJ_NEW}</span></button>${f.job === 'NEW' ? `<label class="fl njn">What's the job called?<input data-snew value="${esc(f.newName || '')}" placeholder="Like: Camas library, Suite 340" maxlength="60" autocomplete="off"></label>` : ''}</div>` : ''}
+    ${keep('NEW') ? `<div class="sjl njl"><button class="sjo" role="radio" aria-checked="${f.job === 'NEW'}" data-pickjob="NEW" style="--jc:${NEWJOB.color}"><i class="sjr"></i><span><b>Job not listed?</b><small>Type its name. The office adds it to the app.</small></span><span class="njic" style="color:${NEWJOB.color}">${NJ_NEW}</span></button>${f.job === 'NEW' ? `<label class="fl njn">What's the job called?<input data-snew value="${esc(f.newName || '')}" placeholder="Like: Camas library, Suite 340" maxlength="60" autocomplete="off"></label>${wtChips('NEW')}` : ''}</div>` : ''}
     <div class="f2"><label class="fl">${mode === 'switch' ? 'Switched at' : 'Started at'}<input class="tin sgt" data-tpick="sign" data-tmin="${min}" data-tmax="${now}" value="${t}" inputmode="${TOUCH ? 'none' : 'text'}" autocomplete="off" aria-haspopup="listbox"></label>
       <div class="sgtn">${at ? `<b>${Math.round(mins(now) - mins(at))} min earlier than now.</b> The office sees you set it.<button class="sgnw" data-act="cnow">Use now</button>` : 'Started earlier and forgot to tap? Change the time.'}</div></div>
     ${(() => { if (rules().ot) return ''; const left = 40 - weekSoFar(S.me); return left < 10 ? `<p class="hint warnh">${WARN}<span>You have <b>${hmLeft(left)}</b> left this week before 40 hrs. Overtime is off, so the app signs you out when you reach 40.</span></p>` : ''; })()}
     <label class="fl">Note for the office (optional)<input data-sn value="${esc(f.note)}" placeholder="Like: GC moved us to the Camas job" autocomplete="off" maxlength="200"></label>
-    <div class="sgsum">${j ? `<span style="--jc:${jobColor(j.id)}"><i class="jsw"></i><b>${f.job === 'NEW' ? 'Not listed' + (String(f.newName || '').trim() ? ': ' + esc(f.newName.trim()) : '') : esc(j.name)}${subs.includes(f.sub) ? ' · ' + esc(f.sub) : ''}</b></span><small>${f.job === 'NEW' ? 'The office matches it to a job · regular pay for now' : j.nonjob ? 'Not a job · regular pay' : j.pw ? 'Prevailing wage job' : 'Regular pay'} · ${t}${late ? ' (set by you)' : ''}${sched.length && !sched.includes(j.id) ? ' · not on your schedule' : ''}</small>` : '<small>Pick a job above.</small>'}${j && needSub ? `<small class="sbn">${f.job === 'NEW' ? 'Type the job name above.' : 'Pick which part you are on.'}</small>` : ''}</div>
+    <div class="sgsum">${j ? `<span style="--jc:${jobColor(j.id)}"><i class="jsw"></i><b>${f.job === 'NEW' ? 'Not listed' + (String(f.newName || '').trim() ? ': ' + esc(f.newName.trim()) : '') : esc(j.name)}${subs.includes(f.sub) ? ' · ' + esc(f.sub) : ''}${needWT(f.job) && f.wt ? ' · ' + f.wt : ''}</b></span><small>${f.job === 'NEW' ? 'The office matches it to a job · regular pay for now' : j.nonjob ? 'Not a job · regular pay' : j.pw ? 'Prevailing wage job' : 'Regular pay'} · ${t}${late ? ' (set by you)' : ''}${sched.length && !sched.includes(j.id) ? ' · not on your schedule' : ''}</small>` : '<small>Pick a job above.</small>'}${j && needSub ? `<small class="sbn">${needName ? 'Type the job name above.' : subs.length && !subs.includes(f.sub) ? 'Pick which part you are on.' : 'Pick Interior or Exterior.'}</small>` : ''}</div>
     <div class="btns one"><button class="btn go" data-act="csave"${!j || needSub || f.busy ? ' disabled' : ''}>${f.busy ? 'Saving…' : mode === 'switch' ? `Switch at ${t}` : `Sign in at ${t}`}</button></div>
   </div></div>`);
 }
@@ -425,12 +432,12 @@ function applyClock(res) {
   if (res.today) S.data[k] = list.filter(h => !(h.who === S.me && h.date === today())).concat(res.today);
   store.set('data', S.data);
 }
-async function clock(op, job, note, at, sub) {
+async function clock(op, job, note, at, sub, wt, st) {
   if (S.clockBusy) return;
   const sw = op === 'in' && myOpen();
   if (op === 'out' && S.outArm !== job) { S.outArm = job; clearTimeout(S.outArmT); S.outArmT = setTimeout(() => { S.outArm = null; render(); }, 3500); buzz(); return render(); }
   S.outArm = null; S.clockBusy = true;
-  const body = { u: S.key, action: 'clock', op, job, sub: sub || '', date: today(), time: at || nowHM(), at: at || '', note: note || '' };
+  const body = { u: S.key, action: 'clock', op, job, sub: sub || '', wt: wt || '', st: st || '', date: today(), time: at || nowHM(), at: at || '', note: note || '' };
   try {
     const res = (__PREVIEW__ || DEMO) ? previewClock(body) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
     if (!res.ok) throw new Error(res.error || 'Could not save.');
@@ -456,7 +463,7 @@ function previewClock(b) {  // preview only: what the sheet script does
   if (open && mins(b.time) <= mins(open.in)) drop(); else if (open) shut(b.time);
   if (!r.ot && weekSoFar(S.me, list) >= 39.99) return { ok: false, error: "You've reached 40 hrs this week and overtime is off. Talk to the office." };
   const set = b.at ? 'set:' + nowHM() : '';
-  const e = { row: 2000 + list.length, date: b.date, job: b.job, sub: b.sub || '', who: S.me, in: b.time, out: '', lunch: 0, ...rateFor(S.me, b.job), note: b.note || '', flag: set };
+  const e = { row: 2000 + list.length, date: b.date, job: b.job, sub: b.sub || '', wt: needWT(b.job) ? b.wt : '', st: b.st || stDef(b.job), who: S.me, in: b.time, out: '', lunch: 0, ...rateFor(S.me, b.job), note: b.note || '', flag: set };
   list.push(e); return { ok: true, entry: e };
 }
 setInterval(() => document.querySelectorAll('[data-tick]').forEach(el => { el.textContent = dur(Math.max(0, mins(nowHM()) - mins(el.dataset.tick))); }), 20e3);
@@ -553,9 +560,10 @@ function laborList(kind, key) {
 // Add or fix one entry. Everything is editable here, so nobody has to open the sheet.
 function hoursForm(e) {
   const pre = S.lsheet ? S.lsheet.split('|') : [], r = rules();
-  const v = e ? { ...e, lunch: String(e.lunch || 0), rate: e.rate ? (+e.rate).toFixed(2) : '' }
+  const v = e ? { ...e, wt: needWT(e.job) ? lineWT(e) : '', st: lineST(e), lunch: String(e.lunch || 0), rate: e.rate ? (+e.rate).toFixed(2) : '' }
     : { who: pre[0] === 'who' || pre[0] === 'ts' ? pre[1] : '', job: pre[0] === 'job' ? pre[1] : '', sub: '', date: S.hdate || today(), in: '07:00', out: '15:30', lunch: String(r.lunch), type: 'Reg', rate: '', note: '' };
-  if (!e && v.job) Object.assign(v, rateFor(v.who, v.job), { rate: String(rateFor(v.who, v.job).rate || '') });
+  if (!e && v.job) Object.assign(v, rateFor(v.who, v.job), { rate: String(rateFor(v.who, v.job).rate || ''), wt: wtDef(v.job), st: stDef(v.job) });
+  if (!e && !v.job) v.st = 'WA';
   S.hf = { row: e?.row || null, v, del: false, busy: false, err: '', back: S.lsheet };
   drawHours();
 }
@@ -571,6 +579,8 @@ function drawHours() {
       <label class="fl">Date<input type="date" data-hf="date" value="${v.date}" max="${today()}"></label></div>
     <label class="fl">Job<select data-hf="job">${opt('', 'Pick a job', !v.job)}${v.job === 'NEW' ? opt('NEW', 'Not listed: ' + (v.sub || '?'), true) : ''}${Object.values(NONJOB).map(j => opt(j.id, j.name, j.id === v.job)).join('')}${jobs.map(j => opt(j.id, `${j.id} · ${j.name}${j.pw ? ' (PW)' : ''}`, j.id === v.job)).join('')}</select></label>
     ${subsOf(v.job).length || v.sub ? `<label class="fl">Part of the job<select data-hf="sub">${opt('', 'None', !v.sub)}${[...new Set([...subsOf(v.job), v.sub].filter(Boolean))].map(x => opt(x, x, x === v.sub)).join('')}</select></label>` : ''}
+    <div class="f2 hwst">${needWT(v.job) ? `<div class="fl">Interior or exterior<div class="seg2" role="group" aria-label="Interior or exterior">${WTS.map(x => `<button data-hwt="${x}" aria-pressed="${x === v.wt}">${x}</button>`).join('')}</div></div>` : `<div class="fl">Interior or exterior<div class="hwn">– (not a job)</div></div>`}
+      <label class="fl">State<select data-hf="st">${[...new Set(['WA', 'OR', v.st].filter(Boolean))].map(x => opt(x, x, x === v.st)).join('')}</select></label></div>
     <div class="f2"><label class="fl">Signed in<input type="time" data-hf="in" value="${v.in}"></label>
       <label class="fl">Signed out<input type="time" data-hf="out" value="${v.out}"></label></div>
     <div class="fl">Pay<div class="seg2" role="group" aria-label="Pay type"><button data-htype="Reg" aria-pressed="${v.type !== 'PW'}">Regular</button><button data-htype="PW" aria-pressed="${v.type === 'PW'}">Prevailing wage</button></div></div>
@@ -582,9 +592,10 @@ function drawHours() {
     <div class="btns ${f.row ? '' : 'one'}"><button class="btn go" data-act="hsave"${f.busy ? ' disabled' : ''}>${f.busy ? 'Saving…' : 'Save hours'}</button>${f.row ? `<button class="btn del" data-act="hdel"${f.busy ? ' disabled' : ''}>${f.del ? 'Tap again to delete' : 'Delete'}</button>` : ''}</div>
   </div></div>`);
 }
-function hoursCheck(v) {
+function hoursCheck(v, strict) {
   if (!v.who) return 'Pick who worked.';
   if (!v.job) return 'Pick the job.';
+  if (strict && needWT(v.job) && !WTS.includes(v.wt)) return 'Pick Interior or Exterior.';
   if (!v.date || v.date > today()) return 'Pick the day they worked.';
   if (!v.in) return 'Set the sign-in time.';
   if (v.out && mins(v.out) <= mins(v.in)) return 'Sign-out has to be after sign-in.';
@@ -593,7 +604,7 @@ function hoursCheck(v) {
   return '';
 }
 function hoursSave(del) {
-  const f = S.hf; f.err = del ? '' : hoursCheck(f.v); if (f.err) return drawHours();
+  const f = S.hf; f.err = del ? '' : hoursCheck(f.v, true); if (f.err) return drawHours();
   const it = { ...f.v, lunch: +f.v.lunch || 0, rate: +f.v.rate || 0, flag: '' };
   const e = f.row && (S.data.hours || []).find(x => x.row === f.row);
   if (del) { if (e) hoursDel(e); }
@@ -668,26 +679,28 @@ function payReport(w) {
   }
   const names = Object.keys(ppl).sort();
   const range = `${fmtDay(w, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric', year: 'numeric' })}`;
-  const open = all.filter(e => e.date >= w && e.date <= end && needsLook(e)).length;
+  const open = all.filter(e => e.date >= w && e.date <= end && needsLook(e)).length, miss = list.filter(noWT).length;
+  S.payTitle = `MPNW Payroll ${fmtDay(w, { month: 'short', day: 'numeric' })} - ${fmtDay(end, { month: 'short', day: 'numeric', year: 'numeric' }).replace(',', '')}`;
   const person = n => { const p = ppl[n], paid = p.reg + p.ot;
-    const stat = [[hm(p.work), 'Work hours'], [hm(p.pto), 'PTO (paid)'], [hm(paid + p.pto), 'Total paid hours'], [hm(p.reg), 'Regular'], [hm(p.ot), 'Overtime'], [hm(p.brk), 'Unpaid breaks'], [hm(p.pw), 'Prevailing wage hrs']];
+    const stat = [[hm(p.work), 'Work hours'], [hm(p.pto), 'PTO (paid)'], [hm(paid + p.pto), 'Total paid hours'], [hm(p.reg), 'Regular'], [hm(p.ot), 'Overtime'], [hm(p.brk), 'Unpaid breaks'], [hm(p.pw), 'Prevailing wage']];
     const days = [0, 1, 2, 3, 4, 5, 6].map(i => addDays(w, i)).filter((d, i) => i < 5 || p.rows.some(e => e.date === d) || ptoUsedOn(n, d).length);  // Mon-Fri, plus a weekend day only if worked
     const body = days.map(d => { const rs = p.rows.filter(e => e.date === d).sort((a, b) => mins(a.in) - mins(b.in)), dl = fmtDay(d, { weekday: 'short' }) + ' ' + (+d.slice(5, 7)) + '/' + (+d.slice(8)), off = ptoUsedOn(n, d);
-      if (!rs.length && !off.length) return `<tr class="nd"><td>${dl}</td><td colspan="9">No hours</td></tr>`;
+      if (!rs.length && !off.length) return `<tr class="nd"><td class="dy">${dl}</td><td colspan="10">No hours</td></tr>`;
       const tot = rs.reduce((t, e) => t + worked(e), 0) + off.reduce((t, x) => t + x.hours, 0), span = rs.length + off.length;
-      const ptoRows = off.map((x, i) => `<tr class="jr ptor${i + rs.length ? ' cont' : ''}" style="--jc:#0e9f8a">${i + rs.length ? '' : `<td rowspan="${span}">${dl}<small>Day total ${hm(tot)}</small></td>`}<td class="jcell"><i class="jsw"></i>PTO<small>Paid sick leave</small></td><td>–</td><td>–</td><td>${hm(x.hours)}</td><td>No</td><td>–</td><td>–</td><td class="ad">–</td><td class="ad">${esc(x.note || '') || '–'}</td></tr>`).join('');
+      const ptoRows = off.map((x, i) => `<tr class="jr ptor${i + rs.length ? ' cont' : ''}" style="--jc:#0e9f8a">${i + rs.length ? '' : `<td class="dy" rowspan="${span}">${dl}</td>`}<td class="jcell"><i class="jsw"></i>PTO<small>Paid sick leave</small></td><td class="n">–</td><td class="n">–</td><td class="n">${hm(x.hours)}</td>${i + rs.length ? '' : `<td class="n dtot" rowspan="${span}">${hm(tot)}</td>`}<td class="c">No</td><td class="c">–</td><td class="c st">WA</td><td class="ad">–</td><td class="ad">${esc(x.note || '') || '–'}</td></tr>`).join('');
       return rs.map((e, i) => { const j = jobById(e.job) || {}, pw = e.type === 'PW';
-        return `<tr class="jr${i ? ' cont' : ''}" style="--jc:${jobColor(e.job)}">${i ? '' : `<td rowspan="${span}">${dl}<small>Day total ${hm(tot)}</small></td>`}<td class="jcell"><i class="jsw"></i>${esc(j.name || e.job)}${e.sub ? ` · ${esc(e.sub)}` : ''}${j.nonjob ? '' : `<small>${esc(e.job)}</small>`}</td><td>${time12(e.in)}</td><td>${time12(e.out)}</td><td>${hm(spanM(e) / 60)}${e.lunch ? `<small>−${e.lunch}m lunch</small>` : ''}</td>
-          <td>${pw ? `<b>Yes</b><small>${usd(e.rate)}/hr</small>` : 'No'}</td><td>${esc(j.type || '–')}</td><td>${esc(stateOf(j.address) || '–')}</td><td class="ad">${pw ? esc(cleanAddr(j.address)) || '–' : '–'}</td><td class="ad">${esc(e.note || '') || '–'}${e.flag === 'auto' ? ' (auto sign-out)' : ''}</td></tr>`; }).join('') + ptoRows; }).join('');
+        return `<tr class="jr${i ? ' cont' : ''}" style="--jc:${jobColor(e.job)}">${i ? '' : `<td class="dy" rowspan="${span}">${dl}</td>`}<td class="jcell"><i class="jsw"></i>${esc(j.name || e.job)}${e.sub ? ` · ${esc(e.sub)}` : ''}</td><td class="n">${time12(e.in)}</td><td class="n">${time12(e.out)}</td><td class="n">${hm(spanM(e) / 60)}${e.lunch ? `<small>−${e.lunch}m lunch</small>` : ''}</td>${i ? '' : `<td class="n dtot" rowspan="${span}">${hm(tot)}</td>`}
+          <td class="c">${pw ? `<b>Yes</b><small>${usd(e.rate)}/hr</small>` : 'No'}</td><td class="c">${esc(lineWT(e))}</td><td class="c st">${esc(lineST(e))}</td><td class="ad">${pw ? esc(cleanAddr(j.address)) || '–' : '–'}</td><td class="ad">${esc(e.note || '') || '–'}${e.flag === 'auto' ? ' (auto sign-out)' : ''}</td></tr>`; }).join('') + ptoRows; }).join('');
     return `<section class="prp"><div class="prh"><div><b>${esc(n)}</b><span>Timesheet · ${(() => { const wr = weekRateOf(n, w); return wr.rate ? usd(wr.rate) + '/hr regular' : 'no pay rate set'; })()}</span></div><div class="prr"><b>${range}</b><span>MP Northwest</span></div></div>
       <div class="prst">${stat.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
       <div class="prk">${[...new Set(p.rows.map(e => e.job + '\u0000' + (e.sub || '')))].map(k => { const [id, sub] = k.split('\u0000'); return `<span style="--jc:${jobColor(id)}"><i class="jsw"></i>${esc(lineName({ job: id, sub }))} <b>${hm(p.rows.filter(e => e.job === id && (e.sub || '') === sub).reduce((t, e) => t + worked(e), 0))}</b></span>`; }).join('')}</div>
-      <div class="prw"><table class="prt prd"><thead><tr><th>Day</th><th>Job</th><th>Clock in</th><th>Clock out</th><th>Total</th><th>Prevailing</th><th>Job type</th><th>State</th><th>Address</th><th>Manager notes</th></tr></thead><tbody>${body}</tbody></table></div></section>`; };
+      <div class="prw"><table class="prt prd"><thead><tr><th class="dy">Day</th><th class="jh">Job</th><th class="n">Clock in</th><th class="n">Clock out</th><th class="n">Total</th><th class="n">Day total</th><th class="c">Prevailing</th><th class="c">Job type</th><th class="c st">State</th><th class="ad">Address</th><th class="ad">Manager notes</th></tr></thead><tbody>${body}</tbody></table></div></section>`; };
   const T = names.reduce((t, n) => { for (const k of ['reg', 'ot', 'pw', 'brk', 'gross', 'pto']) t[k] += ppl[n][k]; return t; }, { reg: 0, ot: 0, pw: 0, brk: 0, gross: 0, pto: 0 });
   showSheet(`<div class="ov" data-act="close"><div class="sheet ed lpop payw" role="dialog" aria-modal="true" aria-labelledby="pH">
     <div class="sh"><h2 id="pH">${S.fromTs ? `<button class="shb" data-act="tsback" aria-label="Back to timesheets">${L}</button>` : ''}Payroll report</h2><button class="done" data-act="${S.fromTs ? 'tsclose' : 'close'}">Done</button></div>
     ${(() => { const left = names.filter(x => !reviewed(w, x)); return left.length ? `<p class="hint warnh">${WARN}<span>Not reviewed yet: ${left.map(x => esc(first(x))).join(', ')}. <button class="sgnw" data-act="${S.fromTs ? 'tsback' : 'tsopen'}">Review in timesheets</button></span></p>` : `<p class="hint okh">${CHECK}<span>Everyone is reviewed. Save the PDF and send it.</span></p>`; })()}
     ${open ? `<p class="hint warnh">${WARN}<span>${open} entr${open > 1 ? 'ies need' : 'y needs'} a look this week before you send it. Fix ${open > 1 ? 'them' : 'it'} in timesheets.</span></p>` : ''}
+    ${miss ? `<p class="hint warnh">${WARN}<span>${miss} line${miss > 1 ? "s don't" : " doesn't"} say Interior or Exterior. Pick ${miss > 1 ? 'them' : 'it'} in timesheets so the accountant has it.</span></p>` : ''}
     <div class="payrep">
       <section class="prp"><div class="prh"><div><b>MP Northwest</b><span>Payroll summary</span></div><div class="prr"><b>${range}</b><span>${names.length} employee${names.length === 1 ? '' : 's'}</span></div></div>
       <div class="prw"><table class="prt"><thead><tr><th>Employee</th><th>Regular</th><th>Overtime</th><th>PTO</th><th>Total paid</th><th>Unpaid breaks</th><th>PW hrs</th><th>Gross est.</th></tr></thead>
@@ -881,7 +894,7 @@ function timesheet(who, w) {
       <label class="tlp"><span class="tlk">${e.type === 'PW' ? 'PW rate' : 'Rate'}</span><span class="amt sm"><i>$</i><input data-tl="${key}|rate" inputmode="decimal" value="${e.rate ? (+e.rate).toFixed(2) : ''}" placeholder="0.00" aria-label="Rate per hour" autocomplete="off"></span></label>
       <label class="tln"><span class="tlk">Note</span><input data-tl="${key}|note" value="${esc(e.note || '')}" placeholder="${bad ? (e.flag === 'auto' ? 'Forgot to sign out. Closed at 7 PM.' : 'Still signed in. Set the sign-out.') : 'Add a note'}" autocomplete="off" aria-label="Manager note"></label>
       <button class="tlx${T.del === key ? ' arm' : ''}" data-tldel="${key}" aria-label="${T.del === key ? 'Tap again to delete' : 'Delete this line'}" title="Delete">${T.del === key ? 'Delete?' : TRASH}</button>
-      ${copyBtn(e, key)}${j.pw || j.type || j.address || e.flag ? `<div class="tlm">${[String(e.flag || '').startsWith('set:') && `Time set by ${first(e.who)}, tapped at ${time12(e.flag.slice(4))}`, e.flag === 'cap40' && 'Signed out at 40 hrs (overtime is off)', matchNote(e), j.type, stateOf(j.address), e.type === 'PW' && cleanAddr(j.address)].filter(Boolean).map(esc).join(' · ')}</div>` : ''}</div>`; };
+      <div class="tlm">${e.job ? `<span class="tlws">${needWT(e.job) ? `<select data-tl="${key}|wt" class="${lineWT(e) ? '' : 'need'}" aria-label="Interior or exterior">${lineWT(e) ? '' : opt('', 'Interior or exterior?', true)}${WTS.map(x => opt(x, x, x === lineWT(e))).join('')}</select>` : '<em>– not a job</em>'}<select data-tl="${key}|st" aria-label="State">${[...new Set(['WA', 'OR', lineST(e)])].map(x => opt(x, x, x === lineST(e))).join('')}</select></span>` : ''}<span>${[String(e.flag || '').startsWith('set:') && `Time set by ${first(e.who)}, tapped at ${time12(e.flag.slice(4))}`, e.flag === 'cap40' && 'Signed out at 40 hrs (overtime is off)', matchNote(e), e.type === 'PW' && cleanAddr(j.address)].filter(Boolean).map(esc).join(' · ')}</span>${copyBtn(e, key)}</div></div>`; };
   const body = days.map(d => { const rs = rows.filter(e => e.date === d).sort((a, b) => mins(a.in) - mins(b.in)), dr = T.drafts.filter(x => x.date === d), tot = rs.reduce((t, e) => t + worked(e), 0), fut = d > today();
     return `<section class="tday${fut ? ' fut' : ''}"><div class="tdh"><b>${fmtDay(d, { weekday: 'short' })} <span>${+d.slice(5, 7)}/${+d.slice(8)}</span></b>
       <em>${rs.length ? (tot || rs.every(e => e.out) ? hm(tot) : 'On the clock') : offs.some(x => x.date === d) ? 'Time off' : fut ? '' : d === today() ? 'Not signed in yet' : 'No hours'}</em>${fut ? '' : `<button class="tsadd" data-tladd="${d}" aria-label="Add hours on ${fmtDay(d, { weekday: 'long' })}">${PLUS}</button>`}</div>
@@ -968,7 +981,7 @@ async function hoursPost(body) {
   if (!res.ok) throw new Error(res.error || 'Could not save.');
   return res;
 }
-const hItem = e => ({ who: e.who, job: e.job, sub: e.sub || '', date: e.date, in: e.in, out: e.out || '', lunch: +e.lunch || 0, type: e.type, rate: +e.rate || 0, note: e.note || '', flag: e.flag || '' });
+const hItem = e => ({ who: e.who, job: e.job, sub: e.sub || '', wt: needWT(e.job) ? e.wt || '' : '', st: e.st || stDef(e.job), date: e.date, in: e.in, out: e.out || '', lunch: +e.lunch || 0, type: e.type, rate: +e.rate || 0, note: e.note || '', flag: e.flag || '' });
 // Save one line as it is now. The sheet checks the row still holds the same person and day before writing.
 function hoursPut(e) {
   e.sv ||= { who: e.who, date: e.date }; const ver = e.ver = (e.ver || 0) + 1;
@@ -1025,11 +1038,11 @@ function tlSave(key, field, val) {
   const T = S.ts, d = T.drafts.find(x => x.key === key), e = d || findLine(key);
   if (!e) return;
   if (field === 'in' || field === 'out') { const t = parseT(val); if (t === null) { toast('Type a time like 7:30 AM or 330p.'); return timesheet(); } val = t; }
-  const v = { who: e.who, job: e.job, sub: e.sub || '', date: e.date, in: e.in, out: e.out || '', lunch: String(e.lunch || 0), type: e.type, rate: e.rate ? String(e.rate) : '', note: e.note || '', [field]: val };
-  if (field === 'job') { const r = rateFor(v.who, v.job); v.type = r.type; v.rate = String(r.rate || ''); const ss = subsOf(v.job); v.sub = ss.length === 1 ? ss[0] : ''; }
+  const v = { who: e.who, job: e.job, sub: e.sub || '', wt: needWT(e.job) ? lineWT(e) : '', st: lineST(e), date: e.date, in: e.in, out: e.out || '', lunch: String(e.lunch || 0), type: e.type, rate: e.rate ? String(e.rate) : '', note: e.note || '', [field]: val };
+  if (field === 'job') { const r = rateFor(v.who, v.job); v.type = r.type; v.rate = String(r.rate || ''); const ss = subsOf(v.job); v.sub = ss.length === 1 ? ss[0] : ''; v.wt = wtDef(v.job) || (needWT(v.job) ? v.wt : ''); v.st = stDef(v.job); }
   if (d) { Object.assign(d, v); if (!d.job) return timesheet(); }
   const err = hoursCheck(v); if (err) { toast(err); return timesheet(); }
-  const same = !d && ['job', 'sub', 'in', 'out', 'lunch', 'rate', 'note'].every(k => String(k === 'lunch' ? +e.lunch || 0 : k === 'rate' ? +e.rate || 0 : e[k] || '') === String(k === 'lunch' ? +v.lunch || 0 : k === 'rate' ? +v.rate || 0 : v[k] || ''));
+  const same = !d && ['job', 'sub', 'wt', 'st', 'in', 'out', 'lunch', 'rate', 'note'].every(k => String(k === 'lunch' ? +e.lunch || 0 : k === 'rate' ? +e.rate || 0 : e[k] || '') === String(k === 'lunch' ? +v.lunch || 0 : k === 'rate' ? +v.rate || 0 : v[k] || ''));
   if (same) return;  // nothing changed (the time list and the box both report the same pick)
   const flag = field === 'out' || field === 'in' ? '' : (e.flag || '');
   let line = e;
@@ -2105,7 +2118,9 @@ document.addEventListener('click', e => {
   if (d.clock) { const [op, jb] = d.clock.split('|'); return clock(op, jb); }
   if (d.csign !== undefined) { S.sf = null; return signSheet('in', d.csign); }
   if (d.act === 'cswitch') { S.sf = null; return signSheet('switch'); }
-  if (d.pickjob) { if (S.sf.job !== d.pickjob) S.sf.sub = ''; S.sf.job = d.pickjob; const one = subsOf(d.pickjob); if (one.length === 1) S.sf.sub = one[0]; signSheet(S.sf.mode); if (d.pickjob === 'NEW') $('[data-snew]')?.focus(); return; }
+  if (d.pickjob) { if (S.sf.job !== d.pickjob) { S.sf.sub = ''; S.sf.wt = ''; S.sf.st = ''; } S.sf.job = d.pickjob; const one = subsOf(d.pickjob); if (one.length === 1) S.sf.sub = one[0]; signSheet(S.sf.mode); if (d.pickjob === 'NEW') $('[data-snew]')?.focus(); return; }
+  if (d.pickwt && S.sf) { S.sf.wt = d.pickwt; return signSheet(S.sf.mode); }
+  if (d.pickst && S.sf) { S.sf.st = d.pickst; return signSheet(S.sf.mode); }
   if (d.picksub !== undefined && S.sf) { S.sf.sub = d.picksub; return signSheet(S.sf.mode); }
   if (d.act === 'sclose2') { S.sf = null; return closeSheet(); }
   if (d.act === 'cnow') { S.sf.at = ''; return signSheet(S.sf.mode); }
@@ -2113,12 +2128,13 @@ document.addEventListener('click', e => {
   if (d.act === 'nlclose') { S.nl = null; return closeSheet(); }
   if (d.nlpick && S.nl) return nlMatch(S.nl.name, d.nlpick);
   if (d.act === 'nlnew' && S.nl) { S.nlAfter = S.nl.name; const nm = S.nl.name; S.nl = null; jobForm(null); S.form.v.name = nm; S.form.v.status = 'In Progress'; S.form.v.id = nextJobId(); return drawForm(); }
-  if (d.act === 'csave') { const f = S.sf; if (!f?.job) return; f.busy = true; signSheet(f.mode); return clock('in', f.job, f.note.trim(), f.at && f.at < nowHM() ? f.at : '', f.job === 'NEW' ? String(f.newName || '').trim() : f.sub).finally(() => { if (S.sf) { S.sf.busy = false; signSheet(S.sf.mode); } }); }
+  if (d.act === 'csave') { const f = S.sf; if (!f?.job) return; f.busy = true; signSheet(f.mode); return clock('in', f.job, f.note.trim(), f.at && f.at < nowHM() ? f.at : '', f.job === 'NEW' ? String(f.newName || '').trim() : f.sub, needWT(f.job) ? f.wt : '', f.st || stDef(f.job)).finally(() => { if (S.sf) { S.sf.busy = false; signSheet(S.sf.mode); } }); }
   if (d.hrow) { if (!$('#sheet .ov') || !S.lsheet) S.lsheet = null; const e = hoursAll().find(x => x.row === +d.hrow); return e && canEdit() ? hoursForm(e) : undefined; }
   if (d.tsfix) { const i = d.tsfix.lastIndexOf('|'); S.ts = { jump: true }; return timesheet(d.tsfix.slice(0, i), mondayOf(d.tsfix.slice(i + 1))); }
   if (d.tsp) { const mm = S.lmonth.slice(0, 7), ds = (S.data.hours || []).filter(e => e.who === d.tsp && e.date.startsWith(mm)).map(e => e.date).sort(); S.ts = null; return timesheet(d.tsp, mondayOf(ds.length ? ds[ds.length - 1] : today())); }
   if (d.lsheet) { const i = d.lsheet.indexOf('|'); return laborList(d.lsheet.slice(0, i), d.lsheet.slice(i + 1)); }
   if (d.payweek) return payReport(d.payweek);
+  if (d.hwt && S.hf) { S.hf.v.wt = d.hwt; S.hf.err = ''; return drawHours(); }
   if (d.htype && S.hf) { S.hf.v.type = d.htype; const j = jobById(S.hf.v.job); S.hf.v.rate = String(d.htype === 'PW' ? (j?.pw?.rate ?? S.hf.v.rate) : ((S.data.pay || {})[S.hf.v.who] ?? S.hf.v.rate)); return drawHours(); }
   if (d.rfot && S.rf) { S.rf.ot = d.rfot === '1' ? 'true' : 'false'; return ratesForm(); }
   if (d.hadd) { S.hdate = d.hadd; const r = hoursForm(null); S.hdate = null; return r; }
@@ -2156,7 +2172,11 @@ document.addEventListener('click', e => {
   if (d.act === 'lrates') { S.rf = null; return ratesForm(); }
   if (d.act === 'rclose') { S.rf = null; return closeSheet(); }
   if (d.act === 'rsave') return ratesSave();
-  if (d.act === 'pprint') return window.print();
+  if (d.act === 'pprint') {  // the PDF is saved under the document title, so name it for the week
+    const t = document.title; document.title = S.payTitle || t;
+    addEventListener('afterprint', () => { document.title = t; }, { once: true });
+    return window.print();
+  }
   if (d.act === 'lprev' || d.act === 'lnext' || d.act === 'lnow') { const f = fromKey(S.lmonth); if (d.act === 'lnow') S.lmonth = today().slice(0, 8) + '01'; else { f.setMonth(f.getMonth() + (d.act === 'lprev' ? -1 : 1)); S.lmonth = keyOf(f); } return render(d.act === 'lprev' ? 'prev' : d.act === 'lnext' ? 'next' : 'tab'); }
   if (d.sidx !== undefined) return scopeForm(jobById(S.job), +d.sidx);
   if (d.rrow) return rcptForm((canEdit() ? S.data.receipts : S.data.myReceipts).find(r => r.row === +d.rrow));
@@ -2229,7 +2249,7 @@ const fField = e => { const el = e.target.closest('[data-ff]'); if (!el || !S.fo
 document.addEventListener('input', fField);
 const hField = e => { const el = e.target.closest('[data-hf]'); if (!el || !S.hf) return; const k = el.dataset.hf, v = S.hf.v; v[k] = el.value; S.hf.del = false; S.hf.err = '';
   if (k === 'job' || k === 'who') { const r = rateFor(v.who, v.job); v.type = r.type; v.rate = r.rate ? String(r.rate) : v.rate; }
-  if (k === 'job') { const ss = subsOf(v.job); v.sub = ss.length === 1 ? ss[0] : ''; }
+  if (k === 'job') { const ss = subsOf(v.job); v.sub = ss.length === 1 ? ss[0] : ''; v.wt = wtDef(v.job) || (needWT(v.job) ? v.wt : ''); v.st = stDef(v.job); }
   if (e.type === 'change' || k === 'job' || k === 'who') { const pos = el.selectionStart; drawHours(); const n = $(`[data-hf="${k}"]`); if (n && e.type === 'input' && n.setSelectionRange && pos != null) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } } };
 document.addEventListener('change', e => { const el = e.target.closest('[data-wrate]'); if (!el || !S.ts) return; const [who, w] = el.dataset.wrate.split('|'); weekRateSet(who, w, el.value); });
 document.addEventListener('change', e => { const el = e.target.closest('[data-tl]'); if (!el || !S.ts || S.ts.drawing || !el.isConnected) return; const [k, f] = el.dataset.tl.split('|'); tlSave(k, f, el.value); });

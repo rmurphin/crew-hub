@@ -1106,8 +1106,8 @@ html.desk .tsr .prst div:last-child{grid-column:auto}
 .prst{display:grid;grid-template-columns:repeat(4,1fr);gap:8px 6px;margin:12px 0 4px}
 .prst div{background:#f3f5f2;border-radius:8px;padding:7px 8px}.prst b{display:block;font-size:15px;font-weight:850;font-variant-numeric:tabular-nums}.prst span{display:block;font-size:9.5px;color:#59615b;font-weight:700;text-transform:uppercase;letter-spacing:.03em;margin-top:1px}
 .prw{overflow-x:auto;margin:0 -2px}
-.prd{min-width:760px}.prd td{vertical-align:top}.prd td.ad{white-space:normal;max-width:150px;text-align:left}.prd th:nth-child(n+9){text-align:left}
-.prd td:nth-child(-n+2),.prd th:nth-child(-n+2),.prd tr.cont td:first-child{text-align:left}.prd td[rowspan]{min-width:84px}.prd tr.nd td{color:#9aa19c;text-align:left}.prd tr.nd td:first-child{color:#1b1f1c}
+.prd{min-width:760px}.prd td{vertical-align:top}.prd td.ad{white-space:normal;max-width:150px;text-align:left}
+.prd td[rowspan]{min-width:84px}.prd tr.nd td{color:#9aa19c;text-align:left}.prd tr.nd td:first-child{color:#1b1f1c}
 .prd td[rowspan]{border-right:1px solid #eceeec}
 @media print{html,body{background:#fff !important}#sheet .ov,#sheet .sheet{width:auto !important;max-width:none !important;left:auto !important;right:auto !important;margin:0 !important;border-radius:0 !important;inset:auto !important}.prst{grid-template-columns:repeat(7,1fr)}.prd td.ad{max-width:200px}.prp+.prp{break-before:page;border-top:0;margin-top:0;padding-top:0}.prd{min-width:0}.prw{overflow:visible}@page{size:letter landscape;margin:12mm}}
 @media print{body>*:not(#sheet){display:none !important}#sheet .ov{position:static !important;background:none !important;backdrop-filter:none !important}#sheet .sheet{position:static !important;max-height:none !important;box-shadow:none !important;transform:none !important;padding:0 !important;background:#fff !important}
@@ -1116,6 +1116,18 @@ html.desk .tsr .prst div:last-child{grid-column:auto}
 .sbq{width:100%;font-size:12px;font-weight:750;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}
 .sbj{min-height:44px;padding:0 18px;border:0;border-radius:999px;background:var(--card);color:var(--ink);font:inherit;font-size:15px;font-weight:700;cursor:pointer;box-shadow:inset 0 0 0 1px var(--line)}
 .sbj[aria-checked=true]{background:color-mix(in srgb,var(--jc) 16%,var(--card));box-shadow:inset 0 0 0 2px var(--jc)}
+.sbc+.sbw{padding-top:0}.sbwr{display:flex;gap:8px}
+.sbst{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line)}
+.sbst small{padding:0 6px 0 8px;font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}
+.sbst button{min-height:38px;min-width:44px;padding:0 10px;border:0;border-radius:999px;background:none;color:var(--mute);font:inherit;font-size:14px;font-weight:750;cursor:pointer}
+.sbst button[aria-checked=true]{background:var(--ink);color:var(--card)}
+.njl .sbw{margin-top:0}
+.tlm{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:3px 0 1px 2px}.tlm .tlc{margin:0 0 0 auto}
+.tlws{display:inline-flex;align-items:center;gap:6px}.tlws em{font-style:normal}
+.tl .tlws select{width:auto;height:30px;padding:0 6px;font-size:13px;font-weight:650;border-radius:8px}
+.tl .tlws select,html.desk .lpop .tl .tlws select{height:32px;font-size:14px}
+.tl .tlws select.need{background:var(--amber);border-color:#d97706;color:var(--amberink);font-weight:750}
+.hwn{display:flex;align-items:center;min-height:44px;color:var(--mute);font-size:15px}
 .sgsum small.sbn{color:var(--amberink);font-weight:700}
 .tl .tlj:has(.tls){display:flex;gap:6px}.tl .tlj:has(.tls) select{flex:1.4;min-width:0}.tl .tlj .tls{flex:1;font-weight:600}
 .wrt{display:flex;align-items:center;gap:10px;flex:none}.wrt>span:first-child{font-size:13px;font-weight:700;color:var(--mute);text-align:right;line-height:1.2}.wrt>span:first-child small{display:block;font-size:11.5px;font-weight:600}
@@ -1206,6 +1218,13 @@ html.desk .tcols>.col>.ctd:first-child{margin-top:12px}
 html.desk main.board .as .t{flex-direction:row;align-items:baseline;gap:4px}html.desk main.board .as .t small{margin-top:0}
 html.desk .dpan .ptr .pbtn{min-width:0}
 .rpr>svg{flex:none;width:38px;height:38px;padding:9px;border-radius:11px;background:color-mix(in srgb,currentColor 12%,transparent);box-sizing:border-box}
+/* Payroll PDF */
+.prd td.n,.prd th.n{text-align:right}.prd td.c,.prd th.c{text-align:center}
+.prd td.jcell,.prd th.jh,.prd td.dy,.prd th.dy,.prd td.ad,.prd th.ad{text-align:left}
+.prd .st{width:44px}.prd th{white-space:nowrap}.prd td.ad:last-child{min-width:96px}.prd td.dtot{min-width:0 !important}.prd td.ad,.prd th.ad{padding-left:12px}
+.prd td.dtot{font-weight:800;border-left:1px solid #eceeec;border-right:1px solid #eceeec;padding:7px 6px}.prd th.ad{padding-left:8px}.prd td.ad{padding-left:8px}
+.tsr .prd td.dtot{border-color:var(--line)}
+@media print{@page{size:letter landscape;margin:0}.payrep .prp{padding:12mm 12mm 10mm !important;-webkit-box-decoration-break:clone;box-decoration-break:clone}}
 </style>
 </head>
 <body>

@@ -87,7 +87,7 @@ function laborData_(ss) {
   rows_(ss, 'Jobs').forEach(function (r) {  // every job, finished ones too, so old hours can still be fixed
     var id = txt_(r, 'job id').toUpperCase(); if (!id) return;
     var rate = Number(r['prevailing wage ($/hr)']);
-    jobs.push({ id: id, pw: rate > 0 ? { rate: Math.round(rate * 100) / 100 } : null, subs: subs_(r) });
+    jobs.push({ id: id, pw: rate > 0 ? { rate: Math.round(rate * 100) / 100 } : null, subs: subs_(r), address: txt_(r, 'address') });
   });
   return { codes: codes, editors: editors, crew: crew, pay: pay, jobs: jobs, hours: [] };
 }
@@ -657,11 +657,11 @@ function hours_(ss) {
     var id = hoursJob_(r.job), d = r.date instanceof Date ? Utilities.formatDate(r.date, tz, 'yyyy-MM-dd') : (String(r.date || '').trim().match(/^\d{4}-\d{2}-\d{2}/) || [''])[0], who = txt_(r, 'person');
     if (!id || !d || !who || d < hsince) return;
     hours.push({ row: r._row, date: d, job: id, who: who, in: time_(r._shown['in'] || r['in']), out: time_(r._shown.out || r.out), lunch: Number(r['lunch (min)']) || 0,
-                 type: /^pw|prevail/i.test(txt_(r, 'type')) ? 'PW' : 'Reg', rate: Number(r.rate) || 0, note: txt_(r, 'note'), flag: txt_(r, 'flag').toLowerCase(), sub: txt_(r, 'sub-job'), src: /connecteam/i.test(txt_(r, 'changed by')) ? 'ct' : '' });
+                 type: /^pw|prevail/i.test(txt_(r, 'type')) ? 'PW' : 'Reg', rate: Number(r.rate) || 0, note: txt_(r, 'note'), flag: txt_(r, 'flag').toLowerCase(), sub: txt_(r, 'sub-job'), wt: wt_(txt_(r, 'work type')), st: st_(txt_(r, 'state')), src: /connecteam/i.test(txt_(r, 'changed by')) ? 'ct' : '' });
   });
   return hours;
 }
-var HOURS_HEAD = ['Date', 'Job', 'Person', 'In', 'Out', 'Lunch (min)', 'Hours', 'Type', 'Rate', 'Cost', 'Note', 'Flag', 'Changed by', 'Changed at', 'Sub-job'];
+var HOURS_HEAD = ['Date', 'Job', 'Person', 'In', 'Out', 'Lunch (min)', 'Hours', 'Type', 'Rate', 'Cost', 'Note', 'Flag', 'Changed by', 'Changed at', 'Sub-job', 'Work type', 'State'];
 var LABOR_RULES = { ot: true, lunch: 30, lunchOver: 5, close: '19:00', burden: 0, shopSubs: ['Shop work', 'Office work', 'Social media'], ptoCarry: 40 };
 function laborRules_() {
   var saved = PropertiesService.getScriptProperties().getProperty('laborRules'), r = {};
@@ -678,7 +678,9 @@ function hoursSheet_(ss) {
     sh.getRange('A:A').setNumberFormat('ddd m/d/yyyy'); sh.getRange('D:E').setNumberFormat('@'); sh.getRange('I:J').setNumberFormat('$#,##0.00'); sh.getRange('G:G').setNumberFormat('0.00');
   }
   var head = sh.getRange(1, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
-  if (head.indexOf('sub-job') < 0) sh.getRange(1, head.length + 1).setValue('Sub-job').setFontWeight('bold');  // added with sub-jobs
+  ['Sub-job', 'Work type', 'State'].forEach(function (k) {  // added later: sub-jobs, then Interior/Exterior and state on every line
+    if (head.indexOf(k.toLowerCase()) < 0) { sh.getRange(1, head.length + 1).setValue(k).setFontWeight('bold'); head.push(k.toLowerCase()); }
+  });
   return sh;
 }
 function mins_(t) { var m = String(t || '').match(/^(\d{1,2}):(\d{2})$/); return m ? Number(m[1]) * 60 + Number(m[2]) : -1; }
@@ -688,13 +690,22 @@ function hoursRow_(e, head, me) {
   var p = e.date.split('-');
   put('date', new Date(+p[0], +p[1] - 1, +p[2])); put('job', NONJOB[e.job] || e.job); put('person', e.who); put('in', e['in']); put('out', e.out || '');
   put('lunch (min)', e.out ? (e.lunch || 0) : ''); put('hours', h === '' ? '' : Math.round(h * 100) / 100); put('type', e.type === 'PW' ? 'PW' : 'Reg');
-  put('rate', e.rate || 0); put('cost', h === '' ? '' : Math.round(h * (e.rate || 0) * 100) / 100); put('note', e.note || ''); put('flag', e.flag || ''); put('sub-job', e.sub || '');
+  put('rate', e.rate || 0); put('cost', h === '' ? '' : Math.round(h * (e.rate || 0) * 100) / 100); put('note', e.note || ''); put('flag', e.flag || ''); put('sub-job', e.sub || ''); put('work type', NOWT_[e.job] ? '' : (e.wt || '')); put('state', e.st || '');
   put('changed by', me); put('changed at', new Date());
   return vals;
 }
 // Drive time and Shop are paid time that isn't a job. Saved in the Hours tab's Job column as DRIVE or SHOP.
 // NEW: someone signed in to a job that isn't on the Jobs tab yet. The name they typed is kept in Sub-job until an editor matches it.
 var NONJOB = { DRIVE: 'Drive time', SHOP: 'Shop', NEW: 'Job not listed' };
+// Every job line is Interior or Exterior (the accountant needs it, like the state). Drive time and Shop have none.
+var NOWT_ = { DRIVE: 1, SHOP: 1 };
+function wt_(v) { var t = String(v || '').trim(); return /^int/i.test(t) ? 'Interior' : /^ext/i.test(t) ? 'Exterior' : ''; }
+function st_(v) { var t = String(v || '').trim().toUpperCase(); return /^[A-Z]{2}$/.test(t) ? t : ''; }
+function jobState_(data, id) {
+  var j = data.jobs.filter(function (x) { return x.id === id; })[0], a = j ? String(j.address || '') : '';
+  var m = a.match(/,\s*([A-Za-z]{2})\b(?:\s+\d{5})?\s*$/);
+  return m ? m[1].toUpperCase() : 'WA';
+}
 function hoursJob_(v) { var t = String(v || '').trim(); if (/^drive/i.test(t)) return 'DRIVE'; if (/^shop/i.test(t)) return 'SHOP'; if (/^(job )?not listed|^new job/i.test(t)) return 'NEW'; return jobId(t); }
 function subsOf_(data, id, rules) {
   if (id === 'SHOP') return (rules || laborRules_()).shopSubs || [];
@@ -752,6 +763,8 @@ function saveClock_(b, data, me) {
   if (b.op === 'in' && !job) return { ok: false, error: 'That job is not on the Jobs tab.' };
   var subs = b.op === 'in' ? subsOf_(data, job.id, rules) : [], sub = subs.indexOf(String(b.sub || '')) >= 0 ? String(b.sub) : '';
   if (subs.length && !sub) return { ok: false, error: 'Pick which part of the job you are on.' };
+  var wt = b.op === 'in' && !NOWT_[job.id] ? wt_(b.wt) : '', st = b.op === 'in' ? (st_(b.st) || jobState_(data, job.id)) : '';
+  if (b.op === 'in' && !NOWT_[job.id] && !wt) return { ok: false, error: 'Pick Interior or Exterior. (If you don\'t see it, pull down to refresh the app.)' };
   if (b.op === 'in' && job.id === 'NEW') { sub = String(b.sub || '').replace(/\s+/g, ' ').trim().slice(0, 60); if (sub.length < 2) return { ok: false, error: 'Type the name of the job you are at.' }; }
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) return { ok: false, error: 'Someone else is saving. Try again in a moment.' };
@@ -780,7 +793,7 @@ function saveClock_(b, data, me) {
       if (open) onEdit();
       return { ok: false, error: "You've reached 40 hrs this week and overtime is off. Talk to the office." };
     }
-    var r = rateFor_(data, me, job.id), e = { date: today, job: job.id, who: me, 'in': at, out: '', lunch: 0, type: r.type, rate: r.rate, note: String(b.note || '').slice(0, 200), flag: flag, sub: sub };
+    var r = rateFor_(data, me, job.id), e = { date: today, job: job.id, who: me, 'in': at, out: '', lunch: 0, type: r.type, rate: r.rate, note: String(b.note || '').slice(0, 200), flag: flag, sub: sub, wt: wt, st: st };
     sh.appendRow(hoursRow_(e, head, me)); e.row = sh.getLastRow();
     onEdit(); return { ok: true, entry: e, removed: removed, today: mineToday(e) };
   } finally { lock.releaseLock(); }
@@ -819,7 +832,7 @@ function saveHours_(b, data, me) {
     unreview_(was && was.who, was && was.date); if (b.op !== 'delete') unreview_(it.who, it.date);  // a change re-opens that person's week for review
     if (b.op === 'delete') { sh.deleteRow(b.row); onEdit(); return { ok: true }; }
     var e = { date: it.date, job: it.job, who: it.who, 'in': it['in'], out: it.out || '', lunch: Number(it.lunch) || 0, type: it.type === 'PW' ? 'PW' : 'Reg',
-              rate: Math.max(0, Number(it.rate) || 0), note: String(it.note || '').slice(0, 300), sub: String(it.sub || '').trim().slice(0, 60), flag: /^(auto|cap40|set:\d{2}:\d{2})$/.test(it.flag || '') ? it.flag : '' };
+              rate: Math.max(0, Number(it.rate) || 0), note: String(it.note || '').slice(0, 300), sub: String(it.sub || '').trim().slice(0, 60), wt: NOWT_[it.job] ? '' : wt_(it.wt), st: st_(it.st) || jobState_(data, it.job), flag: /^(auto|cap40|set:\d{2}:\d{2})$/.test(it.flag || '') ? it.flag : '' };
     if (b.op === 'update') { sh.getRange(b.row, 1, 1, head.length).setValues([hoursRow_(e, head, me)]); e.row = b.row; } else { sh.appendRow(hoursRow_(e, head, me)); e.row = sh.getLastRow(); }
     onEdit(); return { ok: true, entry: e };
   } finally { lock.releaseLock(); }
