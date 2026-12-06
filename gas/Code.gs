@@ -50,7 +50,7 @@ function doGet(e) {
     var data = shared_();
     var me = data.codes[code];
     if (me) {
-      out = { me: me, canEdit: !!data.editors[me], updated: data.updated, crew: data.crew, jobs: data.jobs, schedule: data.schedule, pinned: data.pinned || null, reports: data.reports || [], laborRules: data.laborRules };
+      out = { me: me, canEdit: !!data.editors[me], updated: data.updated, crew: data.crew, jobs: data.jobs, doneJobs: data.doneJobs || [], schedule: data.schedule, pinned: data.pinned || null, reports: data.reports || [], laborRules: data.laborRules };
       // Hours and pay: everything for editors, only their own last three weeks for everyone else. Nobody else's pay rate.
       if (data.editors[me]) { out.hours = data.hours; out.pay = data.pay; out.reviews = reviews_(); out.pto = data.pto;
         out.ptoBal = {}; data.crew.forEach(function (c) { out.ptoBal[c.name] = ptoBal_(data.hours, data.pto, c.name, data.laborRules); }); }
@@ -558,14 +558,20 @@ function build_() {
   });
 
   // Jobs: everything not finished, plus any finished job still on the schedule.
-  var jobs = [], budget = { left: 8 };  // at most 8 new address lookups per refresh
+  var jobs = [], doneJobs = [], budget = { left: 8 };  // at most 8 new address lookups per refresh
   rows_(ss, 'Jobs').forEach(function (r) {
     var id = txt_(r, 'job id').toUpperCase(), name = txt_(r, 'job name');
     if (!id || !name) return;
     var status = txt_(r, 'status');
-    if (DONE.test(status) && !onSchedule[id]) return;
-    if (/progress/i.test(status)) status = 'In Progress';
     var rate = Number(r['prevailing wage ($/hr)']);
+    // Finished jobs still get a name, so old hours and payroll reports show the job, not its number.
+    if (DONE.test(status) && !onSchedule[id]) {
+      var dc = txt_(r, 'app color').toLowerCase();
+      doneJobs.push({ id: id, name: name, gc: txt_(r, 'gc'), address: txt_(r, 'address'), status: 'Complete', done: true,
+                      color: /^#[0-9a-f]{6}$/.test(dc) ? dc : '', pw: rate > 0 ? { rate: Math.round(rate * 100) / 100 } : null, subs: subs_(r) });
+      return;
+    }
+    if (/progress/i.test(status)) status = 'In Progress';
     var site = {};
     [['contact', 'site contact'], ['phone', 'phone'], ['email', 'email'], ['access', 'site access']].forEach(function (p) {
       var v = txt_(r, p[1]); if (v) site[p[0]] = v;
@@ -604,7 +610,7 @@ function build_() {
                    progress: progress, notes: txt_(r, 'what got done'), issues: list('held up by'), issueNote: txt_(r, 'what happened'), need: txt_(r, 'need tomorrow') });
   });
   var hours = hours_(ss);
-  return { codes: codes, editors: editors, crew: crew, jobs: jobs, schedule: schedule, receipts: receipts, pinned: pinned, reports: reports, updated: updated || null,
+  return { codes: codes, editors: editors, crew: crew, jobs: jobs, doneJobs: doneJobs, schedule: schedule, receipts: receipts, pinned: pinned, reports: reports, updated: updated || null,
            pay: pay, hours: hours, pto: pto_(ss), laborRules: laborRules_() };
 }
 

@@ -107,7 +107,7 @@ const NONJOB = { DRIVE: { id: 'DRIVE', name: 'Drive time', color: '#64748b', non
 // Job not listed: the crew typed a name (kept as the line's part) and the office matches it to a job later.
 const NEWJOB = { id: 'NEW', name: 'Job not listed', color: '#c2410c', nonjob: 'Typed in by the crew', status: 'In Progress' };
 const NJ_NEW = I('<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8 12h8"/>', 18);
-const jobById = id => id === 'NEW' ? NEWJOB : NONJOB[id] || (S.data?.jobs || []).find(j => j.id === id);
+const jobById = id => id === 'NEW' ? NEWJOB : NONJOB[id] || (S.data?.jobs || []).find(j => j.id === id) || (S.data?.doneJobs || []).find(j => j.id === id);
 // Sub-jobs: parts of a job people pick when they sign in (BP Church: Regular or T&M). Shop's are set in Pay rates and rules.
 const subsOf = id => id === 'SHOP' ? (rules().shopSubs || []) : (jobById(id)?.subs || []);
 const lineName = e => (jobById(e.job)?.name || e.job) + (e.sub ? ' · ' + e.sub : '');
