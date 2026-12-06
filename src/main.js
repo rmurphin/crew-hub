@@ -483,7 +483,7 @@ function laborScreen() {
       return `<button class="lr" data-tsweek="${w}"><span class="ln">${CLIP}<span>${fmtDay(w, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric' })}<small>${ready <= today() ? 'Ready ' + fmtDay(ready, { weekday: 'short', month: 'short', day: 'numeric' }) + ', 6 AM' : 'This week, so far'}</small></span></span><em>${(() => { const pp = weekPeople(w), k = pp.filter(x => reviewed(w, x)).length; return pp.length && k === pp.length ? 'Reviewed' : ready <= today() ? `Review ${k}/${pp.length}` : 'Preview'; })()}</em></button>`; }).join('') : '<div class="empty">No payroll weeks yet.</div>'}</div>`;
   const nearSub = rules().ot ? 'Overtime starts at 40' : 'Overtime is off. They are signed out at 40';
   if (desk()) return laborDesk({ m0, mm, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, ppl, near, nearTxt, nearSub });
-  const row = (attrs, icon, name, sub, h, c) => `<button class="lr" ${attrs}><span class="ln">${icon}<span>${name}<small>${sub}</small></span></span><span class="lh">${hrs(h)}<small>hrs</small></span><span class="lc">${money0(c)}</span></button>`;
+  const row = (attrs, icon, name, sub, h, c, col) => `<button class="lr lrw" ${attrs}><span class="ln">${icon}<span><b class="lnn">${name}</b><small>${hrsL(h)}${sub ? ' · ' + sub : ''}</small></span></span><span class="lc">${money0(c)}</span>${Ct ? `<i class="lsh"><i style="width:${Math.max(2, Math.round(c / Ct * 100))}%;background:${col || 'var(--green2)'}"></i></i>` : ''}</button>`;
   $('#app').innerHTML = `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="lrates" aria-label="Pay rates and rules" title="Pay rates and rules">${DOLLAR}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="wk"><button data-act="lprev" aria-label="Previous month">${L}</button><b>${fromKey(m0).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}<br>${thisMonth ? '<span class="mt">Labor this month</span>' : '<button class="jt" data-act="lnow">Back to this month</button>'}</b><button data-act="lnext" aria-label="Next month"${thisMonth ? ' disabled' : ''}>${R}</button></div></div></header>
   <main class="w lab"><div class="col">
@@ -501,9 +501,9 @@ function laborScreen() {
     <div class="sec">Payroll reports</div>${payList}
     <button class="btn lrb" data-act="lrates">${DOLLAR}Pay rates and rules</button></div><div class="col">
     <div class="sec">By job</div><div class="card">${Object.keys(jobs).length ? Object.entries(jobs).sort((a, b) => b[1].c - a[1].c).map(([id, v]) => { const j = jobById(id);
-      return row(`data-lsheet="job|${id}"`, jdot(id).replace('class="sw"', 'class="sw big"'), esc(j?.name || id), j?.pw ? `<span class="pill pwp">PW ${usd(j.pw.rate)}/hr</span>` : 'Regular', v.h, v.c); }).join('') : '<div class="empty">No hours yet this month.</div>'}</div>
+      return row(`data-lsheet="job|${id}"`, jdot(id).replace('class="sw"', 'class="sw big"'), esc(j?.name || id), j?.pw ? `<span class="pwt">PW ${usd(j.pw.rate)}/hr</span>` : id === 'NEW' ? 'Needs matching' : j?.nonjob ? 'Not a job' : 'Regular', v.h, v.c, jobColor(id)); }).join('') : '<div class="empty">No hours yet this month.</div>'}</div>
     <div class="sec">By person</div><div class="card">${Object.keys(ppl).length ? Object.entries(ppl).sort((a, b) => b[1].h - a[1].h).map(([n, v]) =>
-      row(`data-tsp="${esc(n)}"`, `<i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>`, esc(n), [(S.data.pay || {})[n] ? usd(S.data.pay[n]) + '/hr' : 'No pay rate yet', v.pw && hrs(v.pw) + ' PW', v.ot && hrs(v.ot) + ' OT'].filter(Boolean).join(' · '), v.h, v.c)).join('') : '<div class="empty">No hours yet this month.</div>'}</div>
+      row(`data-tsp="${esc(n)}"`, `<i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>`, esc(n), [(S.data.pay || {})[n] ? usd(S.data.pay[n]) + '/hr' : 'No pay rate yet', v.ot ? `<span class="ott">${hrs(v.ot)} OT</span>` : v.pw && hrs(v.pw) + ' PW'].filter(Boolean).join(' · '), v.h, v.c, avColor(n))).join('') : '<div class="empty">No hours yet this month.</div>'}</div>
   </div></main>`;
 }
 // Computer layout: a toolbar of actions, one row of totals, then tables you can scan and click.
@@ -1206,8 +1206,8 @@ function jobLists() {
 function jobsScreen() { $('#app').innerHTML = jobsHTML(); }
 function jobsHTML(listOnly) {
   const { on, up } = jobLists();
-  const row = j => `<button class="jl${desk() && j.id === S.job ? ' sel' : ''}" data-job="${j.id}"><div class="n">${jdot(j.id)}${esc(j.name)}${pwPill(j)}${canEdit() && jobTotal(j.id) ? `<span class="jt">${money(jobTotal(j.id))}</span>` : ''}</div>
-    <div class="m">${esc([j.gc, city(j.address)].filter(Boolean).join(' · '))}${j.start && j.status !== 'In Progress' && j.start >= today() ? ' · starts ' + fmtDay(j.start, { month: 'short', day: 'numeric', year: j.start.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' }) : ''}</div></button>`;
+  const row = j => `<button class="jl${desk() && j.id === S.job ? ' sel' : ''}" data-job="${j.id}"><div class="n">${jdot(j.id)}${esc(j.name)}${pwPill(j)}</div>
+    <div class="m"><span>${esc([j.gc, city(j.address)].filter(Boolean).join(' · '))}${j.start && j.status !== 'In Progress' && j.start >= today() ? ' · starts ' + fmtDay(j.start, { month: 'short', day: 'numeric', year: j.start.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' }) : ''}</span>${canEdit() && jobTotal(j.id) ? `<b class="jt2" title="Receipts">${money0(jobTotal(j.id))}</b>` : ''}</div></button>`;
   const list = `${on.length ? `<div class="sec">In progress</div>${on.map(row).join('')}` : ''}${up.length ? `<div class="sec">Coming up</div>${up.map(row).join('')}` : ''}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ''}`;
   if (listOnly) return list;
   return `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
