@@ -50,9 +50,7 @@ function doGet(e) {
     var data = shared_();
     var me = data.codes[code];
     if (me) {
-      // Contract prices are for editors only.
-      out = { me: me, canEdit: !!data.editors[me], updated: data.updated, crew: data.crew,
-        jobs: data.editors[me] ? data.jobs : data.jobs.map(function (j) { var c = {}; for (var k in j) c[k] = j[k]; delete c.contract; return c; }),  schedule: data.schedule, pinned: data.pinned || null, reports: data.reports || [], laborRules: data.laborRules };
+      out = { me: me, canEdit: !!data.editors[me], updated: data.updated, crew: data.crew, jobs: data.jobs, schedule: data.schedule, pinned: data.pinned || null, reports: data.reports || [], laborRules: data.laborRules };
       // Hours and pay: everything for editors, only their own last three weeks for everyone else. Nobody else's pay rate.
       if (data.editors[me]) { out.hours = data.hours; out.pay = data.pay; out.reviews = reviews_(); out.pto = data.pto;
         out.ptoBal = {}; data.crew.forEach(function (c) { out.ptoBal[c.name] = ptoBal_(data.hours, data.pto, c.name, data.laborRules); }); }
@@ -238,7 +236,6 @@ function savePin_(b, me) {
 /* Receipts: anyone can add; crew can change or delete only their own; editors can change any. */
 function saveReceipt_(b, data, me) {
   var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), it = b.item || {}, op = b.op, editor = !!data.editors[me];
-  if (op === 'bulk') return saveStatement_(b, data, me, ss, tz);
   if (['add', 'update', 'delete'].indexOf(op) < 0) return { ok: false, error: 'Unknown change.' };
   var sh = ss.getSheetByName('Receipts');
   if (!sh) return { ok: false, error: 'The Receipts tab is missing from the sheet.' };
@@ -266,7 +263,7 @@ function saveReceipt_(b, data, me) {
     var amt = Number(clip(it.amount, 20).replace(/[$,\s]/g, ''));
     if (!(amt > 0 && amt < 100000)) return { ok: false, error: 'Type the amount, like 64.20.' };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(it.date || '') || it.date > today) return { ok: false, error: 'Pick the date on the receipt.' };
-    var card = ['Gas card', 'General card', 'Account'].indexOf(it.card) >= 0 ? it.card : 'General card';
+    var card = ['Gas card', 'General card'].indexOf(it.card) >= 0 ? it.card : 'General card';
     var cat = ['Fuel', 'Materials', 'Food', 'Lodging', 'Equipment', 'Other'].indexOf(it.cat) >= 0 ? it.cat : 'Other';
     var vals = op === 'update' ? cur.slice() : head.map(function () { return ''; });
     var put = function (h, v) { if (col(h) >= 0) vals[col(h)] = v; };
@@ -278,31 +275,6 @@ function saveReceipt_(b, data, me) {
     sh.getRange(row, 1, 1, head.length).setValues([vals]);
     onEdit();
     return { ok: true };
-  } finally { lock.releaseLock(); }
-}
-
-/* {action:'rcpt', op:'bulk', date, vendor, note, items:[{job, amount}]}: one supplier account statement (Sherwin-Williams,
-   Home Depot) split across jobs. Editors only. Each job's share becomes a Materials line on the Receipts tab, card "Account". */
-function saveStatement_(b, data, me, ss, tz) {
-  if (!data.editors[me]) return { ok: false, error: 'Only people with Can edit on the Crew tab can add statements.' };
-  var sh = ss.getSheetByName('Receipts'); if (!sh) return { ok: false, error: 'The Receipts tab is missing from the sheet.' };
-  var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), vendor = String(b.vendor || '').trim().slice(0, 120), note = String(b.note || '').trim().slice(0, 300);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || '') || b.date > today) return { ok: false, error: 'Pick the statement date.' };
-  if (!vendor) return { ok: false, error: 'Pick who the statement is from.' };
-  var items = (b.items || []).map(function (x) { return { job: data.jobs.filter(function (j) { return j.id === x.job; })[0], amt: Math.round(Number(String(x.amount).replace(/[$,\s]/g, '')) * 100) / 100 }; })
-    .filter(function (x) { return x.job && x.amt > 0 && x.amt < 1000000; });
-  if (!items.length) return { ok: false, error: 'Type an amount for at least one job.' };
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(15000)) return { ok: false, error: 'Someone else is saving. Try again in a moment.' };
-  try {
-    var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
-    var d = new Date(+b.date.slice(0, 4), +b.date.slice(5, 7) - 1, +b.date.slice(8, 10));
-    var rows = items.map(function (x) { var v = head.map(function () { return ''; }), put = function (h, val) { var i = head.indexOf(h); if (i >= 0) v[i] = val; };
-      put('date', d); put('job', x.job.id + ' · ' + x.job.name); put('amount', x.amt); put('card', 'Account'); put('category', 'Materials');
-      put('where', vendor); put('note', note || 'Account statement'); put('entered by', me); put('entered at', new Date()); return v; });
-    rows.forEach(function (v) { sh.getRange(firstEmpty_(sh, ['date', 'job', 'amount']), 1, 1, head.length).setValues([v]); });  // one at a time: never over a filled row
-    onEdit();
-    return { ok: true, added: rows.length };
   } finally { lock.releaseLock(); }
 }
 
@@ -350,12 +322,6 @@ function saveJob_(b, data, me) {
       if ('subs' in it) {  // sub-jobs people pick when they sign in, like Regular / T&M
         if (col('sub-jobs') < 0) { sh.getRange(1, head.length + 1).setValue('Sub-jobs').setFontWeight('bold'); head.push('sub-jobs'); vals.push(''); }
         put('sub-jobs', String(it.subs || '').split(/\s*[,\n]\s*/).map(function (x) { return clip(x, 40); }).filter(String).slice(0, 12).join(', '));
-      }
-      if ('contract' in it) {  // what the job is sold for, to compare against labor and materials. Editors only.
-        var cp = clip(it.contract, 20).replace(/[$,\s]/g, '');
-        if (cp !== '' && !(Number(cp) >= 0)) return { ok: false, error: 'Contract price should be a number, like 18500.' };
-        if (col('contract price') < 0) { sh.getRange(1, head.length + 1).setValue('Contract price').setFontWeight('bold'); head.push('contract price'); vals.push(''); }
-        put('contract price', cp === '' ? '' : Math.round(Number(cp) * 100) / 100);
       }
       if (op === 'add') row = firstEmpty_(sh, ['job id', 'job name']);
       sh.getRange(row, 1, 1, head.length).setValues([vals]);
@@ -606,7 +572,7 @@ function build_() {
     });
     var jc = txt_(r, 'app color').toLowerCase();
     jobs.push({ color: /^#[0-9a-f]{6}$/.test(jc) ? jc : '', id: id, row: r._row, name: name, gc: txt_(r, 'gc'), address: txt_(r, 'address'), type: txt_(r, 'type'), status: status || 'Not Started',
-                start: day(r['start date']), pw: rate > 0 ? { rate: Math.round(rate * 100) / 100 } : null, subs: subs_(r), contract: money_(r['contract price']),
+                start: day(r['start date']), pw: rate > 0 ? { rate: Math.round(rate * 100) / 100 } : null, subs: subs_(r),
                 crewNotes: txt_(r, 'crew notes'), site: site, scope: scope[id] || [], geo: geo_(txt_(r, 'address'), budget) });
   });
 
@@ -662,7 +628,6 @@ function txt_(r, key) {
   return String(v).trim();
 }
 
-function money_(v) { var n = Number(String(v === undefined || v === null ? '' : v).replace(/[$,\s]/g, '')); return n > 0 ? Math.round(n * 100) / 100 : 0; }
 function subs_(r) { return txt_(r, 'sub-jobs').split(/\s*[,\n]\s*/).map(function (x) { return x.slice(0, 40); }).filter(String).slice(0, 12); }
 function isTrue_(v) { return v === true || /^(true|yes|y|x|1)$/i.test(String(v).trim()); }
 
