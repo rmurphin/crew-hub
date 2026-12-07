@@ -1240,14 +1240,14 @@
     }).join("")}</main>`;
   }
   function jobLists() {
-    let q = S.q.trim().toLowerCase(), all = (S.data?.jobs || []).filter((j) => !q || (j.name + " " + j.gc + " " + j.address).toLowerCase().includes(q));
+    let q = S.q.trim().toLowerCase(), all = (S.data?.jobs || []).filter((j) => !q || (j.name + " " + j.gc + " " + j.address + " " + j.id).toLowerCase().includes(q));
     return { on: all.filter((j) => j.status === "In Progress"), up: all.filter((j) => j.status !== "In Progress").sort((a, b) => (a.start || "9999").localeCompare(b.start || "9999")) };
   }
   function jobsScreen() {
     $("#app").innerHTML = jobsHTML();
   }
   function jobsHTML(listOnly) {
-    let { on, up } = jobLists(), row = (j) => `<button class="jl${desk() && j.id === S.job ? " sel" : ""}" data-job="${j.id}"><div class="n">${jdot(j.id)}${esc(j.name)}${pwPill(j)}</div>
+    let { on, up } = jobLists(), row = (j) => `<button class="jl${desk() && j.id === S.job ? " sel" : ""}" data-job="${j.id}"><div class="n">${jdot(j.id)}${esc(j.name)}<span class="jid">${esc(j.id)}</span>${pwPill(j)}</div>
     <div class="m"><span>${esc([j.gc, city(j.address)].filter(Boolean).join(" \xB7 "))}${j.start && j.status !== "In Progress" && j.start >= today() ? " \xB7 starts " + fmtDay(j.start, { month: "short", day: "numeric", year: j.start.slice(0, 4) === today().slice(0, 4) ? void 0 : "numeric" }) : ""}</span>${canEdit() && jobTotal(j.id) ? `<b class="jt2" title="Receipts">${money0(jobTotal(j.id))}</b>` : ""}</div></button>`, list = `${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join("")}` : ""}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join("")}` : ""}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ""}`;
     return listOnly ? list : `<header class="band">${TOPO("bar")}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <label class="search">${SEARCH}<input id="q" type="search" placeholder="Search jobs, GCs, cities" value="${esc(S.q)}" autocomplete="off"></label></div></header>
@@ -1261,7 +1261,7 @@
       done: all.filter((j) => j.status === "Complete")
     }, row = (j) => {
       let meta = [j.gc, city(j.address)].filter(Boolean).join(" \xB7 "), soon = j.start && j.status !== "In Progress" && j.start >= today() ? fmtDay(j.start, { month: "short", day: "numeric" }) : "";
-      return `<button class="jrow${j.id === S.job ? " sel" : ""}" data-job="${j.id}"><span class="jn1">${jdot(j.id)}<b>${esc(j.name)}</b>${pwPill(j)}</span>
+      return `<button class="jrow${j.id === S.job ? " sel" : ""}" data-job="${j.id}"><span class="jn1">${jdot(j.id)}<b>${esc(j.name)}</b><span class="jid">${esc(j.id)}</span>${pwPill(j)}</span>
       <span class="jn2"><span>${esc(meta)}</span>${canEdit() && jobTotal(j.id) ? `<em>${money(jobTotal(j.id))}</em>` : soon ? `<em>Starts ${soon}</em>` : ""}</span></button>`;
     }, sect = (k, label) => grp[k].length && (f === "all" || f === k) ? `<div class="jgh">${label}<span>${grp[k].length}</span></div>${grp[k].map(row).join("")}` : "", body = sect("on", "In progress") + sect("up", "Coming up") + sect("done", "Complete");
     return `<div class="jfil" role="group" aria-label="Show">${JF.map(([k, l]) => `<button data-jf="${k}" aria-pressed="${f === k}">${l}</button>`).join("")}</div>
@@ -1346,7 +1346,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612061700".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612070605".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -1502,7 +1502,7 @@
     ["sqft", "Coverage"],
     ["gallons", "Qty"]
   ], nextJobId = () => {
-    let n = (S.data?.jobs || []).map((j) => +(j.id.match(/\d+/) || [0])[0]);
+    let n = [...S.data?.jobs || [], ...S.data?.doneJobs || []].map((j) => +(String(j.id).match(/^P-?(\d+)$/i) || [0, 0])[1]);
     return "P-" + pad(Math.max(0, ...n) + 1);
   };
   function jobForm(j) {
@@ -1529,7 +1529,7 @@
         phone: s.phone || "",
         email: s.email || "",
         access: s.access || ""
-      } : { id: "", name: "", gc: "", address: "", type: "", status: "Not Started", start: "", rate: "", subs: "", crewNotes: "", contact: "", phone: "", email: "", access: "" }
+      } : { id: nextJobId(), name: "", gc: "", address: "", type: "", status: "Not Started", start: "", rate: "", subs: "", crewNotes: "", contact: "", phone: "", email: "", access: "" }
     }, drawForm();
   }
   function scopeForm(j, i) {
@@ -1554,7 +1554,7 @@
     }, pairs = isJob ? f.row ? JOB_FIELDS : [["id", "Job number"]].concat(JOB_FIELDS) : SCOPE_FIELDS, body = isJob ? pairs.map(field).join("") : `${field(pairs[0])}${field(pairs[1])}${field(pairs[2])}<div class="f2">${field(pairs[3])}${field(pairs[4])}</div><div class="f3">${field(pairs[5])}${field(pairs[6])}${field(pairs[7])}</div>`, title = isJob ? f.row ? "Edit job" : "New job" : f.row ? "Edit scope line" : "Add scope line";
     showSheet(`<div class="ov" data-act="fclose"><div class="sheet ed" role="dialog" aria-modal="true" aria-labelledby="fH">
     <div class="sh"><h2 id="fH">${title}</h2><button class="done" data-act="fclose">Cancel</button></div>
-    ${isJob && !f.row ? '<p class="sub">Use the same job number as your company tracker.</p>' : `<p class="sub">${isJob ? `<b>${esc(v.id)}</b>` : esc(job ? job.id + " \xB7 " + job.name : "")}</p>`}
+    ${isJob && !f.row ? `<p class="sub">Job number is filled in with the next one after ${esc(((n) => "P-" + pad(n - 1))(+nextJobId().slice(2)))}. Change it if you need to.</p>` : `<p class="sub">${isJob ? `<b>${esc(v.id)}</b>` : esc(job ? job.id + " \xB7 " + job.name : "")}</p>`}
     ${body}
     ${isJob && v.status === "Complete" ? `<p class="hint">Complete jobs drop off the crew's Jobs list once they're off the schedule.</p>` : ""}
     ${f.err ? `<p class="ferr" role="alert">${esc(f.err)}</p>` : ""}
