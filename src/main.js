@@ -34,6 +34,38 @@ function applyTheme(mode) {
   document.documentElement.style.colorScheme = forced ? mode : ''; document.documentElement.dataset.theme = forced ? mode : 'auto';
 }
 applyTheme(store.get('theme'));
+// App color: green is the company look. Each person can switch theirs in Settings (kept on that phone or computer);
+// ACCENT_DEF sets someone's starting color. Every brand green in the styles is swapped for the same shade in the new hue.
+const ACCENT_DEF = { 'Brock Castleberry': 'red' };
+const ACCENTS = { green: 'Green', red: 'Red' }, ACC_HUE = { red: 356 };
+const BRAND = new Set(('eef2ee 3fb27a 9cc4a8 4fb576 3b5e4a 111714 5fd08e 2f8a57 2f5442 0e1210 f3f5f2 edf2ee e9efea e4ebe6 dfe7e1 d2dfd6 b3d0bd a5c9b1 ' +
+  '3f6e57 3a6651 2f6b45 2f4c3c 2e5141 2b4c3c 2b3a30 277a4c 20302a 1a241e 18211b 16201b 0f1412').split(' '));
+const ACC_SEEN = []; let accNow = 'green';
+const accentOf = () => (ACCENTS[store.get('accent')] ? store.get('accent') : ACCENT_DEF[S.me] || 'green');
+function hueHex(hex, hue) {  // same lightness, new hue, a bit more color so it reads as red rather than brown
+  const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  let s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+  s = l < 0.12 || l > 0.86 ? Math.min(0.3, s * 1.4) : Math.min(0.72, s * 2.1);
+  const k = x => (x + hue / 30) % 12, a = s * Math.min(l, 1 - l), f = x => l - a * Math.max(-1, Math.min(k(x) - 3, 9 - k(x), 1));
+  return '#' + [f(0), f(8), f(4)].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+}
+function swapGreens(v, hue) {
+  return v.replace(/#[0-9a-f]{6}\b/gi, h => BRAND.has(h.slice(1).toLowerCase()) ? hueHex(h.toLowerCase(), hue) : h)
+    .replace(/rgba?\((\d+),\s*(\d+),\s*(\d+)([^)]*)\)/g, (m, r, g, b, rest) => { const h = '#' + [r, g, b].map(x => (+x).toString(16).padStart(2, '0')).join('');
+      if (!BRAND.has(h.slice(1))) return m; const t = hueHex(h, hue), q = [1, 3, 5].map(i => parseInt(t.slice(i, i + 2), 16));
+      return rest ? `rgba(${q.join(', ')}${rest})` : `rgb(${q.join(', ')})`; });
+}
+function applyAccent(a = accentOf()) {
+  if (a === accNow) return; accNow = a;
+  if (!ACC_SEEN.length) {
+    const walk = rules => { for (const r of rules) { if (r.cssRules) walk(r.cssRules); if (!r.style) continue;
+      for (let i = 0; i < r.style.length; i++) { const p = r.style[i], v = r.style.getPropertyValue(p); if (swapGreens(v, 0) !== v) ACC_SEEN.push([r.style, p, v, r.style.getPropertyPriority(p)]); } } };
+    for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch (e) {} }
+  }
+  for (const [st, p, v, pr] of ACC_SEEN) st.setProperty(p, ACC_HUE[a] == null ? v : swapGreens(v, ACC_HUE[a]), pr);
+  const m = $('meta[name=theme-color]'); if (m) { m.dataset.c ||= m.content; m.content = ACC_HUE[a] == null ? m.dataset.c : hueHex(m.dataset.c, ACC_HUE[a]); }
+}
 // Inside the Crew Hub Android app, which adds "CrewHubApp/<build>" to the browser name. The app keeps the sign-in for its home screen widgets.
 const APP = (/CrewHubApp\/(\d+)/.exec(navigator.userAgent) || [])[1] || '';
 const ANDROID = /Android/i.test(navigator.userAgent) || navigator.userAgentData?.platform === 'Android';
@@ -1316,6 +1348,7 @@ function settings() {
     <button class="btn go" data-act="refresh">Refresh schedule</button>
     <div class="sec">Appearance</div>
     <div class="seg2 seg3" role="group" aria-label="Appearance">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button data-theme-set="${v}" aria-pressed="${(store.get('theme') || 'auto') === v}">${l}</button>`).join('')}</div>
+    <div class="seg2" role="group" aria-label="App color" style="margin-top:8px">${Object.entries(ACCENTS).map(([v, l]) => `<button data-accent-set="${v}" aria-pressed="${accentOf() === v}"><i class="accsw" style="background:${v === 'green' ? '#3b5e4a' : hueHex('#3b5e4a', ACC_HUE[v])}"></i>${l}</button>`).join('')}</div>
     <p class="empty" style="margin:6px 0 0;font-size:13px">Auto matches your ${desk() ? 'computer' : 'phone'}'s setting. This only changes ${desk() ? 'this computer' : 'this phone'}.</p>
     ${APP ? `<div class="sec">Home screen widgets</div>
     <p class="empty" style="margin:0 0 4px;font-size:14px">Your day and week on the home screen. Add them, pick when they flip to tomorrow, and turn weather on or off.</p>
@@ -1888,6 +1921,7 @@ function motion() {
 // nav: 'push' (open a job), 'pop' (back), 'tab', 'next' / 'prev' (week or month arrows). Animates the new page in.
 let navT = 0;
 function render(nav) {
+  applyAccent();
   if (S.splashHold) { S.splashDirty = true; return; }  // no redraws while the opening animation plays
   render2(); const fab = canEdit() && S.me && (!S.job || (desk() && S.tab === 'jobs')) && ['today', 'week', 'cal', 'jobs', 'labor'].includes(S.tab) && !!S.data && !(desk() && S.tab === 'labor');
   if (fab) $('#app').insertAdjacentHTML('beforeend', S.tab === 'labor' ? `<button class="fab" data-act="hadd">${PLUS}Add hours</button>` : S.tab === 'jobs' ? `<button class="fab" data-act="jnew">${PLUS}New job</button>` : `<button class="fab" data-act="edadd">${PLUS}Add</button>`);
@@ -2102,6 +2136,7 @@ document.addEventListener('click', e => {
   if (b.classList.contains('ov') && e.target !== b) return;
   if (d.act === 'sclose') { closeSheet(); S.sAll = null; return; }
   if (d.jf) { S.jf = d.jf; $('.jlist').innerHTML = deskList(); return; }
+  if (d.accentSet) { buzz(); store.set('accent', d.accentSet); applyAccent(d.accentSet); document.querySelectorAll('[data-accent-set]').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
   if (d.themeSet) { buzz(); store.set('theme', d.themeSet === 'auto' ? null : d.themeSet); applyTheme(d.themeSet); document.querySelectorAll('[data-theme-set]').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
   if (d.sq !== undefined) { S.sq = d.sq; $('#sq').value = d.sq; return drawResults(); }
   if (d.sall) { S.sAll = d.sall; return drawResults(); }
