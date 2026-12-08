@@ -9,6 +9,11 @@
  *   Receipts  Date | Job | Amount | Card | Category | Where | Note | Entered by | Entered at
  *             Anyone can add receipts from the app. Crew members only ever get their own receipts back;
  *             job totals and everyone's receipts only go to people with Can edit.
+ *             Vehicle | Odometer | Gallons are added by the app (every new receipt needs the vehicle and its miles;
+ *             fuel receipts also need gallons, for MPG). The columns are added automatically the first time.
+ *   Vehicles  Vehicle | Plate | Year, make, model | Oil change every (mi) | Registration due | Insurance due | Starting miles | Active | Notes
+ *   Service   Date | Vehicle | Odometer | Type | Cost | Shop | Note | Entered by | Entered at
+ *             Both tabs are made and filled from the app (Labor > Vehicles) by people with Can edit.
  *   Crew      Name | Role | Link code | Personal link | Active | Can edit | Pay rate ($/hr)
  *             Pay rate is only ever sent to people with Can edit (for the Labor page). Set it from the app.
  *   Hours     Date | Job | Person | In | Out | Lunch (min) | Hours | Type | Rate | Cost | Note | Flag | Changed by | Changed at
@@ -51,6 +56,9 @@ function doGet(e) {
     var me = data.codes[code];
     if (me) {
       out = { me: me, canEdit: !!data.editors[me], updated: data.updated, crew: data.crew, jobs: data.jobs, doneJobs: data.doneJobs || [], schedule: data.schedule, pinned: data.pinned || null, reports: data.reports || [], laborRules: data.laborRules };
+      // Vehicles: everything for editors; the crew get the names and last odometer reading (for the receipt form).
+      out.vehicles = data.editors[me] ? (data.vehicles || []) : (data.vehicles || []).filter(function (v) { return v.active; }).map(function (v) { return { name: v.name, last: v.last, lastDate: v.lastDate, active: true }; });
+      if (data.editors[me]) out.service = data.service || [];
       // Hours and pay: everything for editors, only their own last three weeks for everyone else. Nobody else's pay rate.
       if (data.editors[me]) { out.hours = data.hours; out.pay = data.pay; out.reviews = reviews_(); out.pto = data.pto;
         out.ptoBal = {}; data.crew.forEach(function (c) { out.ptoBal[c.name] = ptoBal_(data.hours, data.pto, c.name, data.laborRules); }); }
@@ -106,6 +114,8 @@ function save_(b) {
   if (b.action === 'review') return saveReview_(b, data, me);
   if (b.action === 'weekrate') return saveWeekRate_(b, data, me);
   if (b.action === 'rates') return saveRates_(b, data, me);
+  if (b.action === 'veh') return saveVehicle_(b, data, me);
+  if (b.action === 'svc') return saveService_(b, data, me);
   var act = b.action, it = b.item || {}, isDay = /^\d{4}-\d{2}-\d{2}$/;
   if (['add', 'update', 'delete'].indexOf(act) < 0) return { ok: false, error: 'Unknown change.' };
   var lock = LockService.getScriptLock();
@@ -265,11 +275,26 @@ function saveReceipt_(b, data, me) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(it.date || '') || it.date > today) return { ok: false, error: 'Pick the date on the receipt.' };
     var card = ['Gas card', 'General card'].indexOf(it.card) >= 0 ? it.card : 'General card';
     var cat = ['Fuel', 'Materials', 'Food', 'Lodging', 'Equipment', 'Other'].indexOf(it.cat) >= 0 ? it.cat : 'Other';
+    // Vehicle and odometer: needed on every new receipt once vehicles are set up; gallons on fuel.
+    var vlist = (data.vehicles || []).filter(function (v) { return v.active; }), veh = null, mi = '', gal = '';
+    if ((op === 'add' && vlist.length) || it.vehicle) {
+      veh = (data.vehicles || []).filter(function (v) { return v.name === it.vehicle; })[0];
+      if (!veh) return { ok: false, error: 'Pick the vehicle.' };
+      mi = Math.round(Number(String(it.miles || '').replace(/[,\s]/g, '')));
+      if (!(mi > 0 && mi < 2000000)) return { ok: false, error: 'Type the odometer miles, like 84210.' };
+      var prev = vehLast_(data, veh.name, it.date, op === 'update' ? row : 0);
+      if (prev && mi < prev) return { ok: false, error: 'That is lower than the last reading for ' + veh.name + ' (' + prev.toLocaleString() + ' mi). Check the odometer.' };
+      if (prev && mi > prev + 5000) return { ok: false, error: 'That is over 5,000 miles since the last reading for ' + veh.name + ' (' + prev.toLocaleString() + ' mi). Check the number.' };
+      if (cat === 'Fuel') { gal = Math.round(Number(String(it.gallons || '').replace(/[,\s]/g, '')) * 1000) / 1000; if (!(gal > 0 && gal <= 150)) return { ok: false, error: 'Type the gallons from the receipt, like 18.4.' }; }
+      head = needCols_(sh, head, ['Vehicle', 'Odometer', 'Gallons']);
+    }
     var vals = op === 'update' ? cur.slice() : head.map(function () { return ''; });
+    while (vals.length < head.length) vals.push('');
     var put = function (h, v) { if (col(h) >= 0) vals[col(h)] = v; };
     put('date', new Date(+it.date.slice(0, 4), +it.date.slice(5, 7) - 1, +it.date.slice(8, 10)));
     put('job', job.id + ' · ' + job.name); put('amount', Math.round(amt * 100) / 100); put('card', card); put('category', cat);
     put('where', clip(it.vendor, 120)); put('note', clip(it.notes, 300));
+    if (veh) { put('vehicle', veh.name); put('odometer', mi); put('gallons', gal); }
     if (op === 'add') { put('entered by', me); put('entered at', new Date()); row = firstEmpty_(sh, ['date', 'job', 'amount']); }
     else if (cur[col('entered by')] !== me) sh.getRange(row, col('date') + 1).setNote('Changed in the app by ' + me.split(' ')[0] + ', ' + Utilities.formatDate(new Date(), tz, 'M/d h:mm a'));
     sh.getRange(row, 1, 1, head.length).setValues([vals]);
@@ -590,8 +615,10 @@ function build_() {
     var id = jobId(r.job), d = day(r.date), amt = Number(String(r.amount).replace(/[$,\s]/g, ''));
     if (!id || !d || d < since || !(amt > 0)) return;
     receipts.push({ row: r._row, date: d, job: id, amount: Math.round(amt * 100) / 100, card: txt_(r, 'card'), cat: txt_(r, 'category'),
-                    vendor: txt_(r, 'where'), notes: txt_(r, 'note'), by: txt_(r, 'entered by') });
+                    vendor: txt_(r, 'where'), notes: txt_(r, 'note'), by: txt_(r, 'entered by'),
+                    vehicle: txt_(r, 'vehicle'), miles: num_(r.odometer), gallons: num_(r.gallons) });
   });
+  var vs = vehicles_(ss, day, receipts);
   // Pinned note: row 2 of the Pinned tab. An empty note means nothing is pinned.
   var pinned = null, pr = rows_(ss, 'Pinned')[0];
   if (pr && txt_(pr, 'note')) pinned = { text: txt_(pr, 'note'), by: txt_(pr, 'posted by'), at: pr['posted at'] instanceof Date ? pr['posted at'].toISOString() : '' };
@@ -611,7 +638,7 @@ function build_() {
   });
   var hours = hours_(ss);
   return { codes: codes, editors: editors, crew: crew, jobs: jobs, doneJobs: doneJobs, schedule: schedule, receipts: receipts, pinned: pinned, reports: reports, updated: updated || null,
-           pay: pay, hours: hours, pto: pto_(ss), laborRules: laborRules_() };
+           pay: pay, hours: hours, pto: pto_(ss), laborRules: laborRules_(), vehicles: vs.vehicles, service: vs.service };
 }
 
 /* Rows as objects keyed by lowercase header. r._shown holds what the cell displays (used for times). */
@@ -1013,5 +1040,112 @@ function savePto_(b, data, me) {
       });
     }
     onEdit(); return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+
+/* ---------- vehicles ---------- */
+function num_(v) { var n = Number(String(v === undefined || v === null ? '' : v).replace(/[$,\s]/g, '')); return n > 0 ? n : 0; }
+// Adds any missing headers at the end of row 1 and returns the (lowercase) header list.
+function needCols_(sh, head, names) {
+  var add = names.filter(function (n) { return head.indexOf(n.toLowerCase()) < 0; });
+  if (add.length) { var c = sh.getLastColumn() + 1; sh.getRange(1, c, 1, add.length).setValues([add]).setFontWeight('bold'); add.forEach(function (n) { head.push(n.toLowerCase()); }); }
+  return head;
+}
+function vehicles_(ss, day, receipts) {
+  var vehicles = [], service = [];
+  rows_(ss, 'Vehicles').forEach(function (r) {
+    var n = txt_(r, 'vehicle'); if (!n) return;
+    var act = r.active === '' || r.active === undefined ? true : !/^(no|false|n|0)$/i.test(String(r.active).trim());
+    vehicles.push({ row: r._row, name: n, plate: txt_(r, 'plate'), details: txt_(r, 'year, make, model'), oilEvery: num_(r['oil change every (mi)']) || 5000,
+                    regDue: day(r['registration due']), insDue: day(r['insurance due']), start: Math.round(num_(r['starting miles'])), active: act, notes: txt_(r, 'notes') });
+  });
+  rows_(ss, 'Service').forEach(function (r) {
+    var d = day(r.date), v = txt_(r, 'vehicle'); if (!d || !v) return;
+    service.push({ row: r._row, date: d, vehicle: v, miles: Math.round(num_(r.odometer)), type: txt_(r, 'type') || 'Other', cost: Math.round(num_(r.cost) * 100) / 100,
+                   shop: txt_(r, 'shop'), notes: txt_(r, 'note'), by: txt_(r, 'entered by') });
+  });
+  vehicles.forEach(function (v) {
+    var last = v.start, lastDate = '';
+    receipts.concat(service).forEach(function (x) { if (x.vehicle === v.name && x.miles > last) { last = x.miles; lastDate = x.date; } });
+    v.last = last; v.lastDate = lastDate;
+  });
+  return { vehicles: vehicles, service: service };
+}
+// Highest odometer reading for a vehicle on or before a date (skipping one receipt row being changed).
+function vehLast_(data, name, date, skipRow) {
+  var v = (data.vehicles || []).filter(function (x) { return x.name === name; })[0], m = v ? v.start : 0;
+  (data.receipts || []).forEach(function (r) { if (r.vehicle === name && r.date <= date && r.row !== skipRow && r.miles > m) m = r.miles; });
+  (data.service || []).forEach(function (s) { if (s.vehicle === name && s.date <= date && s.miles > m) m = s.miles; });
+  return m;
+}
+function tab_(ss, name, H, widths) {
+  var sh = ss.getSheetByName(name);
+  if (!sh) { sh = ss.insertSheet(name); var hr = sh.getRange(1, 1, 1, H.length); hr.setValues([H]); hr.setFontWeight('bold'); sh.setFrozenRows(1); widths.forEach(function (w, i) { sh.setColumnWidth(i + 1, w); }); }
+  return sh;
+}
+function saveVehicle_(b, data, me) {
+  var ss = SpreadsheetApp.getActive(), it = b.item || {}, op = b.op;
+  if (['add', 'update'].indexOf(op) < 0) return { ok: false, error: 'Unknown change.' };
+  var clip = function (v, n) { return String(v === undefined || v === null ? '' : v).trim().slice(0, n || 200); };
+  var name = clip(it.name, 60); if (!name) return { ok: false, error: 'Give the vehicle a name, like Truck 1.' };
+  var dt = function (v) { v = clip(v, 10); return /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(+v.slice(0, 4), +v.slice(5, 7) - 1, +v.slice(8, 10)) : ''; };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { ok: false, error: 'Someone else is saving. Try again in a moment.' };
+  try {
+    var sh = tab_(ss, 'Vehicles', ['Vehicle', 'Plate', 'Year, make, model', 'Oil change every (mi)', 'Registration due', 'Insurance due', 'Starting miles', 'Active', 'Notes'], [150, 100, 200, 150, 130, 130, 120, 70, 260]);
+    var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
+    var col = function (h) { return head.indexOf(h); }, row;
+    var other = (data.vehicles || []).filter(function (v) { return v.name.toLowerCase() === name.toLowerCase() && v.row !== Number(b.row); })[0];
+    if (other) return { ok: false, error: 'There is already a vehicle called ' + other.name + '.' };
+    if (op === 'update') {
+      row = Number(b.row); var was = (data.vehicles || []).filter(function (v) { return v.row === row; })[0];
+      if (!was || was.name !== (b.expect || {}).name) return { ok: false, error: 'The Vehicles tab changed. Pull down to refresh and try again.' };
+    } else row = firstEmpty_(sh, ['vehicle']);
+    var vals = op === 'update' ? sh.getRange(row, 1, 1, head.length).getValues()[0] : head.map(function () { return ''; });
+    var put = function (h, v) { if (col(h) >= 0) vals[col(h)] = v; };
+    put('vehicle', name); put('plate', clip(it.plate, 20)); put('year, make, model', clip(it.details, 80));
+    put('oil change every (mi)', Math.round(num_(it.oilEvery)) || 5000); put('registration due', dt(it.regDue)); put('insurance due', dt(it.insDue));
+    put('starting miles', Math.round(num_(it.start)) || ''); put('active', it.active === false || it.active === 'no' ? 'No' : 'Yes'); put('notes', clip(it.notes, 300));
+    sh.getRange(row, 1, 1, head.length).setValues([vals]);
+    // A renamed vehicle keeps its history.
+    if (op === 'update' && b.expect && b.expect.name !== name) ['Receipts', 'Service'].forEach(function (t) {
+      var s2 = ss.getSheetByName(t); if (!s2 || s2.getLastRow() < 2) return;
+      var h2 = s2.getRange(1, 1, 1, s2.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); }), c = h2.indexOf('vehicle');
+      if (c < 0) return; var rg = s2.getRange(2, c + 1, s2.getLastRow() - 1, 1), v = rg.getValues();
+      var hit = false; v.forEach(function (x) { if (String(x[0]).trim() === b.expect.name) { x[0] = name; hit = true; } }); if (hit) rg.setValues(v);
+    });
+    onEdit();
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+function saveService_(b, data, me) {
+  var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), it = b.item || {}, op = b.op;
+  if (['add', 'update', 'delete'].indexOf(op) < 0) return { ok: false, error: 'Unknown change.' };
+  var clip = function (v, n) { return String(v === undefined || v === null ? '' : v).trim().slice(0, n || 300); };
+  var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { ok: false, error: 'Someone else is saving. Try again in a moment.' };
+  try {
+    var sh = tab_(ss, 'Service', ['Date', 'Vehicle', 'Odometer', 'Type', 'Cost', 'Shop', 'Note', 'Entered by', 'Entered at'], [96, 150, 100, 120, 90, 170, 280, 130, 140]);
+    var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
+    var col = function (h) { return head.indexOf(h); }, row = Number(b.row);
+    if (op !== 'add') {
+      var was = (data.service || []).filter(function (s) { return s.row === row; })[0], ex = b.expect || {};
+      if (!was || was.vehicle !== ex.vehicle || was.date !== ex.date) return { ok: false, error: 'This entry changed. Pull down to refresh and try again.' };
+    }
+    if (op === 'delete') { sh.deleteRow(row); onEdit(); return { ok: true }; }
+    var veh = (data.vehicles || []).filter(function (v) { return v.name === it.vehicle; })[0];
+    if (!veh) return { ok: false, error: 'Pick the vehicle.' };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(it.date || '') || it.date > today) return { ok: false, error: 'Pick the date of the service.' };
+    var mi = Math.round(num_(it.miles)); if (!(mi > 0 && mi < 2000000)) return { ok: false, error: 'Type the odometer miles, like 84210.' };
+    var cost = it.cost === '' || it.cost === undefined ? '' : Math.round(num_(it.cost) * 100) / 100;
+    var vals = op === 'update' ? sh.getRange(row, 1, 1, head.length).getValues()[0] : head.map(function () { return ''; });
+    var put = function (h, v) { if (col(h) >= 0) vals[col(h)] = v; };
+    put('date', new Date(+it.date.slice(0, 4), +it.date.slice(5, 7) - 1, +it.date.slice(8, 10))); put('vehicle', veh.name); put('odometer', mi);
+    put('type', clip(it.type, 40) || 'Other'); put('cost', cost); put('shop', clip(it.shop, 120)); put('note', clip(it.notes, 300));
+    if (op === 'add') { put('entered by', me); put('entered at', new Date()); row = firstEmpty_(sh, ['date', 'vehicle']); }
+    sh.getRange(row, 1, 1, head.length).setValues([vals]);
+    onEdit();
+    return { ok: true };
   } finally { lock.releaseLock(); }
 }
