@@ -51,7 +51,7 @@
     document.documentElement.style.colorScheme = forced ? mode : "", document.documentElement.dataset.theme = forced ? mode : "auto";
   }
   applyTheme(store.get("theme"));
-  var ACCENT_DEF = { "Brock Castleberry": "red" }, ACCENTS = { green: "Green", red: "Red" }, ACC_HUE = { red: 356 }, BRAND = new Set("eef2ee 3fb27a 9cc4a8 4fb576 3b5e4a 111714 5fd08e 2f8a57 2f5442 0e1210 f3f5f2 edf2ee e9efea e4ebe6 dfe7e1 d2dfd6 b3d0bd a5c9b1 3f6e57 3a6651 2f6b45 2f4c3c 2e5141 2b4c3c 2b3a30 277a4c 20302a 1a241e 18211b 16201b 0f1412".split(" ")), ACC_SEEN = [], accNow = "green", accentOf = () => ACCENTS[store.get("accent")] ? store.get("accent") : ACCENT_DEF[S.me] || "green";
+  var ACCENT_DEF = { "Brock Castleberry": "red" }, ACCENTS = { green: "Green", red: "Red" }, ACC_HUE = { red: 356 }, BRAND = new Map("101813:111714 edf3f0:eef2ee 1bd669:3fb27a 7ce4a7:9cc4a8 20e372:4fb576 1f7a45:3b5e4a 47e88a:5fd08e 14a550:2f8a57 117239:2f5442 0d1310:0e1210 f1f6f3:f3f5f2 ecf3ef:edf2ee e8f0eb:e9efea e3ece7:e4ebe6 dde9e2:dfe7e1 c8e9d6:d2dfd6 9ce7bb:b3d0bd 88e6af:a5c9b1 19944c:3f6e57 178946:3a6651 118943:2f6b45 186337:2f4c3c 126d38:2e5141 116634:2b4c3c 1f462f:2b3a30 128f46:277a4c 133d25:20302a 122c1d:1a241e 16231b:18211b 14221a:16201b 0e1511:0f1412 1fab59:4a8066 10542c:253f33 20b960:4f8a6c".split(" ").map((p) => p.split(":"))), ACC_SEEN = [], accNow = "green", accentOf = () => ACCENTS[store.get("accent")] ? store.get("accent") : ACCENT_DEF[S.me] || "green";
   function hueHex(hex, hue) {
     let n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn, s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
     s = l < 0.12 || l > 0.86 ? Math.min(0.3, s * 1.4) : Math.min(0.72, s * 2.1);
@@ -59,10 +59,10 @@
     return "#" + [f(0), f(8), f(4)].map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
   }
   function swapGreens(v, hue) {
-    return v.replace(/#[0-9a-f]{6}\b/gi, (h) => BRAND.has(h.slice(1).toLowerCase()) ? hueHex(h.toLowerCase(), hue) : h).replace(/rgba?\((\d+),\s*(\d+),\s*(\d+)([^)]*)\)/g, (m, r, g, b, rest) => {
+    return v.replace(/#[0-9a-f]{6}\b/gi, (h) => BRAND.has(h.slice(1).toLowerCase()) ? hueHex("#" + BRAND.get(h.slice(1).toLowerCase()), hue) : h).replace(/rgba?\((\d+),\s*(\d+),\s*(\d+)([^)]*)\)/g, (m, r, g, b, rest) => {
       let h = "#" + [r, g, b].map((x) => (+x).toString(16).padStart(2, "0")).join("");
       if (!BRAND.has(h.slice(1))) return m;
-      let t = hueHex(h, hue), q = [1, 3, 5].map((i) => parseInt(t.slice(i, i + 2), 16));
+      let t = hueHex("#" + BRAND.get(h.slice(1)), hue), q = [1, 3, 5].map((i) => parseInt(t.slice(i, i + 2), 16));
       return rest ? `rgba(${q.join(", ")}${rest})` : `rgb(${q.join(", ")})`;
     });
   }
@@ -1373,7 +1373,7 @@
     <button class="btn go" data-act="refresh">Refresh schedule</button>
     <div class="sec">Appearance</div>
     <div class="seg2 seg3" role="group" aria-label="Appearance">${[["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([v, l]) => `<button data-theme-set="${v}" aria-pressed="${(store.get("theme") || "auto") === v}">${l}</button>`).join("")}</div>
-    <div class="seg2" role="group" aria-label="App color" style="margin-top:8px">${Object.entries(ACCENTS).map(([v, l]) => `<button data-accent-set="${v}" aria-pressed="${accentOf() === v}"><i class="accsw" style="background:${v === "green" ? "#3b5e4a" : hueHex("#3b5e4a", ACC_HUE[v])}"></i>${l}</button>`).join("")}</div>
+    <div class="seg2" role="group" aria-label="App color" style="margin-top:8px">${Object.entries(ACCENTS).map(([v, l]) => `<button data-accent-set="${v}" aria-pressed="${accentOf() === v}"><i class="accsw" style="background:${v === "green" ? "#1f7a45" : hueHex("#3b5e4a", ACC_HUE[v])}"></i>${l}</button>`).join("")}</div>
     <p class="empty" style="margin:6px 0 0;font-size:13px">Auto matches your ${desk() ? "computer" : "phone"}'s setting. This only changes ${desk() ? "this computer" : "this phone"}.</p>
     ${APP ? `<div class="sec">Home screen widgets</div>
     <p class="empty" style="margin:0 0 4px;font-size:14px">Your day and week on the home screen. Add them, pick when they flip to tomorrow, and turn weather on or off.</p>
@@ -1384,7 +1384,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612080613".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612080624".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
