@@ -1274,6 +1274,10 @@ main.w{padding-bottom:84px}
 .amr b{font-size:16px;font-weight:750}
 .amr small{color:var(--mute);font-size:13.5px}
 .amr>svg:last-child{flex:none;color:var(--mute);opacity:.6;width:18px;height:18px}
+/* bottom tabs: a solid bar, nothing shows through */
+html:not(.desk) .tabbar{background:var(--card);-webkit-backdrop-filter:none;backdrop-filter:none}
+@media(prefers-color-scheme:dark){html:not(.desk) .tabbar{background:#1a1f1c}}
+html:not(.desk) .tabbar::after{content:"";position:absolute;left:-12px;right:-12px;top:100%;height:calc(14px + var(--sab));background:var(--bg);pointer-events:none}
 </style>
 </head>
 <body>
