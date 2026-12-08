@@ -36,8 +36,8 @@ function applyTheme(mode) {
 applyTheme(store.get('theme'));
 // App color: green is the company look. Each person can switch theirs in Settings (kept on that phone or computer);
 // ACCENT_DEF sets someone's starting color. Every brand green in the styles is swapped for the same shade in the new hue.
-const ACCENT_DEF = { 'Brock Castleberry': 'red' };
-const ACCENTS = { green: 'Green', red: 'Red' }, ACC_HUE = { red: 356 };
+const ACCENT_DEF = { 'Brock Castleberry': 'red', 'Riley Murphin': 'night' };
+const ACCENTS = { green: 'Green', red: 'Red', night: 'Night' }, ACC_HUE = { red: 356 };  // Night: the dark player look (styles under html.thn)
 const BRAND = new Set(('eef2ee 3fb27a 9cc4a8 4fb576 3b5e4a 111714 5fd08e 2f8a57 2f5442 0e1210 f3f5f2 edf2ee e9efea e4ebe6 dfe7e1 d2dfd6 b3d0bd a5c9b1 ' +
   '3f6e57 3a6651 2f6b45 2f4c3c 2e5141 2b4c3c 2b3a30 277a4c 20302a 1a241e 18211b 16201b 0f1412').split(' '));
 const ACC_SEEN = []; let accNow = 'green';
@@ -58,13 +58,14 @@ function swapGreens(v, hue) {
 }
 function applyAccent(a = accentOf()) {
   if (a === accNow) return; accNow = a;
+  document.documentElement.classList.toggle('thn', a === 'night');
   if (!ACC_SEEN.length) {
     const walk = rules => { for (const r of rules) { if (r.cssRules) walk(r.cssRules); if (!r.style) continue;
       for (let i = 0; i < r.style.length; i++) { const p = r.style[i], v = r.style.getPropertyValue(p); if (swapGreens(v, 0) !== v) ACC_SEEN.push([r.style, p, v, r.style.getPropertyPriority(p)]); } } };
     for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch (e) {} }
   }
   for (const [st, p, v, pr] of ACC_SEEN) st.setProperty(p, ACC_HUE[a] == null ? v : swapGreens(v, ACC_HUE[a]), pr);
-  const m = $('meta[name=theme-color]'); if (m) { m.dataset.c ||= m.content; m.content = ACC_HUE[a] == null ? m.dataset.c : hueHex(m.dataset.c, ACC_HUE[a]); }
+  const m = $('meta[name=theme-color]'); if (m) { m.dataset.c ||= m.content; m.content = a === 'night' ? '#121212' : ACC_HUE[a] == null ? m.dataset.c : hueHex(m.dataset.c, ACC_HUE[a]); }
 }
 // Inside the Crew Hub Android app, which adds "CrewHubApp/<build>" to the browser name. The app keeps the sign-in for its home screen widgets.
 const APP = (/CrewHubApp\/(\d+)/.exec(navigator.userAgent) || [])[1] || '';
@@ -1182,7 +1183,7 @@ function todayScreen() {
   const todayBlock = mine.length ? mine.map(r => assignCard(r, 'Today', !!evening)).join('') : `<div class="card calm${evening ? ' sm' : ' hero'}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || 'No work today') : 'Not scheduled today'}</div><div class="empty">${off ? '' : canEdit() ? 'Nothing on the schedule for you today.' : 'Nothing on the schedule for you. Check with Riley if that seems wrong.'}</div>${evening ? '' : clockRow(null)}</div>`;
   const tmrLabel = fmtDay(tmr, { weekday: 'short', month: 'short', day: 'numeric' });
   $('#app').innerHTML = `<header class="band tall">${TOPO('today')}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
-    <div class="hi"><h1>Hi ${esc(first(S.me))}</h1><p>${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}</p>${DEMO ? '<span class="demo-pill">Demo · made-up company</span>' : updated()}</div></div></header>`;
+    <div class="hi"><h1>${accNow === 'night' ? (h => h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening')(new Date().getHours()) : 'Hi ' + esc(first(S.me))}</h1><p>${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}</p>${DEMO ? '<span class="demo-pill">Demo · made-up company</span>' : updated()}</div></div></header>`;
   // After 3 PM the day flips to tomorrow, so today's report prompt moves to the top.
   const colA = evening ? (myOpen() ? clockRow(null) : '') + mine.map(r => rpRow(r)).join('') + tmrRows.map(r => assignCard(r, 'Tomorrow · ' + tmrLabel, false)).join('') : todayBlock;
   const colB = (evening ? `<div class="sec">Earlier today</div>` + todayBlock
@@ -1324,7 +1325,7 @@ function jobScreen() {
     <div class="tags">${tag('Color', na(s.color))}${tag('', na(s.sheen))}${s.coats ? tag('Coats', s.coats) : ''}${tag(/sf\/gal/i.test(s.sqft) ? 'Coverage' : 'Area', na(s.sqft))}${s.gallons ? tag('Qty', /\D/.test(s.gallons) ? s.gallons : s.gallons + ' gal') : ''}</div></${canEdit() ? 'button' : 'div'}>`;
   const groups = []; for (const s of j.scope || []) { const g = groups[groups.length - 1]; if (g && g.area === s.area) g.items.push(s); else groups.push({ area: s.area, items: [s] }); }
   const spec = g => `<div class="sp"><div class="a">${esc(g.area)}</div>${g.items.map(step).join('')}</div>`;
-  $('#app').innerHTML = `<header class="band">${TOPO('job')}<div class="w jp"><div class="jtop"><button class="back" data-act="back">${L}Back</button>${canEdit() ? `<button class="edb" data-act="jedit">${PENCIL}Edit job</button>` : ''}</div>
+  $('#app').innerHTML = `<header class="band" style="--wash:${jobColor(j.id)}">${TOPO('job')}<div class="w jp"><div class="jtop"><button class="back" data-act="back">${L}Back</button>${canEdit() ? `<button class="edb" data-act="jedit">${PENCIL}Edit job</button>` : ''}</div>
     <h1>${jdot(j.id)}${esc(j.name)}</h1><p>${esc([j.gc && 'GC: ' + j.gc, j.type].filter(Boolean).join(' · '))}${j.status === 'In Progress' ? '<span class="pill on">In progress</span>' : ''}</p></div></header>
   <main class="w jcols"><div class="col">
     <div class="card">${siteMap(j)}${j.address ? `<div class="addr" style="margin:0">${PIN}<span>${esc(j.address)}</span></div><div class="btns" style="grid-template-columns:1fr"><a class="btn go" href="${mapsUrl(j.address)}" target="_blank" rel="noopener">${NAV}Navigate</a></div>` : '<div class="empty">No address yet.</div>'}
@@ -1348,7 +1349,7 @@ function settings() {
     <button class="btn go" data-act="refresh">Refresh schedule</button>
     <div class="sec">Appearance</div>
     <div class="seg2 seg3" role="group" aria-label="Appearance">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button data-theme-set="${v}" aria-pressed="${(store.get('theme') || 'auto') === v}">${l}</button>`).join('')}</div>
-    <div class="seg2" role="group" aria-label="App color" style="margin-top:8px">${Object.entries(ACCENTS).map(([v, l]) => `<button data-accent-set="${v}" aria-pressed="${accentOf() === v}"><i class="accsw" style="background:${v === 'green' ? '#3b5e4a' : hueHex('#3b5e4a', ACC_HUE[v])}"></i>${l}</button>`).join('')}</div>
+    <div class="seg2" role="group" aria-label="App color" style="margin-top:8px">${Object.entries(ACCENTS).map(([v, l]) => `<button data-accent-set="${v}" aria-pressed="${accentOf() === v}"><i class="accsw" style="background:${v === 'green' ? '#3b5e4a' : v === 'night' ? 'linear-gradient(135deg,#1ed760 50%,#121212 50%)' : hueHex('#3b5e4a', ACC_HUE[v])}"></i>${l}</button>`).join('')}</div>
     <p class="empty" style="margin:6px 0 0;font-size:13px">Auto matches your ${desk() ? 'computer' : 'phone'}'s setting. This only changes ${desk() ? 'this computer' : 'this phone'}.</p>
     ${APP ? `<div class="sec">Home screen widgets</div>
     <p class="empty" style="margin:0 0 4px;font-size:14px">Your day and week on the home screen. Add them, pick when they flip to tomorrow, and turn weather on or off.</p>

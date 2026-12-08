@@ -1228,6 +1228,76 @@ html.desk .dpan .ptr .pbtn{min-width:0}
 .jid{margin-left:8px;font-size:.8em;font-weight:600;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 .accsw{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px}
 </style>
+<style id="thn">
+/* ===== "Night" look: a music-player style dark theme (one person's choice, see ACCENT_DEF).
+   Near-black, flat surfaces, big bold type, bright green pill buttons, color-washed headers, square tile art. ===== */
+html.thn{--bg:#121212;--card:#181818;--ink:#fff;--mute:#a7a7a7;--line:rgba(255,255,255,.08);--soft:#242424;--green:#1ed760;--green2:#1ed760;
+  --tint:#1f2a23;--tintline:#2a3a2f;--tintink:#1ed760;--band:#121212;--amber:#2e2610;--amberline:#7a6223;--amberink:#f3d27a;
+  --ring:none;--sh1:none;--sh2:none;--btn:#1ed760;--hl:none;--wash:#1f5a3a;color-scheme:dark}
+html.thn,html.thn body{background:#121212;color:#fff}
+html.thn body{letter-spacing:-.005em}
+/* header: a color wash that fades into black, no map */
+html.thn .band{background:linear-gradient(180deg,color-mix(in srgb,var(--wash) 85%,#000) 0%,color-mix(in srgb,var(--wash) 40%,#121212) 60%,#121212 100%) !important}
+html.thn .band .topo,html.thn .card.calm .ctopo,html.thn .dcalm .ctopo{display:none}
+html.thn .logo{font-size:20px}html.thn .logo i{color:#1ed760}html.thn .logo small{color:rgba(255,255,255,.6)}
+html.thn .icb,html.thn .wk button{border:0;border-radius:50%;background:rgba(0,0,0,.28);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:#fff}
+html.thn .hi h1{font-size:32px;font-weight:850;letter-spacing:-.035em;line-height:1.05}
+html.thn .hi p{color:rgba(255,255,255,.72);font-weight:600}
+html.thn .wk b{font-weight:850;letter-spacing:-.02em}
+html.thn .search{background:#fff;border:0;border-radius:6px;min-height:46px;color:#121212}
+html.thn .search svg{color:#121212}html.thn .search input{color:#121212;font-weight:600}html.thn .search input::placeholder{color:#535353}
+/* sections: big bold titles like shelves */
+html.thn .sec{font-size:22px;font-weight:850;letter-spacing:-.025em;text-transform:none;color:#fff;margin:26px 2px 4px}
+html.thn .secn{background:none;color:var(--mute);font-size:14px;font-weight:700;letter-spacing:0}
+html.thn .kick{color:#1ed760;font-weight:800;letter-spacing:.06em}
+html.thn .jn{font-weight:850;letter-spacing:-.03em}
+/* flat surfaces, small radius */
+html.thn .card,html.thn .day,html.thn .rbtn,html.thn .kpi{background:#181818;border:0 !important;box-shadow:none !important;border-radius:10px}
+html.thn .card.hero,html.thn .card.calm{background:linear-gradient(160deg,#2a2a2a,#181818 70%)}
+html.thn .day.now{box-shadow:inset 0 0 0 2px #1ed760 !important}
+html.thn .empty,html.thn .meta,html.thn small{color:var(--mute)}
+html.thn .si{border-radius:6px;background:#2a2a2a;color:#1ed760}
+/* job rows: list rows with square tile art, like tracks */
+html.thn .jl{background:none;border:0;box-shadow:none;border-radius:8px;padding:10px 36px 10px 72px;margin-top:2px;min-height:68px}
+html.thn .jl:active,html.thn .jl:hover{background:#1f1f1f}
+html.thn .jl .n{font-size:16.5px;font-weight:750;letter-spacing:-.01em}
+html.thn .jl .n .sw{position:absolute;left:8px;top:50%;width:52px;height:52px;margin:-26px 0 0;border-radius:6px;
+  background-image:linear-gradient(135deg,rgba(255,255,255,.28),rgba(0,0,0,.35)) !important;box-shadow:0 6px 14px rgba(0,0,0,.45)}
+html.thn .jl .m{color:var(--mute)}html.thn .jid{color:#6f6f6f}
+html.thn .jt{background:#242424;color:#fff}
+html.thn .jp h1,html.thn .jp .jh{font-size:30px;font-weight:850;letter-spacing:-.035em}
+/* buttons: pills, bright green with black text */
+html.thn .btn{border-radius:999px;background:transparent;box-shadow:inset 0 0 0 1px #727272;color:#fff;font-weight:800;letter-spacing:.01em}
+html.thn .btn.go,html.thn .fab{background:#1ed760 !important;color:#000 !important;box-shadow:none !important;border:0;border-radius:999px}
+html.thn .btn.go:disabled{background:#1a5c34 !important;color:rgba(0,0,0,.6) !important}
+html.thn .btn.go svg,html.thn .fab svg{color:#000}
+html.thn .fab{font-weight:850;min-height:54px;box-shadow:0 10px 24px rgba(0,0,0,.6) !important}
+html.thn .lnk,html.thn .addl,html.thn .done,html.thn .tlc{color:#fff}
+html.thn .seg2,html.thn .jfil{background:none;box-shadow:none;gap:8px}
+html.thn .seg2 button,html.thn .jfil button,html.thn .lg,html.thn .chip{border-radius:999px;background:#2a2a2a;border:0;box-shadow:none;color:#fff;font-weight:700}
+html.thn .seg2 button[aria-pressed=true],html.thn .jfil button[aria-pressed=true]{background:#1ed760;color:#000}
+/* forms and sheets */
+html.thn .sheet{background:#1e1e1e;border-radius:14px 14px 0 0}
+html.thn .sh h2{font-weight:850;letter-spacing:-.03em}
+html.thn .fl input,html.thn .fl select,html.thn .fl textarea,html.thn .amt,html.thn .tin{background:#2a2a2a !important;border:0 !important;border-radius:6px;color:#fff;box-shadow:none}
+html.thn .fl input:focus,html.thn .fl select:focus,html.thn .fl textarea:focus,html.thn .amt:focus-within{box-shadow:inset 0 0 0 2px #fff !important}
+html.thn .sjo,html.thn .sjl{background:#242424;border-color:transparent}
+html.thn .sjo[aria-checked=true]{background:#2c2c2c}
+html.thn .sbj{background:#121212;box-shadow:inset 0 0 0 1px #727272;color:#fff}
+html.thn .sbj[aria-checked=true]{background:#1ed760;color:#000;box-shadow:none}
+html.thn .sbst{background:#121212}html.thn .sbst button[aria-checked=true]{background:#fff;color:#000}
+/* tab bar: solid black fade, white active icon, no pill */
+html.thn .tabbar{left:0;right:0;bottom:0;border-radius:0;padding:10px 6px calc(6px + var(--sab));background:linear-gradient(180deg,rgba(18,18,18,0),rgba(0,0,0,.92) 32%,#000) !important;box-shadow:none !important;border:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+html.thn .tabbar .tbi{display:none}
+html.thn .tabbar button{color:#a7a7a7;font-weight:650;font-size:11px}
+html.thn .tabbar button[aria-current=page],html.thn .tabbar button[aria-current=page] svg{color:#fff}
+html.thn .tabbar button[aria-current=page]{font-weight:800}
+/* computer: black sidebar, rounded main panel */
+html.thn.desk .tabbar{background:#000 !important;padding:8px}
+html.thn.desk .tabbar button[aria-current=page]{background:#1f1f1f}
+html.thn.desk .tabbar button[aria-current=page] svg{color:#1ed760}
+html.thn.desk .jrow{border-radius:6px}html.thn.desk .jrow.sel{background:#2a2a2a}
+</style>
 </head>
 <body>
 <div id="splash" aria-hidden="true"><div class="spl"><div class="slogo">MP<i>NW</i></div><div class="ssub">CREW HUB</div></div></div>
