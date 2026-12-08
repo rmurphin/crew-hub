@@ -225,7 +225,7 @@
       let r = await fetch(DEMO ? "demo.json" : PREVIEW ? DATA_URL : DATA_URL + "?u=" + encodeURIComponent(S.key), { cache: "no-store" });
       if (!r.ok) throw new Error("http");
       let d = await r.json();
-      DEMO && (d = demoDates(d), demoLabor(d)), DEMO && (d.me = d.demoUser, d.canEdit = !/[?&]crew\b/.test(location.search), d.canEdit || (d.myHours = (d.hours || []).filter((h) => h.who === d.me).map(({ rate, ...h }) => h), d.myPto = (d.pto || []).filter((p) => p.who === d.me), delete d.hours, delete d.pay, delete d.pto)), S.offline = !1, d.me ? (S.bad = !1, S.me = d.me, fresh = trackChanges(S.data, d), S.data = d, store.set("me", d.me), store.set("data", d)) : (S.bad = !0, S.me = S.data = null, store.set("me", null), store.set("data", null));
+      DEMO && (d = demoDates(d), demoLabor(d), demoVehicles(d)), DEMO && (d.me = d.demoUser, d.canEdit = !/[?&]crew\b/.test(location.search), d.canEdit || (d.myHours = (d.hours || []).filter((h) => h.who === d.me).map(({ rate, ...h }) => h), d.myPto = (d.pto || []).filter((p) => p.who === d.me), delete d.hours, delete d.pay, delete d.pto)), S.offline = !1, d.me ? (S.bad = !1, S.me = d.me, fresh = trackChanges(S.data, d), S.data = d, store.set("me", d.me), store.set("data", d)) : (S.bad = !0, S.me = S.data = null, store.set("me", null), store.set("data", null));
     } catch {
       S.offline = !0;
     }
@@ -514,6 +514,7 @@
     ${thisMonth && live.length ? `<div class="sec">On the clock now</div><div class="card">${live.map((e) => `<button class="lr" data-tsfix="${esc(e.who)}|${e.date}"><span class="ln"><i class="av" style="background:${avColor(e.who)}">${esc(e.who[0])}</i><span>${esc(first(e.who))}<small>${jdot(e.job)}${esc(jobById(e.job)?.name || e.job)} \xB7 since ${time12(e.in)}</small></span></span><span class="lh live"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span></button>`).join("")}</div>` : ""}
     <button class="btn lrb tsb" data-act="tsopen">${PENCIL}Edit timesheets</button>
     ${ptoLabor()}
+    ${vehLabor()}
     <div class="sec">Payroll reports</div>${payList}
     <button class="btn lrb" data-act="lrates">${DOLLAR}Pay rates and rules</button></div><div class="col">
     <div class="sec">By job</div><div class="card">${Object.keys(jobs).length ? Object.entries(jobs).sort((a, b) => b[1].c - a[1].c).map(([id, v]) => {
@@ -547,6 +548,7 @@
       ${near.length ? `<section class="dpan dnear"><h2>Close to 40 hrs <span>${near.length}</span></h2><p class="dsub">${nearSub}.</p>${near.map(([n, h]) => `<button class="drow" data-tsfix="${esc(n)}|${today()}"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><b>${esc(first(n))}</b><span>${hm(h)} this week</span><em class="${h >= 40 ? "over" : ""}">${nearTxt(h)}</em></button>`).join("")}</section>` : ""}
       <section class="dpan"><h2>On the clock now <span>${thisMonth ? live.length : 0}</span></h2>${thisMonth && live.length ? live.map((e) => `<button class="drow" data-tsfix="${esc(e.who)}|${e.date}"><i class="av" style="background:${avColor(e.who)}">${esc(e.who[0])}</i><b>${esc(first(e.who))}</b><span>${jdot(e.job)}${esc(jobById(e.job)?.name || e.job)}</span><em class="live"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></em></button>`).join("") : '<p class="dempty">Nobody is signed in right now.</p>'}</section>
       ${ptoLabor(!0)}
+      ${vehLabor(!0)}
       <section class="dpan"><h2>Payroll reports</h2>${weeksRows ? `<table class="dtab"><tbody>${weeksRows}</tbody></table>` : '<p class="dempty">No payroll weeks yet.</p>'}</section>
     </div><div class="dcol wide">
       <section class="dpan"><h2>By job</h2>${jobRows ? `<table class="dtab"><thead><tr><th>Job</th><th>Pay</th><th class="n">Hours</th><th class="n">Cost</th><th class="n">Share</th></tr></thead><tbody>${jobRows}</tbody></table>` : '<p class="dempty">No hours yet this month.</p>'}</section>
@@ -952,13 +954,13 @@
     if (v = String(v || "").trim().toLowerCase(), !v) return "";
     let m = v.replace(/\s+/g, "").match(/^(\d{1,2})(?::?(\d{2}))?(a|am|p|pm)?$/);
     if (!m) return null;
-    let h = +m[1], mi = +(m[2] || 0);
-    if (mi > 59 || h > 23) return null;
+    let h = +m[1], mi2 = +(m[2] || 0);
+    if (mi2 > 59 || h > 23) return null;
     if (m[3]) {
       if (h < 1 || h > 12) return null;
       h = h % 12 + (m[3][0] === "p" ? 12 : 0);
     } else h >= 1 && h <= 5 && (h += 12);
-    return pad(h) + ":" + pad(mi);
+    return pad(h) + ":" + pad(mi2);
   }
   var tPop = null, TOUCH = matchMedia("(pointer: coarse)").matches;
   function tpOpen(inp) {
@@ -1384,7 +1386,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612080656".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612081455".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -1585,6 +1587,8 @@
   }
   function drawForm() {
     if (S.form.kind === "rcpt") return drawRcpt();
+    if (S.form.kind === "veh") return drawVeh();
+    if (S.form.kind === "svc") return drawSvc();
     let f = S.form, v = f.v, job = f.kind === "scope" && jobById(f.job), isJob = f.kind === "job", areas = job ? [...new Set(job.scope.map((s) => s.area).filter(Boolean))] : [], field = ([k, label, type, opts]) => {
       if (k === "@") return `<div class="sec" style="margin:6px 0 -4px">${label}</div>`;
       let val = esc(v[k] ?? ""), list = type === "list" ? k === "area" ? areas : opts : null, input = type === "select" ? `<select data-ff="${k}">${opts.map((o) => `<option${o === v[k] ? " selected" : ""}>${o}</option>`).join("")}</select>` : type === "area" ? `<textarea data-ff="${k}" rows="2">${val}</textarea>` : `<input data-ff="${k}" value="${val}" ${type === "date" ? 'type="date"' : type === "num" ? 'inputmode="decimal"' : type === "tel" ? 'type="tel"' : 'type="text"'}${list ? ` list="dl-${k}"` : ""} autocomplete="off">${list ? `<datalist id="dl-${k}">${list.map((o) => `<option value="${esc(o)}">`).join("")}</datalist>` : ""}`;
@@ -1601,7 +1605,9 @@
   }
   function formCheck() {
     let f = S.form, v = f.v;
-    if (f.kind === "rcpt") return rcptCheck(v);
+    if (f.kind === "rcpt") return rcptCheck(v) || rcptVehCheck(v, !f.row, f.row);
+    if (f.kind === "veh") return vehCheck(v);
+    if (f.kind === "svc") return svcCheck(v);
     if (f.kind === "job") {
       if (!f.row) {
         let id = String(v.id).trim().toUpperCase();
@@ -1619,14 +1625,18 @@
     f.busy = !0, drawForm();
     let item = Object.fromEntries(Object.entries(f.v).map(([k, x]) => [k, typeof x == "string" ? x.trim() : x])), body = { u: S.key, action: f.kind, op: del ? "delete" : f.row ? "update" : "add", row: f.row, expect: f.expect, job: f.job, item };
     try {
-      let res = DEMO ? f.kind === "rcpt" ? previewRcpt(body) : previewForm(body) : await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
+      let res = DEMO ? f.kind === "rcpt" ? previewRcpt(body) : f.kind === "veh" || f.kind === "svc" ? previewVeh(body) : previewForm(body) : await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
       if (!res.ok) throw new Error(res.error || "Could not save.");
-      if (S.form = null, closeSheet(), f.kind === "job" && !f.row && (S.job = item.id), DEMO ? render() : await load(), f.kind === "job" && !f.row && S.nlAfter) {
+      if (S.form = null, closeSheet(), f.kind === "job" && !f.row && (S.job = item.id), f.kind === "rcpt" && item.vehicle && store.set("veh", item.vehicle), DEMO ? render() : await load(), f.kind === "veh" || f.kind === "svc") {
+        let back = f.kind === "veh" ? del ? null : item.name : S.vw || item.vehicle;
+        back && vehBy(back) ? vehDetail(back) : vehSheet();
+      }
+      if (f.kind === "job" && !f.row && S.nlAfter) {
         let nm = S.nlAfter;
         S.nlAfter = null, nlMatch(nm, item.id);
         return;
       }
-      buzz(), toast(del ? "Deleted." : f.kind === "rcpt" ? "Receipt saved." : "Saved to the sheet.");
+      buzz(), toast(del ? "Deleted." : f.kind === "rcpt" ? "Receipt saved." : f.kind === "svc" ? "Service logged." : "Saved to the sheet.");
     } catch (err) {
       f.busy = !1, f.err = navigator.onLine ? err.message : "No signal. Nothing was saved, try again when you have service.", drawForm();
     }
@@ -1671,7 +1681,7 @@
       del: !1,
       busy: !1,
       err: "",
-      v: r ? { job: r.job, date: r.date, amount: String(r.amount), card: r.card, cat: r.cat, vendor: r.vendor || "", notes: r.notes || "" } : { job, date: today(), amount: "", card: "Gas card", cat: "Fuel", vendor: "", notes: "" }
+      v: r ? { job: r.job, date: r.date, amount: String(r.amount), card: r.card, cat: r.cat, vendor: r.vendor || "", notes: r.notes || "", vehicle: r.vehicle || "", miles: r.miles ? String(r.miles) : "", gallons: r.gallons ? String(r.gallons) : "" } : { job, date: today(), amount: "", card: "Gas card", cat: "Fuel", vendor: "", notes: "", vehicle: vehList().some((x) => x.name === store.get("veh")) ? store.get("veh") : vehList().length === 1 ? vehList()[0].name : "", miles: "", gallons: "" }
     }, drawForm();
   }
   function drawRcpt() {
@@ -1683,6 +1693,7 @@
       <label class="fl">Date<input type="date" data-ff="date" value="${v.date}" max="${today()}"></label></div>
     <div class="f2"><label class="fl">Card<select data-ff="card">${CARDS.map((c) => opt(c, c, c === v.card)).join("")}</select></label>
       <label class="fl">Category<select data-ff="cat">${CATS.map((c) => opt(c, c, c === v.cat)).join("")}</select></label></div>
+    ${rcptVehFields(v, !f.row)}
     <label class="fl">Where<input data-ff="vendor" value="${esc(v.vendor)}" placeholder="Chevron, Sherwin-Williams\u2026" autocomplete="off"></label>
     <label class="fl">Note<textarea data-ff="notes" rows="2" placeholder="Optional">${esc(v.notes)}</textarea></label>
     ${f.err ? `<p class="ferr" role="alert">${esc(f.err)}</p>` : ""}
@@ -1717,8 +1728,205 @@
     let key = canEdit() ? "receipts" : "myReceipts", list = S.data[key] = S.data[key] || [], i = list.findIndex((r) => r.row === b.row);
     if (b.op === "delete")
       return list.splice(i, 1), { ok: !0 };
-    let it = { ...b.item, amount: +b.item.amount, by: i >= 0 ? list[i].by : S.me };
+    let it = { ...b.item, amount: +b.item.amount, miles: +b.item.miles || 0, gallons: +b.item.gallons || 0, by: i >= 0 ? list[i].by : S.me };
     return i >= 0 ? Object.assign(list[i], it) : list.push({ ...it, row: 500 + list.length }), { ok: !0 };
+  }
+  var TRUCK = I('<path d="M2.5 7.5h11v8.5h-11zM13.5 10.5h4.2l3.3 3.2v2.3h-7.5"/><circle cx="6.5" cy="17.2" r="1.9"/><circle cx="17" cy="17.2" r="1.9"/>', 18), WRENCH = I('<path d="M14.7 6.3a4.2 4.2 0 0 0-5.2 5.4L3.8 17.4a1.9 1.9 0 0 0 2.8 2.8l5.7-5.7a4.2 4.2 0 0 0 5.4-5.2l-2.6 2.6-2.4-.4-.4-2.4z"/>', 18), SVC_TYPES = ["Oil change", "Tires", "Brakes", "Repair", "Inspection", "Registration", "Insurance", "Other"], vehAll = () => S.data?.vehicles || [], vehList = () => vehAll().filter((v) => v.active !== !1), vehBy = (n) => vehAll().find((v) => v.name === n), vSvc = (n) => (S.data?.service || []).filter((s) => s.vehicle === n).sort((a, b) => a.date.localeCompare(b.date) || a.miles - b.miles), vFills = (n) => (S.data?.receipts || []).filter((r) => r.vehicle === n && r.cat === "Fuel" && +r.miles).sort((a, b) => a.date.localeCompare(b.date) || a.miles - b.miles), mi = (n) => Math.round(+n || 0).toLocaleString("en-US") + " mi", dDiff = (a, b) => Math.round((fromKey(b) - fromKey(a)) / 864e5);
+  function vReads(n) {
+    let v = vehBy(n), out = v?.start ? [{ date: "", miles: +v.start }] : [];
+    for (let r of (canEdit() ? S.data?.receipts : S.data?.myReceipts) || []) r.vehicle === n && +r.miles && out.push({ date: r.date, miles: +r.miles, rrow: r.row });
+    for (let s of vSvc(n)) +s.miles && out.push({ date: s.date, miles: +s.miles });
+    return out.sort((a, b) => a.date.localeCompare(b.date) || a.miles - b.miles);
+  }
+  var vLast = (n, upTo, skipRow) => {
+    let v = vehBy(n), m = upTo ? +v?.start || 0 : Math.max(+v?.last || 0, +v?.start || 0);
+    for (let x of vReads(n)) (!upTo || x.date <= upTo) && (!skipRow || x.rrow !== skipRow) && (m = Math.max(m, x.miles));
+    return m;
+  };
+  function vStats(n) {
+    let v = vehBy(n) || {}, now = today(), miles = vLast(n), reads = vReads(n), fills = vFills(n), svc = vSvc(n), at = (d) => {
+      let m = null;
+      for (let x of reads) x.date <= d && (m = x.miles);
+      return m;
+    }, legs = [];
+    for (let i = 1; i < fills.length; i++) {
+      let d = fills[i].miles - fills[i - 1].miles, g = +fills[i].gallons;
+      d > 0 && g > 0 && d / g < 60 && legs.push({ d, g, date: fills[i].date });
+    }
+    let recent = legs.slice(-6), mpg = recent.length ? recent.reduce((t, x) => t + x.d, 0) / recent.reduce((t, x) => t + x.g, 0) : null, a30 = at(addDays(now, -30)), m30 = a30 != null ? miles - a30 : null, mo = now.slice(0, 7), y0 = addDays(now, -365), fuelMo = fills.filter((r) => r.date.startsWith(mo)).reduce((t, r) => t + (+r.amount || 0), 0), fuelYr = (S.data?.receipts || []).filter((r) => r.vehicle === n && r.cat === "Fuel" && r.date >= y0).reduce((t, r) => t + (+r.amount || 0), 0), svcYr = svc.filter((s) => s.date >= y0).reduce((t, s) => t + (+s.cost || 0), 0), ay = at(y0) ?? reads[0]?.miles, milesYr = ay != null ? miles - ay : 0, cpm = milesYr > 200 ? (fuelYr + svcYr) / milesYr : null, oil = svc.filter((s) => s.type === "Oil change" && +s.miles).at(-1), every = +v.oilEvery || 5e3, oilLeft = oil ? +oil.miles + every - miles : null;
+    return { v, miles, mpg, legs, m30, fuelMo, fuelYr, svcYr, cpm, oil, every, oilLeft, svc, fills };
+  }
+  function vAlerts(n) {
+    let st = vStats(n), v = st.v, out = [];
+    st.oilLeft != null && st.oilLeft <= 500 && out.push({ bad: st.oilLeft < 0, t: st.oilLeft < 0 ? `Oil change ${mi(-st.oilLeft)} overdue` : `Oil change due in ${mi(st.oilLeft)}` });
+    for (let [k, l] of [["regDue", "Registration"], ["insDue", "Insurance"]]) if (v[k]) {
+      let d = dDiff(today(), v[k]);
+      d <= 30 && out.push({ bad: d < 0, t: d < 0 ? `${l} expired ${fmtDay(v[k], { month: "short", day: "numeric" })}` : d === 0 ? `${l} due today` : `${l} due in ${d} day${d === 1 ? "" : "s"}` });
+    }
+    return out;
+  }
+  var vAlertsAll = () => vehList().flatMap((v) => vAlerts(v.name).map((a) => ({ ...a, name: v.name }))), vSub = (v) => [v.details, v.plate].filter(Boolean).join(" \xB7 ");
+  function vehLabor(deskMode) {
+    if (!canEdit()) return "";
+    let al = vAlertsAll(), list = vehList(), rows = al.map((a) => `<button class="lr warn" data-veh="${esc(a.name)}"><span class="ln">${WARN}<span>${esc(a.name)}<small>${esc(a.t)}</small></span></span></button>`).join("");
+    return deskMode ? `<section class="dpan${al.length ? " warn" : ""}"><h2>Vehicles${al.length ? ` <span>${al.length}</span>` : ""}</h2>${al.length ? al.map((a) => `<button class="drow" data-veh="${esc(a.name)}">${WARN}<b>${esc(a.name)}</b><span>${esc(a.t)}</span></button>`).join("") : `<p class="dempty">${list.length ? "Nothing due." : "No vehicles yet."}</p>`}<button class="drow" data-act="vehopen">${TRUCK}<b>All vehicles</b><span>Mileage, MPG, service</span></button></section>` : `<div class="sec">Vehicles${al.length ? ` \xB7 ${al.length} need${al.length === 1 ? "s" : ""} a look` : ""}</div><div class="card">${rows}<button class="lr" data-act="vehopen"><span class="ln">${TRUCK}<span>${list.length ? "All vehicles" : "Set up your vehicles"}<small>${list.length ? list.map((v) => esc(v.name)).join(", ") : "Mileage, MPG, oil changes, registration"}</small></span></span>${R}</button></div>`;
+  }
+  function vehSheet() {
+    S.vw = null;
+    let list = vehList(), off = vehAll().filter((v) => v.active === !1), card = (v) => {
+      let s = vStats(v.name), al = vAlerts(v.name);
+      return `<button class="vcard" data-veh="${esc(v.name)}"><span class="vtop"><i class="vic">${TRUCK}</i><span class="vnm"><b>${esc(v.name)}</b><small>${esc(vSub(v)) || "Tap to see details"}</small></span><span class="vmi">${s.miles ? Math.round(s.miles).toLocaleString("en-US") : "\u2013"}<small>miles</small></span></span>
+      <span class="vst"><span><b>${s.mpg ? s.mpg.toFixed(1) : "\u2013"}</b><small>MPG</small></span><span><b>${s.m30 != null ? Math.round(s.m30).toLocaleString("en-US") : "\u2013"}</b><small>Miles, 30 days</small></span><span><b>${money0(s.fuelMo)}</b><small>Fuel this month</small></span></span>
+      ${al.length ? `<span class="val">${al.map((a) => `<em class="${a.bad ? "bad" : ""}">${WARN}${esc(a.t)}</em>`).join("")}</span>` : s.oilLeft != null ? `<span class="vok">Next oil change in ${mi(s.oilLeft)}</span>` : ""}</button>`;
+    };
+    showSheet(`<div class="ov" data-act="vclose"><div class="sheet ed vhs" role="dialog" aria-modal="true" aria-labelledby="vhH">
+    <div class="sh"><h2 id="vhH">Vehicles</h2><button class="done" data-act="vclose">Done</button></div>
+    <p class="sub">Miles come from receipts. Everyone types the odometer when they save one, and gallons on fuel, so MPG fills in by itself.</p>
+    ${list.length ? `<div class="vlist">${list.map(card).join("")}</div>` : '<div class="card"><div class="empty">No vehicles yet. Add your trucks and vans, then the crew picks one on every receipt.</div></div>'}
+    <div class="btns ${list.length ? "" : "one"}"><button class="btn go" data-act="vadd">${PLUS}Add a vehicle</button>${list.length ? `<button class="btn" data-act="svcadd">${WRENCH}Log service</button>` : ""}</div>
+    ${off.length ? `<div class="sec">Not in use</div><div class="card">${off.map((v) => `<button class="lr" data-veh="${esc(v.name)}"><span class="ln">${TRUCK}<span>${esc(v.name)}<small>${mi(vLast(v.name))}</small></span></span>${R}</button>`).join("")}</div>` : ""}
+  </div></div>`);
+  }
+  function vehDetail(n) {
+    let st = vStats(n), v = st.v;
+    if (!v.name) return vehSheet();
+    S.vw = n;
+    let tile = (b, s) => `<div class="vt"><b>${b}</b><small>${s}</small></div>`, due = (k, l) => {
+      if (!v[k]) return `<div class="vdue"><span>${l}</span><em class="mute">Add the date</em></div>`;
+      let d = dDiff(today(), v[k]);
+      return `<div class="vdue"><span>${l}</span><em class="${d < 0 ? "bad" : d <= 30 ? "warn" : ""}">${fmtDay(v[k], { month: "short", day: "numeric", year: "numeric" })}${d < 0 ? " \xB7 expired" : d <= 30 ? ` \xB7 ${d} day${d === 1 ? "" : "s"}` : ""}</em></div>`;
+    }, oilTxt = st.oil ? st.oilLeft < 0 ? `<em class="bad">${mi(-st.oilLeft)} overdue</em>` : `<em class="${st.oilLeft <= 500 ? "warn" : ""}">in ${mi(st.oilLeft)}</em>` : '<em class="mute">Log the last one</em>', hist = [...st.fills.map((r) => ({ date: r.date, miles: +r.miles, k: "fuel", r })), ...st.svc.map((s) => ({ date: s.date, miles: +s.miles, k: "svc", s }))].sort((a, b) => b.date.localeCompare(a.date) || b.miles - a.miles), legBy = Object.fromEntries(st.legs.map((l) => [l.date + "|" + l.d, l])), shown = S.vAll ? hist : hist.slice(0, 12), line = (h) => {
+      if (h.k === "svc") {
+        let s = h.s;
+        return `<button class="rc vh" data-svc="${s.row}"><span class="rcd"><small>${fmtDay(s.date, { month: "short" })}</small>${+s.date.slice(8, 10)}</span><span class="rcm"><b>${WRENCH}${esc(s.type)}</b><small>${esc([mi(s.miles), s.shop].filter(Boolean).join(" \xB7 "))}</small></span><span class="rca">${s.cost ? money(s.cost) : ""}</span></button>`;
+      }
+      let r = h.r, i = st.fills.indexOf(r), prev = st.fills[i - 1], d = prev ? r.miles - prev.miles : 0, mpg = d > 0 && +r.gallons ? d / r.gallons : 0;
+      return `<button class="rc vh" data-rrow="${r.row}"><span class="rcd"><small>${fmtDay(r.date, { month: "short" })}</small>${+r.date.slice(8, 10)}</span><span class="rcm"><b>${esc(r.vendor || "Fuel")}</b><small>${esc([mi(r.miles), r.gallons ? (+r.gallons).toFixed(1) + " gal" : "", mpg && mpg < 60 ? mpg.toFixed(1) + " MPG" : ""].filter(Boolean).join(" \xB7 "))}</small></span><span class="rca">${money(r.amount)}</span></button>`;
+    };
+    showSheet(`<div class="ov" data-act="vclose"><div class="sheet ed vhs" role="dialog" aria-modal="true" aria-labelledby="vdH">
+    <div class="sh"><h2 id="vdH"><button class="shb" data-act="vback" aria-label="All vehicles">${L}</button>${esc(v.name)}</h2><button class="done" data-act="vclose">Done</button></div>
+    ${vSub(v) ? `<p class="sub">${esc(vSub(v))}</p>` : ""}
+    <div class="vhero"><div><b>${st.miles ? Math.round(st.miles).toLocaleString("en-US") : "\u2013"}</b><span>miles on the odometer</span></div>${TRUCK}</div>
+    <div class="vtiles">${tile(st.mpg ? st.mpg.toFixed(1) : "\u2013", "MPG")}${tile(st.m30 != null ? Math.round(st.m30).toLocaleString("en-US") : "\u2013", "Miles, 30 days")}${tile(money0(st.fuelMo), "Fuel this month")}${tile(st.cpm ? "$" + st.cpm.toFixed(2) : "\u2013", "Per mile, 12 mo")}${tile(money0(st.fuelYr), "Fuel, 12 mo")}${tile(money0(st.svcYr), "Service, 12 mo")}</div>
+    <div class="sec">Coming up</div>
+    <div class="card vdues"><div class="vdue"><span>Oil change <small>every ${mi(st.every)}</small></span>${oilTxt}</div>${due("regDue", "Registration")}${due("insDue", "Insurance")}</div>
+    <div class="btns"><button class="btn go" data-act="svcadd">${WRENCH}Log service</button><button class="btn" data-act="vedit">${PENCIL}Edit vehicle</button></div>
+    <div class="sec">History</div>
+    <div class="card rcl">${shown.length ? shown.map(line).join("") : '<div class="empty">Fill-ups and service show up here.</div>'}${hist.length > shown.length ? `<button class="lnk more" data-act="vall">Show all ${hist.length}</button>` : ""}</div>
+  </div></div>`);
+  }
+  function vehForm(v) {
+    S.form = {
+      kind: "veh",
+      row: v?.row || null,
+      expect: v ? { name: v.name } : null,
+      del: !1,
+      busy: !1,
+      err: "",
+      v: v ? { name: v.name, plate: v.plate || "", details: v.details || "", oilEvery: String(v.oilEvery || 5e3), regDue: v.regDue || "", insDue: v.insDue || "", start: v.start ? String(v.start) : "", active: v.active !== !1 ? "yes" : "no", notes: v.notes || "" } : { name: "", plate: "", details: "", oilEvery: "5000", regDue: "", insDue: "", start: "", active: "yes", notes: "" }
+    }, drawForm();
+  }
+  function drawVeh() {
+    let f = S.form, v = f.v, inp = (k, l, ph = "", t = "text", extra = "") => `<label class="fl">${l}<input data-ff="${k}" value="${esc(v[k])}" placeholder="${ph}"${t === "num" ? ' inputmode="numeric"' : t === "date" ? ' type="date"' : ""} autocomplete="off"${extra}></label>`;
+    showSheet(`<div class="ov" data-act="fclose"><div class="sheet ed" role="dialog" aria-modal="true" aria-labelledby="fH">
+    <div class="sh"><h2 id="fH">${f.row ? "Edit vehicle" : "Add a vehicle"}</h2><button class="done" data-act="fclose">Cancel</button></div>
+    ${inp("name", "Name", "Truck 1, White van\u2026")}
+    <div class="f2">${inp("details", "Year, make, model", "2019 Ford F-250")}${inp("plate", "Plate", "C12345A")}</div>
+    <div class="f2">${inp("start", "Odometer now", "84210", "num")}${inp("oilEvery", "Oil change every (mi)", "5000", "num")}</div>
+    <div class="f2">${inp("regDue", "Registration due", "", "date")}${inp("insDue", "Insurance due", "", "date")}</div>
+    ${f.row ? `<label class="fl">In use<select data-ff="active"><option value="yes"${v.active === "yes" ? " selected" : ""}>Yes, the crew can pick it</option><option value="no"${v.active === "no" ? " selected" : ""}>No, sold or parked</option></select></label>` : ""}
+    <label class="fl">Note<textarea data-ff="notes" rows="2" placeholder="Optional">${esc(v.notes)}</textarea></label>
+    ${f.err ? `<p class="ferr" role="alert">${esc(f.err)}</p>` : ""}
+    <div class="btns one"><button class="btn go" data-act="fsave"${f.busy ? " disabled" : ""}>${f.busy ? "Saving\u2026" : "Save vehicle"}</button></div>
+  </div></div>`);
+  }
+  function vehCheck(v) {
+    if (v.name = String(v.name).trim(), !v.name) return "Give the vehicle a name, like Truck 1.";
+    if (vehAll().some((x) => x.name.toLowerCase() === v.name.toLowerCase() && x.row !== S.form.row)) return "There is already a vehicle with that name.";
+    for (let k of ["start", "oilEvery"])
+      if (v[k] = String(v[k]).replace(/[,\s]/g, ""), v[k] && !(+v[k] > 0)) return k === "start" ? "Odometer should be a number, like 84210." : "Oil change miles should be a number, like 5000.";
+    return "";
+  }
+  function svcForm(src) {
+    let s = src.row ? src : null, veh = s?.vehicle || src.vehicle || S.vw || (vehList().length === 1 ? vehList()[0].name : "");
+    S.form = {
+      kind: "svc",
+      row: s?.row || null,
+      expect: s ? { vehicle: s.vehicle, date: s.date } : null,
+      del: !1,
+      busy: !1,
+      err: "",
+      v: s ? { vehicle: s.vehicle, date: s.date, miles: String(s.miles || ""), type: s.type, cost: s.cost ? String(s.cost) : "", shop: s.shop || "", notes: s.notes || "" } : { vehicle: veh, date: today(), miles: "", type: "Oil change", cost: "", shop: "", notes: "" }
+    }, drawForm();
+  }
+  function drawSvc() {
+    let f = S.form, v = f.v, opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? " selected" : ""}>${esc(l)}</option>`, last = v.vehicle ? vLast(v.vehicle) : 0;
+    showSheet(`<div class="ov" data-act="fclose"><div class="sheet ed" role="dialog" aria-modal="true" aria-labelledby="fH">
+    <div class="sh"><h2 id="fH">${f.row ? "Edit service" : "Log service"}</h2><button class="done" data-act="fclose">Cancel</button></div>
+    <label class="fl">Vehicle<select data-ff="vehicle">${opt("", "Pick a vehicle", !v.vehicle)}${vehAll().filter((x) => x.active !== !1 || x.name === v.vehicle).map((x) => opt(x.name, x.name, x.name === v.vehicle)).join("")}</select></label>
+    <div class="f2"><label class="fl">What<select data-ff="type">${SVC_TYPES.map((t) => opt(t, t, t === v.type)).join("")}</select></label><label class="fl">Date<input type="date" data-ff="date" value="${v.date}" max="${today()}"></label></div>
+    <div class="f2"><label class="fl">Odometer<input data-ff="miles" inputmode="numeric" value="${esc(v.miles)}" placeholder="${last ? Math.round(last) : "84210"}" autocomplete="off">${last ? `<small class="fh">Last reading ${mi(last)}</small>` : ""}</label>
+      <label class="fl">Cost<span class="amt"><i>$</i><input data-ff="cost" inputmode="decimal" placeholder="0.00" value="${esc(v.cost)}" autocomplete="off"></span></label></div>
+    <label class="fl">Shop<input data-ff="shop" value="${esc(v.shop)}" placeholder="Les Schwab, Jiffy Lube\u2026" autocomplete="off"></label>
+    <label class="fl">Note<textarea data-ff="notes" rows="2" placeholder="Optional">${esc(v.notes)}</textarea></label>
+    ${f.err ? `<p class="ferr" role="alert">${esc(f.err)}</p>` : ""}
+    <div class="btns ${f.row ? "" : "one"}"><button class="btn go" data-act="fsave"${f.busy ? " disabled" : ""}>${f.busy ? "Saving\u2026" : "Save"}</button>${f.row ? `<button class="btn del" data-act="fdel"${f.busy ? " disabled" : ""}>${f.del ? "Tap again to delete" : "Delete"}</button>` : ""}</div>
+  </div></div>`);
+  }
+  function svcCheck(v) {
+    return v.vehicle ? !v.date || v.date > today() ? "Pick the date of the service." : (v.miles = String(v.miles).replace(/[,\s]/g, ""), +v.miles > 0 ? (v.cost = String(v.cost).replace(/[$,\s]/g, ""), v.cost && !(+v.cost >= 0) ? "Type the cost, like 89.99." : "") : "Type the odometer miles, like 84210.") : "Pick the vehicle.";
+  }
+  function rcptVehFields(v, isNew) {
+    let list = vehAll().filter((x) => x.active !== !1 || x.name === v.vehicle);
+    if (!list.length) return "";
+    let opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? " selected" : ""}>${esc(l)}</option>`, last = v.vehicle ? vLast(v.vehicle) : 0;
+    return `<div class="f2"><label class="fl">Vehicle<select data-ff="vehicle">${opt("", "Pick one", !v.vehicle)}${list.map((x) => opt(x.name, x.name, x.name === v.vehicle)).join("")}</select></label>
+    <label class="fl">Odometer<input data-ff="miles" inputmode="numeric" value="${esc(v.miles)}" placeholder="Miles now" autocomplete="off"></label></div>
+    ${last ? `<small class="fh vlast">Last reading for ${esc(v.vehicle)}: ${mi(last)}</small>` : ""}
+    ${v.cat === "Fuel" ? `<label class="fl">Gallons<input data-ff="gallons" inputmode="decimal" value="${esc(v.gallons)}" placeholder="18.4" autocomplete="off"></label>` : ""}`;
+  }
+  function rcptVehCheck(v, isNew, row) {
+    if (!vehList().length || !isNew && !v.vehicle) return "";
+    if (!v.vehicle) return "Pick the vehicle you drove.";
+    if (v.miles = String(v.miles || "").replace(/[,\s]/g, ""), !/^\d+$/.test(v.miles) || !(+v.miles > 0)) return "Type the odometer miles, like 84210. It's needed to save a receipt.";
+    let ve = vehBy(v.vehicle), prev = canEdit() ? vLast(v.vehicle, v.date, row) : isNew && (!ve?.lastDate || v.date >= ve.lastDate) && +ve?.last || 0;
+    return prev && +v.miles < prev ? `That's lower than the last reading for ${v.vehicle} (${mi(prev)}). Check the odometer.` : prev && +v.miles > prev + 5e3 ? `That's over 5,000 miles since the last reading for ${v.vehicle} (${mi(prev)}). Check the number.` : v.cat === "Fuel" && (v.gallons = String(v.gallons || "").replace(/[,\s]/g, ""), !(+v.gallons > 0 && +v.gallons <= 150)) ? "Type the gallons from the receipt, like 18.4." : "";
+  }
+  function previewVeh(b) {
+    var _a, _b;
+    let it = b.item;
+    if (b.action === "veh") {
+      let list2 = (_a = S.data).vehicles || (_a.vehicles = []), x = b.row ? list2.find((v) => v.row === b.row) : null, nv = { name: it.name, plate: it.plate, details: it.details, oilEvery: +it.oilEvery || 5e3, regDue: it.regDue, insDue: it.insDue, start: +it.start || 0, active: it.active !== "no", notes: it.notes };
+      if (x) {
+        let old = x.name;
+        if (Object.assign(x, nv), old !== nv.name) for (let r of [...S.data.receipts || [], ...S.data.service || []]) r.vehicle === old && (r.vehicle = nv.name);
+      } else list2.push({ ...nv, row: 700 + list2.length, last: nv.start });
+      return { ok: !0 };
+    }
+    let list = (_b = S.data).service || (_b.service = []), i = list.findIndex((s) => s.row === b.row);
+    if (b.op === "delete")
+      return list.splice(i, 1), { ok: !0 };
+    let it2 = { vehicle: it.vehicle, date: it.date, miles: +it.miles, type: it.type, cost: +it.cost || 0, shop: it.shop, notes: it.notes };
+    return i >= 0 ? Object.assign(list[i], it2) : list.push({ ...it2, row: 800 + list.length, by: S.me }), { ok: !0 };
+  }
+  function demoVehicles(d) {
+    if (d.vehicles) return;
+    let t = today(), V = [["Truck 1", "2019 Ford F-250", "C48213K", 84210, 13.8, addDays(t, 140), addDays(t, 61)], ["Truck 2", "2017 Chevy Silverado 2500", "D11907P", 121530, 12.6, addDays(t, 18), addDays(t, 200)], ["Van", "2021 Ford Transit 250", "B77420Q", 39880, 16.4, addDays(t, 260), addDays(t, 9)]];
+    d.vehicles = V.map(([name, details, plate, start, , regDue, insDue], i) => ({ row: 2 + i, name, details, plate, start: start - 3400, oilEvery: 5e3, regDue, insDue, active: !0, notes: "" })), d.service = [];
+    let row = 900, who = (d.crew || []).map((c) => c.name), recs = d.receipts || (d.receipts = []);
+    V.forEach(([name, , , end, mpg], i) => {
+      let m = end - 3400, fills = 7 + i;
+      for (let k = 0; k < fills; k++) {
+        let date = addDays(t, -((fills - k) * 7) + i), gal = 15 + (k * 7 + i * 3) % 9, step = Math.round(gal * (mpg + (k % 3 - 1) * 0.6));
+        m += step, recs.push({ row: 600 + i * 20 + k, date, job: (d.jobs || [])[k % Math.max(1, (d.jobs || []).length)]?.id || "", amount: Math.round(gal * 4.39 * 100) / 100, cat: "Fuel", card: "Gas card", vendor: ["Chevron", "Shell", "Costco Gas", "Arco"][(k + i) % 4], notes: "", by: who[(k + i) % who.length] || "", vehicle: name, miles: m, gallons: gal });
+      }
+      d.vehicles[i].last = m, d.vehicles[i].lastDate = t;
+      let when = (at) => {
+        let f = recs.find((r) => r.vehicle === name && r.miles >= at);
+        return f ? addDays(f.date, -1) : addDays(t, -3);
+      }, oilAt = i === 1 ? m - 4720 : m - 2100 - i * 400;
+      d.service.push({ row: row++, date: when(oilAt), vehicle: name, miles: oilAt, type: "Oil change", cost: 89.99, shop: "Jiffy Lube", notes: "", by: d.demoUser }), i === 0 && d.service.push({ row: row++, date: when(m - 1300), vehicle: name, miles: m - 1300, type: "Tires", cost: 1184.6, shop: "Les Schwab", notes: "4 new, alignment", by: d.demoUser }), i === 2 && d.service.push({ row: row++, date: when(m - 2900), vehicle: name, miles: m - 2900, type: "Brakes", cost: 412.3, shop: "Les Schwab", notes: "Front pads and rotors", by: d.demoUser });
+    });
   }
   function siteMap(j) {
     if (!j.geo) return "";
@@ -1944,7 +2152,8 @@
     ["job", BRIEF, "Job", "A new job and its address"],
     ["sched", SCHED, "Schedule", "Crew on a job, or a day off"],
     ["hours", CLOCK, "Hours", "Add worked hours for someone"],
-    ["pto", PLANE, "Time off", "PTO, or set a balance"]
+    ["pto", PLANE, "Time off", "PTO, or set a balance"],
+    ["svc", WRENCH, "Vehicle service", "Oil change, tires, repairs"]
   ];
   function addMenu() {
     showSheet(`<div class="ov" data-act="fclose"><div class="sheet ed addm" role="dialog" aria-modal="true" aria-labelledby="amH">
@@ -1959,6 +2168,7 @@
     if (k === "hours")
       return S.lsheet = null, hoursForm(null);
     if (k === "pto") return ptoAdmin();
+    if (k === "svc") return vehList().length ? svcForm({}) : vehSheet();
   }
   var motionOK = matchMedia("(prefers-reduced-motion: no-preference)"), sheetT = 0;
   function showSheet(html) {
@@ -2346,7 +2556,11 @@
       S.week = mondayOf(nx ? nx.date : today()), render("tab"), scrollTo(0, 0);
     });
     if (d.act === "fclose") {
-      S.form = null, S.nlAfter = null, closeSheet();
+      let k = S.form?.kind;
+      if (S.form = null, S.nlAfter = null, (k === "veh" || k === "svc") && S.vw && vehBy(S.vw)) return vehDetail(S.vw);
+      if (k === "veh" && S.vlist)
+        return S.vlist = !1, vehSheet();
+      closeSheet();
       return;
     }
     if (d.clock) {
@@ -2496,6 +2710,19 @@
       return d.act === "lnow" ? S.lmonth = today().slice(0, 8) + "01" : (f.setMonth(f.getMonth() + (d.act === "lprev" ? -1 : 1)), S.lmonth = keyOf(f)), render(d.act === "lprev" ? "prev" : d.act === "lnext" ? "next" : "tab");
     }
     if (d.sidx !== void 0) return scopeForm(jobById(S.job), +d.sidx);
+    if (d.veh)
+      return S.vAll = !1, vehDetail(d.veh);
+    if (d.svc) return svcForm((S.data.service || []).find((s) => s.row === +d.svc) || {});
+    if (d.act === "vehopen") return vehSheet();
+    if (d.act === "vclose")
+      return S.vw = null, S.vAll = !1, closeSheet();
+    if (d.act === "vback") return vehSheet();
+    if (d.act === "vall")
+      return S.vAll = !0, vehDetail(S.vw);
+    if (d.act === "vadd")
+      return S.vlist = !0, vehForm(null);
+    if (d.act === "vedit") return vehForm(vehBy(S.vw));
+    if (d.act === "svcadd") return vehList().length ? svcForm({}) : vehSheet();
     if (d.rrow) return rcptForm((canEdit() ? S.data.receipts : S.data.myReceipts).find((r) => r.row === +d.rrow));
     if (d.rpnew) {
       let [jb, dt] = d.rpnew.split("|");
@@ -2634,7 +2861,7 @@
   });
   var fField = (e) => {
     let el = e.target.closest("[data-ff]");
-    !el || !S.form || (S.form.v[el.dataset.ff] = el.value, S.form.del = !1, el.dataset.ff === "status" && drawForm(), el.dataset.ff === "card" && S.form.kind === "rcpt" && (S.form.v.cat = el.value === "Gas card" ? "Fuel" : S.form.v.cat === "Fuel" ? "Materials" : S.form.v.cat, drawForm()));
+    !el || !S.form || (S.form.v[el.dataset.ff] = el.value, S.form.del = !1, el.dataset.ff === "status" && drawForm(), ((el.dataset.ff === "cat" || el.dataset.ff === "vehicle") && S.form.kind === "rcpt" || el.dataset.ff === "vehicle" && S.form.kind === "svc") && drawForm(), el.dataset.ff === "card" && S.form.kind === "rcpt" && (S.form.v.cat = el.value === "Gas card" ? "Fuel" : S.form.v.cat === "Fuel" ? "Materials" : S.form.v.cat, drawForm()));
   };
   document.addEventListener("input", fField);
   var hField = (e) => {
