@@ -1227,6 +1227,42 @@ html.desk .dpan .ptr .pbtn{min-width:0}
 @media print{@page{size:letter landscape;margin:0}.payrep .prp{padding:12mm 12mm 10mm !important;-webkit-box-decoration-break:clone;box-decoration-break:clone}}
 .jid{margin-left:8px;font-size:.8em;font-weight:600;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 .accsw{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:-1px}
+
+/* ===== Look pass 3: quieter header art, calmer insets, compact open days, clearer tap targets ===== */
+/* header: the map stays, its labels step back so the greeting leads */
+html:not(.desk) .band .topo text{opacity:.38}
+html:not(.desk) .band .topo svg>path{opacity:.45}
+.hi h1{letter-spacing:-.035em}
+.hi p{font-weight:550;opacity:.88}
+/* sign-in panel on Today: lighter inset, tidy "Sign in again" pill */
+.clk{background:color-mix(in srgb,var(--soft) 70%,var(--card));box-shadow:inset 0 0 0 1px var(--line)}
+.clk.done{position:relative}.clk.done>span>b{white-space:nowrap;padding-right:118px}
+.clk.done .cbtn.ghost{position:absolute;top:10px;right:10px;min-height:32px;padding:0 13px;border-radius:999px;background:var(--tint);color:var(--green2);font-size:13.5px}
+.clk b{letter-spacing:-.01em}
+/* action cards: a chevron so they read as tappable */
+.rbtn{position:relative;padding-right:40px}
+.rbtn::after{content:"";position:absolute;right:18px;top:50%;width:8px;height:8px;margin-top:-5px;border:solid var(--mute);border-width:2px 2px 0 0;transform:rotate(45deg);opacity:.55}
+.rbtn:active{transform:scale(.985)}
+/* week: an open day is one slim line, not a full card */
+.day:has(>.dcalm){display:flex;align-items:center;min-height:52px;box-shadow:var(--ring)}
+.day:has(>.dcalm) .dh{position:static;flex:1;padding:12px 14px;background:none}
+.day:has(>.dcalm)>.dcalm{padding:0 16px 0 0;font-size:13.5px;font-weight:650}
+.day:has(>.dcalm)>.dcalm .ctopo{display:none}
+.day:has(>.dcalm)>.dcalm::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.4}
+.day.now:has(>.dcalm){box-shadow:inset 0 0 0 1.5px var(--green2),var(--sh1)}
+.day.now:has(>.dcalm) .dh em{margin-left:10px}
+/* empty states inside cards: centered, quiet */
+.card>.empty:only-child{padding:10px 4px;text-align:center;font-size:14.5px;color:var(--mute)}
+/* section headers with an action: line them up on one baseline */
+.sech{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.sech .sec{flex:1}.sech .addl{white-space:nowrap}
+/* job rows: a softer chevron and a subtle press state */
+.jl:active{transform:scale(.99)}
+.jl .n .sw,.as .n .sw{border-radius:4px}
+/* numbers line up everywhere */
+.jt,.ctot,.clk em,.crec em,.kpi b,.tlt b{font-variant-numeric:tabular-nums}
+/* floating button never hides the last card */
+main.w{padding-bottom:84px}
 </style>
 </head>
 <body>
