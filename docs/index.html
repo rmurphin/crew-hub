@@ -1263,6 +1263,17 @@ html:not(.desk) .band .topo svg>path{opacity:.45}
 .jt,.ctot,.clk em,.crec em,.kpi b,.tlt b{font-variant-numeric:tabular-nums}
 /* floating button never hides the last card */
 main.w{padding-bottom:84px}
+/* Add button menu: one list of everything you can add */
+.addm .aml{padding:4px 0;overflow:hidden}
+.amr{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:10px 16px;border:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.amr+.amr{border-top:1px solid var(--line)}
+.amr:active{background:color-mix(in srgb,var(--ink) 5%,transparent)}
+.amr:hover{background:color-mix(in srgb,var(--ink) 3%,transparent)}
+.amr .ami{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:var(--tint);color:var(--green2)}
+.amr span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.amr b{font-size:16px;font-weight:750}
+.amr small{color:var(--mute);font-size:13.5px}
+.amr>svg:last-child{flex:none;color:var(--mute);opacity:.6;width:18px;height:18px}
 </style>
 </head>
 <body>

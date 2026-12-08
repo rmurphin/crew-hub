@@ -1862,6 +1862,29 @@ function jobProgress(j) {
 const jdot = id => `<i class="sw" style="background:${jobColor(id)}"></i>`;
 
 /* ---------- render & events ---------- */
+/* ---------- the Add button: one button, pick what to add ---------- */
+const BRIEF = I('<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12.5h18"/>', 18);
+const SCHED = I('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3M8 17h6"/>', 18);
+const ADD_ITEMS = [
+  ['receipt', RCPT, 'Receipt', 'Gas, supplies, materials'],
+  ['job', BRIEF, 'Job', 'A new job and its address'],
+  ['sched', SCHED, 'Schedule', 'Crew on a job, or a day off'],
+  ['hours', CLOCK, 'Hours', 'Add worked hours for someone'],
+  ['pto', PLANE, 'Time off', 'PTO, or set a balance'],
+];
+function addMenu() {
+  showSheet(`<div class="ov" data-act="fclose"><div class="sheet ed addm" role="dialog" aria-modal="true" aria-labelledby="amH">
+    <div class="sh"><h2 id="amH">Add</h2><button class="done" data-act="fclose">Cancel</button></div>
+    <div class="card aml">${ADD_ITEMS.map(([k, ic, t, sub]) => `<button class="amr" data-act="addpick" data-pick="${k}"><i class="ami">${ic}</i><span><b>${t}</b><small>${sub}</small></span>${R}</button>`).join('')}</div>
+  </div></div>`);
+}
+function addPick(k) {
+  if (k === 'receipt') return rcptForm({ job: S.job || '' });
+  if (k === 'job') return jobForm(null);
+  if (k === 'sched') return editor({ date: S.tab === 'cal' ? S.sel : S.tab === 'week' && S.week > today() ? S.week : today() });
+  if (k === 'hours') { S.lsheet = null; return hoursForm(null); }
+  if (k === 'pto') return ptoAdmin();
+}
 /* ---------- motion: the header map drifts slower than the page, and cards rise into place as they scroll into view ---------- */
 const motionOK = matchMedia('(prefers-reduced-motion: no-preference)');
 /* Pop-up sheets slide up when they open and down when they close. Redrawing an open sheet (typing, toggles) doesn't replay it. */
@@ -1924,7 +1947,7 @@ function render(nav) {
   applyAccent();
   if (S.splashHold) { S.splashDirty = true; return; }  // no redraws while the opening animation plays
   render2(); const fab = canEdit() && S.me && (!S.job || (desk() && S.tab === 'jobs')) && ['today', 'week', 'cal', 'jobs', 'labor'].includes(S.tab) && !!S.data && !(desk() && S.tab === 'labor');
-  if (fab) $('#app').insertAdjacentHTML('beforeend', S.tab === 'labor' ? `<button class="fab" data-act="hadd">${PLUS}Add hours</button>` : S.tab === 'jobs' ? `<button class="fab" data-act="jnew">${PLUS}New job</button>` : `<button class="fab" data-act="edadd">${PLUS}Add</button>`);
+  if (fab) $('#app').insertAdjacentHTML('beforeend', `<button class="fab" data-act="addmenu" aria-haspopup="dialog">${PLUS}Add</button>`);
   const a = $('#app'); a.className = '';
   if (fab) a.classList.add('has-fab');
   if (nav && motionOK.matches) { void a.offsetWidth; a.classList.add('nv-' + nav); clearTimeout(navT); navT = setTimeout(() => { a.classList.remove('nv-' + nav); }, 420); }
@@ -2240,6 +2263,8 @@ document.addEventListener('click', e => {
   else if (act === 'mprev' || act === 'mnext' || act === 'mnow') {
     const f = fromKey(S.month); if (act === 'mnow') S.month = today().slice(0, 8) + '01'; else { f.setMonth(f.getMonth() + (act === 'mprev' ? -1 : 1)); S.month = keyOf(f); }
     S.sel = S.month.slice(0, 7) === today().slice(0, 7) ? today() : S.month; render(act === 'mprev' ? 'prev' : act === 'mnext' ? 'next' : 'tab'); }
+  else if (act === 'addmenu') addMenu();
+  else if (act === 'addpick') addPick(d.pick);
   else if (act === 'edadd') editor({ date: S.tab === 'cal' ? S.sel : S.tab === 'week' && S.week > today() ? S.week : today() });
   else if (act === 'edsave') edSave(false);
   else if (act === 'jedit') jobForm(jobById(S.job));

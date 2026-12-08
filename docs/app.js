@@ -1384,7 +1384,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612080605".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612080613".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -1939,7 +1939,28 @@
     return `<div class="card prog"><div class="ph"><b>${head}</b><span>${sub}</span></div><div class="pbar">${segs}</div>
     <div class="pends"><span>${fmtDay(days[0], { month: "short", day: "numeric" })}</span><span>${fmtDay(days[total - 1], { month: "short", day: "numeric" })}</span></div></div>`;
   }
-  var jdot = (id) => `<i class="sw" style="background:${jobColor(id)}"></i>`, motionOK = matchMedia("(prefers-reduced-motion: no-preference)"), sheetT = 0;
+  var jdot = (id) => `<i class="sw" style="background:${jobColor(id)}"></i>`, BRIEF = I('<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12.5h18"/>', 18), SCHED = I('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3M8 17h6"/>', 18), ADD_ITEMS = [
+    ["receipt", RCPT, "Receipt", "Gas, supplies, materials"],
+    ["job", BRIEF, "Job", "A new job and its address"],
+    ["sched", SCHED, "Schedule", "Crew on a job, or a day off"],
+    ["hours", CLOCK, "Hours", "Add worked hours for someone"],
+    ["pto", PLANE, "Time off", "PTO, or set a balance"]
+  ];
+  function addMenu() {
+    showSheet(`<div class="ov" data-act="fclose"><div class="sheet ed addm" role="dialog" aria-modal="true" aria-labelledby="amH">
+    <div class="sh"><h2 id="amH">Add</h2><button class="done" data-act="fclose">Cancel</button></div>
+    <div class="card aml">${ADD_ITEMS.map(([k, ic, t, sub]) => `<button class="amr" data-act="addpick" data-pick="${k}"><i class="ami">${ic}</i><span><b>${t}</b><small>${sub}</small></span>${R}</button>`).join("")}</div>
+  </div></div>`);
+  }
+  function addPick(k) {
+    if (k === "receipt") return rcptForm({ job: S.job || "" });
+    if (k === "job") return jobForm(null);
+    if (k === "sched") return editor({ date: S.tab === "cal" ? S.sel : S.tab === "week" && S.week > today() ? S.week : today() });
+    if (k === "hours")
+      return S.lsheet = null, hoursForm(null);
+    if (k === "pto") return ptoAdmin();
+  }
+  var motionOK = matchMedia("(prefers-reduced-motion: no-preference)"), sheetT = 0;
   function showSheet(html) {
     clearTimeout(sheetT);
     let box = $("#sheet"), fresh = !box.firstChild || box.querySelector(".ov.out");
@@ -2020,7 +2041,7 @@
     }
     render2();
     let fab = canEdit() && S.me && (!S.job || desk() && S.tab === "jobs") && ["today", "week", "cal", "jobs", "labor"].includes(S.tab) && !!S.data && !(desk() && S.tab === "labor");
-    fab && $("#app").insertAdjacentHTML("beforeend", S.tab === "labor" ? `<button class="fab" data-act="hadd">${PLUS}Add hours</button>` : S.tab === "jobs" ? `<button class="fab" data-act="jnew">${PLUS}New job</button>` : `<button class="fab" data-act="edadd">${PLUS}Add</button>`);
+    fab && $("#app").insertAdjacentHTML("beforeend", `<button class="fab" data-act="addmenu" aria-haspopup="dialog">${PLUS}Add</button>`);
     let a = $("#app");
     a.className = "", fab && a.classList.add("has-fab"), nav && motionOK.matches && (a.offsetWidth, a.classList.add("nv-" + nav), clearTimeout(navT), navT = setTimeout(() => {
       a.classList.remove("nv-" + nav);
@@ -2531,7 +2552,9 @@
     else if (act === "mprev" || act === "mnext" || act === "mnow") {
       let f = fromKey(S.month);
       act === "mnow" ? S.month = today().slice(0, 8) + "01" : (f.setMonth(f.getMonth() + (act === "mprev" ? -1 : 1)), S.month = keyOf(f)), S.sel = S.month.slice(0, 7) === today().slice(0, 7) ? today() : S.month, render(act === "mprev" ? "prev" : act === "mnext" ? "next" : "tab");
-    } else if (act === "edadd") editor({ date: S.tab === "cal" ? S.sel : S.tab === "week" && S.week > today() ? S.week : today() });
+    } else if (act === "addmenu") addMenu();
+    else if (act === "addpick") addPick(d.pick);
+    else if (act === "edadd") editor({ date: S.tab === "cal" ? S.sel : S.tab === "week" && S.week > today() ? S.week : today() });
     else if (act === "edsave") edSave(!1);
     else if (act === "jedit") jobForm(jobById(S.job));
     else if (act === "jnew") jobForm(null);
