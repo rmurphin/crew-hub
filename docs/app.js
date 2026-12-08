@@ -1287,7 +1287,7 @@
   }
   function jobsHTML(listOnly) {
     let { on, up } = jobLists(), row = (j) => `<button class="jl${desk() && j.id === S.job ? " sel" : ""}" data-job="${j.id}"><div class="n">${jdot(j.id)}${esc(j.name)}<span class="jid">${esc(j.id)}</span>${pwPill(j)}</div>
-    <div class="m"><span>${esc([j.gc, city(j.address)].filter(Boolean).join(" \xB7 "))}${j.start && j.status !== "In Progress" && j.start >= today() ? " \xB7 starts " + fmtDay(j.start, { month: "short", day: "numeric", year: j.start.slice(0, 4) === today().slice(0, 4) ? void 0 : "numeric" }) : ""}</span>${canEdit() && jobTotal(j.id) ? `<b class="jt2" title="Receipts">${money0(jobTotal(j.id))}</b>` : ""}</div></button>`, list = `${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join("")}` : ""}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join("")}` : ""}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ""}`;
+    <div class="m"><span>${esc([j.gc, city(j.address)].filter(Boolean).join(" \xB7 "))}${j.start && j.status !== "In Progress" && j.start >= today() ? " \xB7 starts " + fmtDay(j.start, { month: "short", day: "numeric", year: j.start.slice(0, 4) === today().slice(0, 4) ? void 0 : "numeric" }) : ""}</span>${canEdit() && jobTotal(j.id) ? `<b class="jt2" title="Labor and receipts">${money0(jobTotal(j.id))}</b>` : ""}</div></button>`, list = `${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join("")}` : ""}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join("")}` : ""}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ""}`;
     return listOnly ? list : `<header class="band">${TOPO("bar")}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <label class="search">${SEARCH}<input id="q" type="search" placeholder="Search jobs, GCs, cities" value="${esc(S.q)}" autocomplete="off"></label></div></header>
   <main class="w">${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join("")}` : ""}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join("")}` : ""}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ""}</main>`;
@@ -1312,7 +1312,7 @@
       on ? `Day ${done + 1} of ${days.length}` : done === days.length ? "Wrapped up" : done ? `${done} of ${days.length} days` : `Starts ${fmtDay(days[0], { month: "short", day: "numeric" })}`,
       next ? `Next: ${f(next)}` : done === days.length ? `Last day ${f(days[days.length - 1])}` : "Last scheduled day",
       bar
-    ) : tile("Schedule", "Not scheduled", "Nothing on the calendar yet"), nr = sched.find((r) => r.date >= k), crewT = nr ? tile(nr.date === k ? "Crew today" : "Next crew", `<span class="kav">${nr.crew.map((n) => `<i class="av" style="background:${avColor(n)}" title="${esc(n)}">${esc(first(n)[0] || "")}</i>`).join("")}</span>`, `${esc(nr.crew.map(first).join(", "))} \xB7 ${nr.date === k ? time12(nr.start) : f(nr.date)}`) : tile("Crew", "\u2014", "No one scheduled"), w = j.geo ? wxFor(j, k) : null, wxT = w ? tile("Weather today", `${wxIcon(w.code, 22)} ${w.hi}\xB0 <small>${w.lo}\xB0</small>`, `${w.pop}% chance of rain`) : tile("Weather", "\u2014", j.geo ? "Loading" : "No location yet"), recs = recsFor(j.id), cost = canEdit() ? tile("Costs so far", money(recs.reduce((t, r) => t + (+r.amount || 0), 0)), `${recs.length} receipt${recs.length === 1 ? "" : "s"}`) : tile("Your receipts", String(recs.length), recs.length ? money(recs.reduce((t, r) => t + (+r.amount || 0), 0)) : "None yet"), cell = (v, tbd) => v ? `<span class="${tbd || /tbd|confirm/i.test(v) ? "tbd" : ""}">${esc(v)}</span>` : '<span class="dash">\u2014</span>', lastArea = null, rows = (j.scope || []).map((s, i) => {
+    ) : tile("Schedule", "Not scheduled", "Nothing on the calendar yet"), nr = sched.find((r) => r.date >= k), crewT = nr ? tile(nr.date === k ? "Crew today" : "Next crew", `<span class="kav">${nr.crew.map((n) => `<i class="av" style="background:${avColor(n)}" title="${esc(n)}">${esc(first(n)[0] || "")}</i>`).join("")}</span>`, `${esc(nr.crew.map(first).join(", "))} \xB7 ${nr.date === k ? time12(nr.start) : f(nr.date)}`) : tile("Crew", "\u2014", "No one scheduled"), w = j.geo ? wxFor(j, k) : null, wxT = w ? tile("Weather today", `${wxIcon(w.code, 22)} ${w.hi}\xB0 <small>${w.lo}\xB0</small>`, `${w.pop}% chance of rain`) : tile("Weather", "\u2014", j.geo ? "Loading" : "No location yet"), recs = recsFor(j.id), cost = canEdit() ? tile("Costs so far", money(jobTotal(j.id)), `<span class="ks2">Labor <b>${money0(jobLabor(j.id).c)}</b></span><span class="ks2">Receipts <b>${money0(rcptTotal(j.id))}</b></span>`) : tile("Your receipts", String(recs.length), recs.length ? money(recs.reduce((t, r) => t + (+r.amount || 0), 0)) : "None yet"), cell = (v, tbd) => v ? `<span class="${tbd || /tbd|confirm/i.test(v) ? "tbd" : ""}">${esc(v)}</span>` : '<span class="dash">\u2014</span>', lastArea = null, rows = (j.scope || []).map((s, i) => {
       let head = s.area !== lastArea ? `<tr class="ga"><td colspan="${canEdit() ? 8 : 7}">${esc(s.area || "General")}</td></tr>` : "";
       return lastArea = s.area, head + `<tr class="st"><td class="sc"><b>${esc(s.product || "\u2014")}</b>${s.scope ? `<small>${esc(s.scope)}</small>` : ""}</td><td>${cell(na(s.color))}</td><td>${cell(na(s.sheen))}</td><td class="num">${cell(s.coats)}</td>
       <td>${cell(na(s.sqft))}</td><td class="num">${cell(s.gallons ? /\D/.test(s.gallons) ? s.gallons : s.gallons + " gal" : "")}</td>${canEdit() ? `<td class="ed"><button class="tpen" data-sidx="${i}" aria-label="Edit this line" title="Edit this line">${PENCIL}</button></td>` : ""}</tr>`;
@@ -1386,7 +1386,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612081455".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612081742".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -1671,7 +1671,25 @@
     }
     return { ok: !0 };
   }
-  var CATS = ["Fuel", "Materials", "Food", "Lodging", "Equipment", "Other"], CARDS = ["Gas card", "General card"], money = (n) => "$" + (+n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), CAT_COLOR = { Fuel: "#ec5b37", Materials: "#2f7be0", Food: "#eba312", Lodging: "#8b5cf6", Equipment: "#0ea5a5", Other: "#8a938c" }, RCPT = I('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>', 18), recsFor = (id) => (canEdit() ? S.data?.receipts : S.data?.myReceipts || []).filter((r) => r.job === id).sort((a, b) => b.date.localeCompare(a.date) || b.row - a.row), jobTotal = (id) => (S.data?.receipts || []).filter((r) => r.job === id).reduce((t, r) => t + (+r.amount || 0), 0);
+  var CATS = ["Fuel", "Materials", "Food", "Lodging", "Equipment", "Other"], CARDS = ["Gas card", "General card"], money = (n) => "$" + (+n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), CAT_COLOR = { Labor: "#5b6b8c", Fuel: "#ec5b37", Materials: "#2f7be0", Food: "#eba312", Lodging: "#8b5cf6", Equipment: "#0ea5a5", Other: "#8a938c" }, RCPT = I('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>', 18), recsFor = (id) => (canEdit() ? S.data?.receipts : S.data?.myReceipts || []).filter((r) => r.job === id).sort((a, b) => b.date.localeCompare(a.date) || b.row - a.row), rcptTotal = (id) => (S.data?.receipts || []).filter((r) => r.job === id).reduce((t, r) => t + (+r.amount || 0), 0), jlCache = null;
+  function jobLabor(id) {
+    var _a, _b, _c;
+    let all = S.data?.hours || [];
+    if (!jlCache || jlCache.src !== all || jlCache.n !== all.length || jlCache.burden !== rules().burden || jlCache.ot !== rules().ot) {
+      let split = otSplit(all), by = {};
+      for (let e of all) {
+        let s = split.get(e);
+        if (!s) continue;
+        let J = by[_a = e.job] || (by[_a] = { h: 0, c: 0, ppl: {} }), c = costOf(e, s), h = s.reg + s.ot;
+        J.h += h, J.c += c;
+        let P = (_b = J.ppl)[_c = e.who] || (_b[_c] = { h: 0, c: 0 });
+        P.h += h, P.c += c;
+      }
+      jlCache = { src: all, n: all.length, burden: rules().burden, ot: rules().ot, by };
+    }
+    return jlCache.by[id] || { h: 0, c: 0, ppl: {} };
+  }
+  var jobTotal = (id) => rcptTotal(id) + jobLabor(id).c;
   function rcptForm(src) {
     let r = src.row ? src : null, job = src.job || mineOn(today())[0]?.job || "";
     S.form = {
@@ -1713,16 +1731,16 @@
   function rcptSection(j) {
     let list = recsFor(j.id), add = '<button class="addl" data-act="radd">+ Add receipt</button>';
     if (!canEdit()) return `<div class="sech"><div class="sec">Your receipts</div>${add}</div><div class="card rcl">${list.length ? list.map((r) => rcptRow(r, !1)).join("") : '<div class="empty">Got a gas or supply receipt for this job? Add it here.</div>'}</div>`;
-    let total = list.reduce((t, r) => t + (+r.amount || 0), 0), by = {};
+    let lab = jobLabor(j.id), total = list.reduce((t, r) => t + (+r.amount || 0), 0) + lab.c, by = { Labor: lab.c };
     list.forEach((r) => {
       by[r.cat] = (by[r.cat] || 0) + (+r.amount || 0);
     });
-    let cats = CATS.filter((c) => by[c]), shown = S.allRcpt === j.id ? list : list.slice(0, 6);
+    let cats = ["Labor", ...CATS].filter((c) => by[c]), shown = S.allRcpt === j.id ? list : list.slice(0, 6), ppl = Object.entries(lab.ppl).sort((a, b) => b[1].c - a[1].c), labRows = lab.h ? `<div class="jlab"><div class="jlh"><b>Labor</b><span>${hrsL(lab.h)} \xB7 ${money(lab.c)}</span></div>${ppl.map(([n, p]) => `<div class="jlp"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(first(n))}</span><small>${hrsL(p.h)}</small><b>${money0(p.c)}</b></div>`).join("")}</div>` : "";
     return `<div class="sech"><div class="sec">Costs <span class="only">only you and editors see this</span></div>${add}</div>
-  <div class="card rcl">${list.length ? `<div class="ctot"><b>${money(total)}</b><span>${list.length} receipt${list.length > 1 ? "s" : ""}</span></div>
+  <div class="card rcl">${list.length || lab.h ? `<div class="ctot"><b>${money(total)}</b><span>${[lab.h ? "labor" : "", list.length ? `${list.length} receipt${list.length > 1 ? "s" : ""}` : ""].filter(Boolean).join(" + ")}</span></div>
     <div class="cbar">${cats.map((c) => `<i style="flex:${by[c]};background:${CAT_COLOR[c]}"></i>`).join("")}</div>
     <div class="clg">${cats.map((c) => `<span><i style="background:${CAT_COLOR[c]}"></i>${c} <b>${money(by[c])}</b></span>`).join("")}</div>
-    ${shown.map((r) => rcptRow(r, !0)).join("")}${list.length > shown.length ? `<button class="lnk more" data-act="rall">Show all ${list.length}</button>` : ""}` : '<div class="empty">No receipts yet.</div>'}</div>`;
+    ${labRows}${shown.map((r) => rcptRow(r, !0)).join("")}${list.length > shown.length ? `<button class="lnk more" data-act="rall">Show all ${list.length}</button>` : ""}` : '<div class="empty">No receipts yet.</div>'}</div>`;
   }
   function previewRcpt(b) {
     let key = canEdit() ? "receipts" : "myReceipts", list = S.data[key] = S.data[key] || [], i = list.findIndex((r) => r.row === b.row);

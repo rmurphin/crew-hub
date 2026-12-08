@@ -1255,7 +1255,7 @@ function jobsScreen() { $('#app').innerHTML = jobsHTML(); }
 function jobsHTML(listOnly) {
   const { on, up } = jobLists();
   const row = j => `<button class="jl${desk() && j.id === S.job ? ' sel' : ''}" data-job="${j.id}"><div class="n">${jdot(j.id)}${esc(j.name)}<span class="jid">${esc(j.id)}</span>${pwPill(j)}</div>
-    <div class="m"><span>${esc([j.gc, city(j.address)].filter(Boolean).join(' · '))}${j.start && j.status !== 'In Progress' && j.start >= today() ? ' · starts ' + fmtDay(j.start, { month: 'short', day: 'numeric', year: j.start.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' }) : ''}</span>${canEdit() && jobTotal(j.id) ? `<b class="jt2" title="Receipts">${money0(jobTotal(j.id))}</b>` : ''}</div></button>`;
+    <div class="m"><span>${esc([j.gc, city(j.address)].filter(Boolean).join(' · '))}${j.start && j.status !== 'In Progress' && j.start >= today() ? ' · starts ' + fmtDay(j.start, { month: 'short', day: 'numeric', year: j.start.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' }) : ''}</span>${canEdit() && jobTotal(j.id) ? `<b class="jt2" title="Labor and receipts">${money0(jobTotal(j.id))}</b>` : ''}</div></button>`;
   const list = `${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join('')}` : ''}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join('')}` : ''}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ''}`;
   if (listOnly) return list;
   return `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
@@ -1289,7 +1289,7 @@ function deskPane(j) {
   const nr = sched.find(r => r.date >= k), crewT = nr ? tile(nr.date === k ? 'Crew today' : 'Next crew', `<span class="kav">${nr.crew.map(n => `<i class="av" style="background:${avColor(n)}" title="${esc(n)}">${esc(first(n)[0] || '')}</i>`).join('')}</span>`, `${esc(nr.crew.map(first).join(', '))} · ${nr.date === k ? time12(nr.start) : f(nr.date)}`)
     : tile('Crew', '—', 'No one scheduled');
   const w = j.geo ? wxFor(j, k) : null, wxT = w ? tile('Weather today', `${wxIcon(w.code, 22)} ${w.hi}° <small>${w.lo}°</small>`, `${w.pop}% chance of rain`) : tile('Weather', '—', j.geo ? 'Loading' : 'No location yet');
-  const recs = recsFor(j.id), cost = canEdit() ? tile('Costs so far', money(recs.reduce((t, r) => t + (+r.amount || 0), 0)), `${recs.length} receipt${recs.length === 1 ? '' : 's'}`) : tile('Your receipts', String(recs.length), recs.length ? money(recs.reduce((t, r) => t + (+r.amount || 0), 0)) : 'None yet');
+  const recs = recsFor(j.id), cost = canEdit() ? tile('Costs so far', money(jobTotal(j.id)), `<span class="ks2">Labor <b>${money0(jobLabor(j.id).c)}</b></span><span class="ks2">Receipts <b>${money0(rcptTotal(j.id))}</b></span>`) : tile('Your receipts', String(recs.length), recs.length ? money(recs.reduce((t, r) => t + (+r.amount || 0), 0)) : 'None yet');
   const cell = (v, tbd) => v ? `<span class="${tbd || /tbd|confirm/i.test(v) ? 'tbd' : ''}">${esc(v)}</span>` : '<span class="dash">—</span>';
   let lastArea = null;
   const rows = (j.scope || []).map((s, i) => { const head = s.area !== lastArea ? `<tr class="ga"><td colspan="${canEdit() ? 8 : 7}">${esc(s.area || 'General')}</td></tr>` : ''; lastArea = s.area;
@@ -1607,10 +1607,23 @@ function previewForm(b) {  // preview only: apply the change to the sample data 
    job totals and everyone's receipts only reach people with Can edit. */
 const CATS = ['Fuel', 'Materials', 'Food', 'Lodging', 'Equipment', 'Other'], CARDS = ['Gas card', 'General card'];
 const money = n => '$' + (+n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const CAT_COLOR = { Fuel: '#ec5b37', Materials: '#2f7be0', Food: '#eba312', Lodging: '#8b5cf6', Equipment: '#0ea5a5', Other: '#8a938c' };
+const CAT_COLOR = { Labor: '#5b6b8c', Fuel: '#ec5b37', Materials: '#2f7be0', Food: '#eba312', Lodging: '#8b5cf6', Equipment: '#0ea5a5', Other: '#8a938c' };
 const RCPT = I('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>', 18);
 const recsFor = id => (canEdit() ? S.data?.receipts : S.data?.myReceipts || []).filter(r => r.job === id).sort((a, b) => b.date.localeCompare(a.date) || b.row - a.row);
-const jobTotal = id => (S.data?.receipts || []).filter(r => r.job === id).reduce((t, r) => t + (+r.amount || 0), 0);
+const rcptTotal = id => (S.data?.receipts || []).filter(r => r.job === id).reduce((t, r) => t + (+r.amount || 0), 0);
+// Labor on a job: every hour line for it (overtime split across each person's whole week), at the rate saved on the line.
+let jlCache = null;
+function jobLabor(id) {
+  const all = S.data?.hours || [];
+  if (!jlCache || jlCache.src !== all || jlCache.n !== all.length || jlCache.burden !== rules().burden || jlCache.ot !== rules().ot) {
+    const split = otSplit(all), by = {};
+    for (const e of all) { const s = split.get(e); if (!s) continue; const J = by[e.job] ||= { h: 0, c: 0, ppl: {} }, c = costOf(e, s), h = s.reg + s.ot;
+      J.h += h; J.c += c; const P = J.ppl[e.who] ||= { h: 0, c: 0 }; P.h += h; P.c += c; }
+    jlCache = { src: all, n: all.length, burden: rules().burden, ot: rules().ot, by };
+  }
+  return jlCache.by[id] || { h: 0, c: 0, ppl: {} };
+}
+const jobTotal = id => rcptTotal(id) + jobLabor(id).c;
 function rcptForm(src) {  // src: a receipt to edit, or { job } to add
   const r = src.row ? src : null, job = src.job || mineOn(today())[0]?.job || '';
   S.form = { kind: 'rcpt', row: r?.row || null, expect: r ? { job: r.job, amount: r.amount, date: r.date } : null, del: false, busy: false, err: '',
@@ -1650,14 +1663,16 @@ function rcptRow(r, who) {
 function rcptSection(j) {
   const list = recsFor(j.id), add = `<button class="addl" data-act="radd">+ Add receipt</button>`;
   if (!canEdit()) return `<div class="sech"><div class="sec">Your receipts</div>${add}</div><div class="card rcl">${list.length ? list.map(r => rcptRow(r, false)).join('') : '<div class="empty">Got a gas or supply receipt for this job? Add it here.</div>'}</div>`;
-  const total = list.reduce((t, r) => t + (+r.amount || 0), 0), by = {};
+  const lab = jobLabor(j.id), total = list.reduce((t, r) => t + (+r.amount || 0), 0) + lab.c, by = { Labor: lab.c };
   list.forEach(r => { by[r.cat] = (by[r.cat] || 0) + (+r.amount || 0); });
-  const cats = CATS.filter(c => by[c]), shown = S.allRcpt === j.id ? list : list.slice(0, 6);
+  const cats = ['Labor', ...CATS].filter(c => by[c]), shown = S.allRcpt === j.id ? list : list.slice(0, 6);
+  const ppl = Object.entries(lab.ppl).sort((a, b) => b[1].c - a[1].c);
+  const labRows = lab.h ? `<div class="jlab"><div class="jlh"><b>Labor</b><span>${hrsL(lab.h)} · ${money(lab.c)}</span></div>${ppl.map(([n, p]) => `<div class="jlp"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(first(n))}</span><small>${hrsL(p.h)}</small><b>${money0(p.c)}</b></div>`).join('')}</div>` : '';
   return `<div class="sech"><div class="sec">Costs <span class="only">only you and editors see this</span></div>${add}</div>
-  <div class="card rcl">${list.length ? `<div class="ctot"><b>${money(total)}</b><span>${list.length} receipt${list.length > 1 ? 's' : ''}</span></div>
+  <div class="card rcl">${list.length || lab.h ? `<div class="ctot"><b>${money(total)}</b><span>${[lab.h ? 'labor' : '', list.length ? `${list.length} receipt${list.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' + ')}</span></div>
     <div class="cbar">${cats.map(c => `<i style="flex:${by[c]};background:${CAT_COLOR[c]}"></i>`).join('')}</div>
     <div class="clg">${cats.map(c => `<span><i style="background:${CAT_COLOR[c]}"></i>${c} <b>${money(by[c])}</b></span>`).join('')}</div>
-    ${shown.map(r => rcptRow(r, true)).join('')}${list.length > shown.length ? `<button class="lnk more" data-act="rall">Show all ${list.length}</button>` : ''}`
+    ${labRows}${shown.map(r => rcptRow(r, true)).join('')}${list.length > shown.length ? `<button class="lnk more" data-act="rall">Show all ${list.length}</button>` : ''}`
     : '<div class="empty">No receipts yet.</div>'}</div>`;
 }
 function previewRcpt(b) {  // preview only: same as the sheet script would do
