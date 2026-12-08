@@ -38,8 +38,8 @@ applyTheme(store.get('theme'));
 // ACCENT_DEF sets someone's starting color. Every brand green in the styles is swapped for the same shade in the new hue.
 const ACCENT_DEF = { 'Brock Castleberry': 'red' };
 const ACCENTS = { green: 'Green', red: 'Red' }, ACC_HUE = { red: 356 };
-// Brand greens in the styles (emerald) and the original shade each came from; other colors are made from the original so they keep their look.
-const BRAND = new Map(('101813:111714 edf3f0:eef2ee 1bd669:3fb27a 7ce4a7:9cc4a8 20e372:4fb576 1f7a45:3b5e4a 47e88a:5fd08e 14a550:2f8a57 117239:2f5442 0d1310:0e1210 f1f6f3:f3f5f2 ecf3ef:edf2ee e8f0eb:e9efea e3ece7:e4ebe6 dde9e2:dfe7e1 c8e9d6:d2dfd6 9ce7bb:b3d0bd 88e6af:a5c9b1 19944c:3f6e57 178946:3a6651 118943:2f6b45 186337:2f4c3c 126d38:2e5141 116634:2b4c3c 1f462f:2b3a30 128f46:277a4c 133d25:20302a 122c1d:1a241e 16231b:18211b 14221a:16201b 0e1511:0f1412 1fab59:4a8066 10542c:253f33 20b960:4f8a6c').split(' ').map(p => p.split(':')));
+// Brand greens in the styles (forest green) and the original shade each came from; other colors are made from the original so they keep their look.
+const BRAND = new Map(('101811:111714 edf3ee:eef2ee 3cb554:3fb27a 90d09d:9cc4a8 43c15d:4fb576 31693c:3b5e4a 64cb78:5fd08e 2e8b41:2f8a57 245f30:2f5442 0d130e:0e1210 f1f6f2:f3f5f2 ecf3ed:edf2ee e8f0e9:e9efea e3ece5:e4ebe6 dde9e0:dfe7e1 cee3d2:d2dfd6 aad9b4:b3d0bd 9ad4a6:a5c9b1 317c40:3f6e57 2d733b:3a6651 277436:2f6b45 265530:2f4c3c 245c2f:2e5141 21562c:2b4c3c 273f2b:2b3a30 287938:277a4c 1b3520:20302a 17271a:1a241e 162319:18211b 142217:16201b 0e150f:0f1412 3a904b:4a8066 1d4726:253f33 3d9c50:4f8a6c').split(' ').map(p => p.split(':')));
 const ACC_SEEN = []; let accNow = 'green';
 const accentOf = () => (ACCENTS[store.get('accent')] ? store.get('accent') : ACCENT_DEF[S.me] || 'green');
 function hueHex(hex, hue) {  // same lightness, new hue, a bit more color so it reads as red rather than brown
@@ -1348,7 +1348,7 @@ function settings() {
     <button class="btn go" data-act="refresh">Refresh schedule</button>
     <div class="sec">Appearance</div>
     <div class="seg2 seg3" role="group" aria-label="Appearance">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button data-theme-set="${v}" aria-pressed="${(store.get('theme') || 'auto') === v}">${l}</button>`).join('')}</div>
-    <div class="seg2" role="group" aria-label="App color" style="margin-top:8px">${Object.entries(ACCENTS).map(([v, l]) => `<button data-accent-set="${v}" aria-pressed="${accentOf() === v}"><i class="accsw" style="background:${v === 'green' ? '#1f7a45' : hueHex('#3b5e4a', ACC_HUE[v])}"></i>${l}</button>`).join('')}</div>
+    <div class="seg2" role="group" aria-label="App color" style="margin-top:8px">${Object.entries(ACCENTS).map(([v, l]) => `<button data-accent-set="${v}" aria-pressed="${accentOf() === v}"><i class="accsw" style="background:${v === 'green' ? '#31693c' : hueHex('#3b5e4a', ACC_HUE[v])}"></i>${l}</button>`).join('')}</div>
     <p class="empty" style="margin:6px 0 0;font-size:13px">Auto matches your ${desk() ? 'computer' : 'phone'}'s setting. This only changes ${desk() ? 'this computer' : 'this phone'}.</p>
     ${APP ? `<div class="sec">Home screen widgets</div>
     <p class="empty" style="margin:0 0 4px;font-size:14px">Your day and week on the home screen. Add them, pick when they flip to tomorrow, and turn weather on or off.</p>
