@@ -38,8 +38,8 @@ applyTheme(store.get('theme'));
 // ACCENT_DEF sets someone's starting color. Every brand green in the styles is swapped for the same shade in the new hue.
 const ACCENT_DEF = { 'Brock Castleberry': 'red' };
 const ACCENTS = { green: 'Green', red: 'Red' }, ACC_HUE = { red: 356 };
-const BRAND = new Set(('eef2ee 3fb27a 9cc4a8 4fb576 3b5e4a 111714 5fd08e 2f8a57 2f5442 0e1210 f3f5f2 edf2ee e9efea e4ebe6 dfe7e1 d2dfd6 b3d0bd a5c9b1 ' +
-  '3f6e57 3a6651 2f6b45 2f4c3c 2e5141 2b4c3c 2b3a30 277a4c 20302a 1a241e 18211b 16201b 0f1412').split(' '));
+// Brand greens in the styles (forest green) and the original shade each came from; other colors are made from the original so they keep their look.
+const BRAND = new Map(('101811:111714 edf3ee:eef2ee 3cb554:3fb27a 90d09d:9cc4a8 43c15d:4fb576 31693c:3b5e4a 64cb78:5fd08e 2e8b41:2f8a57 245f30:2f5442 0d130e:0e1210 f1f6f2:f3f5f2 ecf3ed:edf2ee e8f0e9:e9efea e3ece5:e4ebe6 dde9e0:dfe7e1 cee3d2:d2dfd6 aad9b4:b3d0bd 9ad4a6:a5c9b1 317c40:3f6e57 2d733b:3a6651 277436:2f6b45 265530:2f4c3c 245c2f:2e5141 21562c:2b4c3c 273f2b:2b3a30 287938:277a4c 1b3520:20302a 17271a:1a241e 162319:18211b 142217:16201b 0e150f:0f1412 3a904b:4a8066 1d4726:253f33 3d9c50:4f8a6c').split(' ').map(p => p.split(':')));
 const ACC_SEEN = []; let accNow = 'green';
 const accentOf = () => (ACCENTS[store.get('accent')] ? store.get('accent') : ACCENT_DEF[S.me] || 'green');
 function hueHex(hex, hue) {  // same lightness, new hue, a bit more color so it reads as red rather than brown
@@ -51,9 +51,9 @@ function hueHex(hex, hue) {  // same lightness, new hue, a bit more color so it 
   return '#' + [f(0), f(8), f(4)].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
 }
 function swapGreens(v, hue) {
-  return v.replace(/#[0-9a-f]{6}\b/gi, h => BRAND.has(h.slice(1).toLowerCase()) ? hueHex(h.toLowerCase(), hue) : h)
+  return v.replace(/#[0-9a-f]{6}\b/gi, h => BRAND.has(h.slice(1).toLowerCase()) ? hueHex('#' + BRAND.get(h.slice(1).toLowerCase()), hue) : h)
     .replace(/rgba?\((\d+),\s*(\d+),\s*(\d+)([^)]*)\)/g, (m, r, g, b, rest) => { const h = '#' + [r, g, b].map(x => (+x).toString(16).padStart(2, '0')).join('');
-      if (!BRAND.has(h.slice(1))) return m; const t = hueHex(h, hue), q = [1, 3, 5].map(i => parseInt(t.slice(i, i + 2), 16));
+      if (!BRAND.has(h.slice(1))) return m; const t = hueHex('#' + BRAND.get(h.slice(1)), hue), q = [1, 3, 5].map(i => parseInt(t.slice(i, i + 2), 16));
       return rest ? `rgba(${q.join(', ')}${rest})` : `rgb(${q.join(', ')})`; });
 }
 function applyAccent(a = accentOf()) {
@@ -412,7 +412,7 @@ function clockRow(r) {
       ${capw}${all.length > 1 ? dayRecap(all) : ''}<span class="cbtns"><button class="cbtn ghost" data-act="cswitch">Switch job</button><button class="cbtn${S.outArm ? ' arm' : ''}" data-clock="out|${open.job}">${S.outArm ? 'Tap to confirm' : 'Sign out'}</button></span></div>`; }
   if (done.length) {
     const h = done.reduce((t, e) => t + worked(e), 0), l = done.reduce((t, e) => t + (+e.lunch || 0), 0);
-    return `<div class="clk done">${CLOCK}<span><b>Signed out · ${hrsL(h)}</b><small>${time12(done[0].in)} – ${time12(done[done.length - 1].out)}${l ? ` · ${l} min unpaid lunch` : ''}</small></span>
+    return `<div class="clk done">${CLOCK}<span><b>Signed out · ${hrsL(h)}</b><small>${time12(done[0].in)} – ${time12(done[done.length - 1].out)}${l ? ` · ${l}m lunch` : ''}</small></span>
       ${full ? '' : `<button class="cbtn ghost" data-csign="${esc(def)}">Sign in again</button>`}${full ? capFull() : ''}${dayRecap(done)}</div>`;
   }
   if (full) return `<div class="clk cap">${WARN}<span><b>40 hrs reached this week</b><small>Overtime is off, so you can't sign in again until Monday. Talk to the office if you need more hours.</small></span></div>`;
@@ -1348,7 +1348,7 @@ function settings() {
     <button class="btn go" data-act="refresh">Refresh schedule</button>
     <div class="sec">Appearance</div>
     <div class="seg2 seg3" role="group" aria-label="Appearance">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button data-theme-set="${v}" aria-pressed="${(store.get('theme') || 'auto') === v}">${l}</button>`).join('')}</div>
-    <div class="seg2" role="group" aria-label="App color" style="margin-top:8px">${Object.entries(ACCENTS).map(([v, l]) => `<button data-accent-set="${v}" aria-pressed="${accentOf() === v}"><i class="accsw" style="background:${v === 'green' ? '#3b5e4a' : hueHex('#3b5e4a', ACC_HUE[v])}"></i>${l}</button>`).join('')}</div>
+    <div class="seg2" role="group" aria-label="App color" style="margin-top:8px">${Object.entries(ACCENTS).map(([v, l]) => `<button data-accent-set="${v}" aria-pressed="${accentOf() === v}"><i class="accsw" style="background:${v === 'green' ? '#31693c' : hueHex('#3b5e4a', ACC_HUE[v])}"></i>${l}</button>`).join('')}</div>
     <p class="empty" style="margin:6px 0 0;font-size:13px">Auto matches your ${desk() ? 'computer' : 'phone'}'s setting. This only changes ${desk() ? 'this computer' : 'this phone'}.</p>
     ${APP ? `<div class="sec">Home screen widgets</div>
     <p class="empty" style="margin:0 0 4px;font-size:14px">Your day and week on the home screen. Add them, pick when they flip to tomorrow, and turn weather on or off.</p>
@@ -1862,6 +1862,29 @@ function jobProgress(j) {
 const jdot = id => `<i class="sw" style="background:${jobColor(id)}"></i>`;
 
 /* ---------- render & events ---------- */
+/* ---------- the Add button: one button, pick what to add ---------- */
+const BRIEF = I('<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12.5h18"/>', 18);
+const SCHED = I('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3M8 17h6"/>', 18);
+const ADD_ITEMS = [
+  ['receipt', RCPT, 'Receipt', 'Gas, supplies, materials'],
+  ['job', BRIEF, 'Job', 'A new job and its address'],
+  ['sched', SCHED, 'Schedule', 'Crew on a job, or a day off'],
+  ['hours', CLOCK, 'Hours', 'Add worked hours for someone'],
+  ['pto', PLANE, 'Time off', 'PTO, or set a balance'],
+];
+function addMenu() {
+  showSheet(`<div class="ov" data-act="fclose"><div class="sheet ed addm" role="dialog" aria-modal="true" aria-labelledby="amH">
+    <div class="sh"><h2 id="amH">Add</h2><button class="done" data-act="fclose">Cancel</button></div>
+    <div class="card aml">${ADD_ITEMS.map(([k, ic, t, sub]) => `<button class="amr" data-act="addpick" data-pick="${k}"><i class="ami">${ic}</i><span><b>${t}</b><small>${sub}</small></span>${R}</button>`).join('')}</div>
+  </div></div>`);
+}
+function addPick(k) {
+  if (k === 'receipt') return rcptForm({ job: S.job || '' });
+  if (k === 'job') return jobForm(null);
+  if (k === 'sched') return editor({ date: S.tab === 'cal' ? S.sel : S.tab === 'week' && S.week > today() ? S.week : today() });
+  if (k === 'hours') { S.lsheet = null; return hoursForm(null); }
+  if (k === 'pto') return ptoAdmin();
+}
 /* ---------- motion: the header map drifts slower than the page, and cards rise into place as they scroll into view ---------- */
 const motionOK = matchMedia('(prefers-reduced-motion: no-preference)');
 /* Pop-up sheets slide up when they open and down when they close. Redrawing an open sheet (typing, toggles) doesn't replay it. */
@@ -1924,7 +1947,7 @@ function render(nav) {
   applyAccent();
   if (S.splashHold) { S.splashDirty = true; return; }  // no redraws while the opening animation plays
   render2(); const fab = canEdit() && S.me && (!S.job || (desk() && S.tab === 'jobs')) && ['today', 'week', 'cal', 'jobs', 'labor'].includes(S.tab) && !!S.data && !(desk() && S.tab === 'labor');
-  if (fab) $('#app').insertAdjacentHTML('beforeend', S.tab === 'labor' ? `<button class="fab" data-act="hadd">${PLUS}Add hours</button>` : S.tab === 'jobs' ? `<button class="fab" data-act="jnew">${PLUS}New job</button>` : `<button class="fab" data-act="edadd">${PLUS}Add</button>`);
+  if (fab) $('#app').insertAdjacentHTML('beforeend', `<button class="fab" data-act="addmenu" aria-haspopup="dialog">${PLUS}Add</button>`);
   const a = $('#app'); a.className = '';
   if (fab) a.classList.add('has-fab');
   if (nav && motionOK.matches) { void a.offsetWidth; a.classList.add('nv-' + nav); clearTimeout(navT); navT = setTimeout(() => { a.classList.remove('nv-' + nav); }, 420); }
@@ -2240,6 +2263,8 @@ document.addEventListener('click', e => {
   else if (act === 'mprev' || act === 'mnext' || act === 'mnow') {
     const f = fromKey(S.month); if (act === 'mnow') S.month = today().slice(0, 8) + '01'; else { f.setMonth(f.getMonth() + (act === 'mprev' ? -1 : 1)); S.month = keyOf(f); }
     S.sel = S.month.slice(0, 7) === today().slice(0, 7) ? today() : S.month; render(act === 'mprev' ? 'prev' : act === 'mnext' ? 'next' : 'tab'); }
+  else if (act === 'addmenu') addMenu();
+  else if (act === 'addpick') addPick(d.pick);
   else if (act === 'edadd') editor({ date: S.tab === 'cal' ? S.sel : S.tab === 'week' && S.week > today() ? S.week : today() });
   else if (act === 'edsave') edSave(false);
   else if (act === 'jedit') jobForm(jobById(S.job));
