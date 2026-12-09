@@ -243,17 +243,17 @@
     let others = r.crew.filter((n) => n !== S.me);
     return `<div class="card${small ? " sm" : " hero"}${!small && r.date === today() ? " live" : ""}${S.changed.has(r.date) ? " chg" : ""}" data-date="${r.date}" data-vt="${j.id}">
     <div class="kick">${label}${S.changed.has(r.date) ? '<strong class="ctag">Updated</strong>' : ""}<span class="time">${time12(r.start).replace(/ (AM|PM)$/, "<small>$1</small>")}</span></div>
-    <div class="jn">${jdot(j.id)}${esc(j.name)}</div>
+    <div class="jn">${jdot(j.id)}${esc(r.title || j.name)}</div>
     <div class="meta">${esc(j.gc ? "GC: " + j.gc : "")}</div>
     ${j.address ? `<div class="addr">${PIN}<span>${esc(j.address)}</span></div>` : ""}
     ${wxLine(j, r.date)}
     ${pwStrip(j)}
-    ${small ? "" : `<div class="btns">${j.address ? `<a class="btn go" href="${mapsUrl(j.address)}" target="_blank" rel="noopener">${NAV}Navigate</a>` : "<span></span>"}<button class="btn" data-job="${j.id}">${INFO}Job info</button></div>`}
+    ${small || NONJOB[j.id] || j.id === "NEW" ? "" : `<div class="btns">${j.address ? `<a class="btn go" href="${mapsUrl(j.address)}" target="_blank" rel="noopener">${NAV}Navigate</a>` : "<span></span>"}<button class="btn" data-job="${j.id}">${INFO}Job info</button></div>`}
     ${r.date === today() && r.crew.includes(S.me) ? clockRow(r) : ""}
     ${others.length ? `<div class="with">With ${crewChips(others)}</div>` : ""}
     ${r.notes ? `<div class="note">${WARN}<span>${esc(r.notes)}</span></div>` : ""}
     ${small ? `<div class="btns" style="grid-template-columns:1fr"><button class="btn" data-job="${j.id}">${INFO}Job info</button></div>` : ""}
-    ${r.date === today() && r.crew.includes(S.me) && !S.rpTop && mineOn(r.date)[0] === r ? rpDay(r.date) : ""}
+    ${r.date === today() && r.crew.includes(S.me) && !S.rpTop && r.job === (S.leadJob || mineOn(r.date)[0]?.job) ? rpDay(r.date) : ""}
   </div>`;
   }
   var CLIP = I('<path d="M9 4h6v3H9z"/><path d="M9 5.5H6.5v15h11v-15H15"/><path d="M9.5 12l2 2 3.5-4"/>', 18), ISSUES = ["Weather", "Waiting on GC", "Other trades in the way", "Site access", "Short on material", "Equipment", "Injury or near miss"], rpFor = (job, date) => (S.data?.reports || []).find((x) => x.job === job && x.date === date);
@@ -452,8 +452,8 @@
     return (m >= 60 ? Math.floor(m / 60) + "h " : "") + m % 60 + "m";
   };
   function clockRow(r) {
-    let first2 = mineOn(today()).find((x) => x.job);
-    if (r && first2 && first2.job !== r.job) return "";
+    let lead = S.leadJob || mineOn(today()).find((x) => x.job)?.job;
+    if (r && lead && lead !== r.job) return "";
     let def = r?.job || "", all = hoursAll().filter((e) => e.who === S.me && e.date === today()), open2 = all.find((e) => !e.out), done = all.filter((e) => e.out), capOn = !rules().ot, wkH = capOn ? weekSoFar(S.me) : 0, full = capOn && !open2 && wkH >= 39.99;
     if (open2) {
       let here = !def || open2.job === def, cap = capOn && capAt(open2), past = cap && nowHM() >= cap, capw = cap && mins(cap) - mins(nowHM()) <= 240 ? `<p class="capw">${WARN}<span>${past ? `<b>You've reached 40 hrs this week.</b> Overtime is off. You're signed out at ${time12(cap)}.` : `Overtime is off. At 40 hrs this week you'll be signed out automatically, at <b>${time12(cap)}</b>.`}</span></p>` : "";
@@ -1284,14 +1284,20 @@
     ${S.key ? "" : `<div class="lk">${LINK}<span>No link? Text Paul.</span></div>`}</div></div>`;
   }
   function todayScreen() {
-    let pinBtn = canEdit() ? `<button class="icb${S.data?.pinned?.text ? " on" : ""}" data-act="pinedit" aria-label="Pinned note for the crew" title="Pinned note for the crew">${PUSHPIN}</button>` : "", k = today(), mine = mineOn(k), all = rowsOn(k), off = all.find((r) => !r.job), next = null;
+    let pinBtn = canEdit() ? `<button class="icb${S.data?.pinned?.text ? " on" : ""}" data-act="pinedit" aria-label="Pinned note for the crew" title="Pinned note for the crew">${PUSHPIN}</button>` : "", k = today(), all = rowsOn(k), off = all.find((r) => !r.job), open2 = myOpen(), mine = mineOn(k);
+    if (open2 && open2.job) {
+      let at = mine.find((r) => r.job === open2.job);
+      mine = at ? [at, ...mine.filter((r) => r !== at)] : [{ date: k, job: open2.job, start: open2.in, crew: [S.me], notes: "", title: open2.job === "NEW" ? lineName(open2) : "", signed: !0 }];
+    }
+    S.leadJob = mine.find((r) => r.job)?.job || "";
+    let next = null;
     for (let i = 1; i <= 21 && !next; i++) {
       let d = addDays(k, i), m = mineOn(d);
       m.length && (next = { d, r: m });
     }
     let tmr = addDays(k, 1), tmrRows = mineOn(tmr), evening = (/* @__PURE__ */ new Date()).getHours() >= 15 && tmrRows.length;
     S.rpTop = !!evening;
-    let todayBlock = mine.length ? mine.map((r) => assignCard(r, "Today", !!evening)).join("") : (evening ? "" : rpDay()) + `<div class="card calm${evening ? " sm" : " hero"}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || "No work today") : "Not scheduled today"}</div><div class="empty">${off ? "" : canEdit() ? "Nothing on the schedule for you today." : "Nothing on the schedule for you. Check with Riley if that seems wrong."}</div>${evening ? "" : clockRow(null)}</div>`, tmrLabel = fmtDay(tmr, { weekday: "short", month: "short", day: "numeric" });
+    let todayBlock = mine.length ? mine.map((r) => assignCard(r, r.signed ? "Signed in" : "Today", !!evening)).join("") : (evening ? "" : rpDay()) + `<div class="card calm${evening ? " sm" : " hero"}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || "No work today") : "Not scheduled today"}</div><div class="empty">${off ? "" : canEdit() ? "Nothing on the schedule for you today." : "Nothing on the schedule for you. Check with Riley if that seems wrong."}</div>${evening ? "" : clockRow(null)}</div>`, tmrLabel = fmtDay(tmr, { weekday: "short", month: "short", day: "numeric" });
     $("#app").innerHTML = `<header class="band tall">${TOPO("today")}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="hi"><h1>Hi ${esc(first(S.me))}</h1><p>${fmtDay(k, { weekday: "long", month: "long", day: "numeric" })}</p>${DEMO ? '<span class="demo-pill">Demo \xB7 made-up company</span>' : updated()}</div></div></header>`;
     let colA = evening ? (myOpen() ? clockRow(null) : "") + rpDay() + tmrRows.map((r) => assignCard(r, "Tomorrow \xB7 " + tmrLabel, !1)).join("") : todayBlock, colB = (evening ? '<div class="sec">Earlier today</div>' + todayBlock : tmrRows.length ? `<div class="sec">Tomorrow \xB7 ${tmrLabel}</div>` + tmrRows.map((r) => assignCard(r, fmtDay(tmr, { weekday: "long" }), !0)).join("") : next ? `<div class="sec">Next up \xB7 ${fmtDay(next.d, { weekday: "short", month: "short", day: "numeric" })}</div>` + next.r.map((r) => assignCard(r, fmtDay(next.d, { weekday: "long" }), !0)).join("") : "") + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>` + pushCard() + ptoCard(), board = desk() && canEdit() ? crewsToday(all) : "";
@@ -1448,7 +1454,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612091736".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612092020".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
