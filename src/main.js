@@ -2385,6 +2385,7 @@ document.addEventListener('mouseover', e => {
 let GO = new URLSearchParams(location.search).get('go'), DAYQ = new URLSearchParams(location.search).get('day');
 // The Android app calls this when a widget day is tapped while the hub is already open.
 window.crewOpenDay = d => { DAYQ = d; goShortcut(); };
+window.crewGo = g => { GO = g; goShortcut(); };
 function goShortcut() {
   if (DAYQ && S.data && S.me && !S.splashHold) {  // a tap on a home screen widget day
     const d = DAYQ; DAYQ = null; history.replaceState(null, '', location.pathname + (S.key && !DEMO ? '?u=' + encodeURIComponent(S.key) : ''));
@@ -2396,6 +2397,13 @@ function goShortcut() {
   if (!GO || !S.data || !S.me || S.splashHold) return; const g = GO; GO = null;
   history.replaceState(null, '', location.pathname);
   if (g === 'receipt') return rcptForm({ job: '' });
+  if (g === 'clock') {  // the Sign in / Sign out button on the home screen widget
+    S.tab = 'today'; S.job = null; render('tab'); scrollTo(0, 0);
+    const open = myOpen();
+    if (open) { S.outArm = open.job; clearTimeout(S.outArmT); S.outArmT = setTimeout(() => { S.outArm = null; render(); }, 8000); return render(); }
+    if (!rules().ot && weekSoFar(S.me) >= 39.99) return;  // 40 hrs reached: Today says why
+    S.sf = null; return signSheet('in', (mineOn(today()).find(x => x.job) || {}).job || '');
+  }
   if (g === 'newjob' && canEdit()) { S.tab = 'jobs'; render('tab'); return jobForm(null); }
   if (['week', 'cal', 'jobs', 'today'].includes(g) || g === 'newjob') { S.tab = g === 'newjob' ? 'jobs' : g; S.job = null; render('tab'); }
 }
