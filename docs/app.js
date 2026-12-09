@@ -1410,7 +1410,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612090029".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612091457".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -2519,6 +2519,9 @@
   window.crewOpenDay = (d) => {
     DAYQ = d, goShortcut();
   };
+  window.crewGo = (g) => {
+    GO = g, goShortcut();
+  };
   function goShortcut() {
     if (DAYQ && S.data && S.me && !S.splashHold) {
       let d = DAYQ;
@@ -2529,6 +2532,13 @@
     if (!GO || !S.data || !S.me || S.splashHold) return;
     let g = GO;
     if (GO = null, history.replaceState(null, "", location.pathname), g === "receipt") return rcptForm({ job: "" });
+    if (g === "clock") {
+      S.tab = "today", S.job = null, render("tab"), scrollTo(0, 0);
+      let open2 = myOpen();
+      return open2 ? (S.outArm = open2.job, clearTimeout(S.outArmT), S.outArmT = setTimeout(() => {
+        S.outArm = null, render();
+      }, 8e3), render()) : !rules().ot && weekSoFar(S.me) >= 39.99 ? void 0 : (S.sf = null, signSheet("in", (mineOn(today()).find((x) => x.job) || {}).job || ""));
+    }
     if (g === "newjob" && canEdit())
       return S.tab = "jobs", render("tab"), jobForm(null);
     (["week", "cal", "jobs", "today"].includes(g) || g === "newjob") && (S.tab = g === "newjob" ? "jobs" : g, S.job = null, render("tab"));
