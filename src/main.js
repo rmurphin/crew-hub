@@ -196,6 +196,7 @@ function demoLabor(d) {
   }
   const now = new Date().getHours() * 60 + new Date().getMinutes();
   if (wd0 % 6 && now > 430 && now < 19 * 60) people.filter(p => p !== me).forEach((who, i) => add(t, who, i ? 'D-103' : 'D-101', 415 + i * 17, 0));
+  if (wd0 % 6 && now > 430) { add(t, me, 'D-101', 420, 690, '', false); add(t, me, 'D-103', 715, now > 19 * 60 ? 930 : 0); }  // two jobs today, the second one not scheduled
   const yd = addDays(t, -1) >= mondayOf(t) ? addDays(t, -1) : mondayOf(t);  // a job someone typed in because it isn't in the app yet
   out.push({ row: row++, date: yd, job: 'NEW', sub: 'Camas library', who: people[2], in: '07:00', out: '15:30', lunch: 30, type: 'Reg', rate: d.pay[people[2]], note: '', flag: '' },
     { row: row++, date: yd, job: 'NEW', sub: 'Camas library', who: people[3], in: '07:00', out: '15:30', lunch: 30, type: 'Reg', rate: d.pay[people[3]], note: '', flag: '' });
@@ -262,7 +263,7 @@ function assignCard(r, label, small) {
     ${others.length ? `<div class="with">With ${crewChips(others)}</div>` : ''}
     ${r.notes ? `<div class="note">${WARN}<span>${esc(r.notes)}</span></div>` : ''}
     ${small ? `<div class="btns" style="grid-template-columns:1fr"><button class="btn" data-job="${j.id}">${INFO}Job info</button></div>` : ''}
-    ${r.date === today() && r.crew.includes(S.me) && !S.rpTop ? rpRow(r) : ''}
+    ${r.date === today() && r.crew.includes(S.me) && !S.rpTop && mineOn(r.date)[0] === r ? rpDay(r.date) : ''}
   </div>`;
 }
 
@@ -270,24 +271,47 @@ function assignCard(r, label, small) {
 const CLIP = I('<path d="M9 4h6v3H9z"/><path d="M9 5.5H6.5v15h11v-15H15"/><path d="M9.5 12l2 2 3.5-4"/>', 18);
 const ISSUES = ['Weather', 'Waiting on GC', 'Other trades in the way', 'Site access', 'Short on material', 'Equipment', 'Injury or near miss'];
 const rpFor = (job, date) => (S.data?.reports || []).find(x => x.job === job && x.date === date);
+// Every job you were on that day: scheduled with you, or signed into (Drive time, Shop and Job not listed don't get reports).
+function myJobsOn(date) {
+  const ids = [...mineOn(date).map(r => r.job), ...hoursAll().filter(e => e.who === S.me && e.date === date).sort((a, b) => mins(a.in) - mins(b.in)).map(e => e.job)];
+  return [...new Set(ids)].filter(id => id && !NONJOB[id] && id !== 'NEW' && jobById(id));
+}
+// One report button for the whole day. With more than one job it covers all of them.
+function rpDay(date = today()) {
+  const jobs = myJobsOn(date); if (!jobs.length) return '';
+  if (jobs.length === 1) return rpRow({ job: jobs[0], date });
+  const sent = jobs.filter(j => rpFor(j, date)), late = new Date().getHours() >= 14, all = sent.length === jobs.length;
+  const names = jobs.map(j => jobById(j)?.name || j).join(', ');
+  return `<button class="rpr${all ? ' sent' : late ? ' due' : ''}" data-rpnew="${jobs[0]}|${date}">${CLIP}<span><b>${all ? 'Reports sent' : late ? 'Send today\'s report' : 'Daily report'} · ${jobs.length} jobs</b><small>${all ? esc(names) : sent.length ? `${sent.length} of ${jobs.length} sent · ${esc(names)}` : esc(names)}</small></span><em>${all ? 'Edit' : late ? 'Start' : 'Open'}</em></button>`;
+}
 function rpRow(r) {  // on today's card: send the report, or see who sent it
   const sent = rpFor(r.job, r.date), late = new Date().getHours() >= 14;
   if (sent) return `<button class="rpr sent" data-rpview="${r.job}|${r.date}">${CLIP}<span><b>Report sent</b><small>${esc(first(sent.by))} · ${new Date(sent.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</small></span><em>View</em></button>`;
   return `<button class="rpr${late ? ' due' : ''}" data-rpnew="${r.job}|${r.date}">${CLIP}<span><b>${late ? 'Send today\'s report' : 'Daily report'}</b><small>${late ? 'Before you leave the site' : 'Fill it out when you wrap up'}</small></span><em>${late ? 'Start' : 'Open'}</em></button>`;
 }
-function rpNew(job, date) {
-  const r = rowsOn(date).find(x => x.job === job) || { crew: [S.me] }, x = rpFor(job, date), j = jobById(job) || { scope: [] };
-  S.rp = { job, date, edit: !!x, crew: x ? [...x.crew] : [...r.crew], scope: {}, issues: x ? [...x.issues] : [], issueNote: x?.issueNote || '', notes: x?.notes || '', need: x?.need || '', busy: false, err: '' };
-  for (const p of x?.progress || []) { const i = (j.scope || []).findIndex(s => (s.scope || s.product) === p.scope && (!p.area || s.area === p.area)); if (i >= 0) S.rp.scope[i] = p.status; }
-  drawRp();
+function rpState(job, date) {
+  const r = rowsOn(date).find(x => x.job === job), x = rpFor(job, date), j = jobById(job) || { scope: [] };
+  const signed = hoursAll().filter(e => e.job === job && e.date === date).map(e => e.who);
+  const st = { job, date, edit: !!x, crew: x ? [...x.crew] : [...new Set([...(r?.crew || []), ...signed, S.me])], scope: {}, issues: x ? [...x.issues] : [], issueNote: x?.issueNote || '', notes: x?.notes || '', need: x?.need || '', busy: false, err: '' };
+  for (const p of x?.progress || []) { const i = (j.scope || []).findIndex(s => (s.scope || s.product) === p.scope && (!p.area || s.area === p.area)); if (i >= 0) st.scope[i] = p.status; }
+  return st;
 }
+// The report covers every job you were on that day; each job is its own tab and is saved as its own report.
+function rpNew(job, date) {
+  const mine = myJobsOn(date), jobs = mine.includes(job) ? mine : [job];
+  S.rpd = { date, jobs, by: Object.fromEntries(jobs.map(j => [j, rpState(j, date)])), cur: job };
+  S.rp = S.rpd.by[job]; drawRp();
+}
+const rpFilled = st => !!(st.notes.trim() || Object.keys(st.scope).length);
 function drawRp() {
   const v = S.rp, j = jobById(v.job) || { scope: [] }, w = wxFor(j, v.date), crew = S.data?.crew || [];
   const lines = (j.scope || []).map((s, i) => ({ ...s, i })), areas = [];
   for (const s of lines) { const g = areas[areas.length - 1]; if (g && g.area === s.area) g.items.push(s); else areas.push({ area: s.area, items: [s] }); }
   const st = (i, val, l) => `<button data-rpst="${i}|${val}" aria-pressed="${(v.scope[i] || '') === val}">${l}</button>`;
   showSheet(`<div class="ov" data-act="rpclose"><div class="sheet ed rp" role="dialog" aria-modal="true" aria-labelledby="rpH">
-    <div class="sh"><h2 id="rpH">${v.edit ? 'Edit daily report' : 'Daily report'}</h2><button class="done" data-act="rpclose">Cancel</button></div>
+    <div class="sh"><h2 id="rpH">${v.edit && S.rpd.jobs.length < 2 ? 'Edit daily report' : 'Daily report'}</h2><button class="done" data-act="rpclose">Cancel</button></div>
+    ${S.rpd.jobs.length > 1 ? `<p class="hint rph">You were on ${S.rpd.jobs.length} jobs ${v.date === today() ? 'today' : 'that day'}. Fill in each one. Send covers all of them.</p><div class="rptabs" role="tablist">${S.rpd.jobs.map(id => { const st = S.rpd.by[id];
+      return `<button role="tab" data-rptab="${id}" aria-selected="${id === v.job}">${jdot(id)}<span>${esc(jobById(id)?.name || id)}</span>${rpFilled(st) ? '<i class="rpok">✓</i>' : ''}</button>`; }).join('')}</div>` : ''}
     <div class="rpj">${jdot(j.id)}<span><b>${esc(j.name || v.job)}</b><small>${fmtDay(v.date, { weekday: 'long', month: 'short', day: 'numeric' })}${w ? ` · ${w.hi}°/${w.lo}° · ${w.pop}% rain` : ''}</small></span></div>
     <div class="fl">Crew on site<div class="pick">${crew.map(c => `<button data-rpcrew="${esc(c.name)}" aria-pressed="${v.crew.includes(c.name)}">${esc(first(c.name))}</button>`).join('')}</div></div>
     ${areas.length ? `<div class="fl">Where you're at<div class="rps">${areas.map(g => `<div class="rpa">${esc(g.area)}</div>${g.items.map(s => `<div class="rpl"><span>${esc(s.scope || s.product)}${s.scope && s.product ? `<small>${esc(String(s.product).replace(/\s*\(.*?\)\s*/g, ' ').trim())}</small>` : ''}</span><span class="seg3">${st(s.i, '', 'Not yet')}${st(s.i, 'prog', 'Started')}${st(s.i, 'done', 'Done')}</span></div>`).join('')}`).join('')}</div></div>` : ''}
@@ -296,29 +320,37 @@ function drawRp() {
     ${v.issues.length ? `<label class="fl">What happened<textarea data-rpf="issueNote" rows="2" placeholder="${v.issues.some(x => x.startsWith('Injury')) ? 'Who, what happened, and if anyone needs to follow up' : 'How long, and what it held up'}">${esc(v.issueNote)}</textarea></label>` : ''}
     <label class="fl">Need for tomorrow<textarea data-rpf="need" rows="2" placeholder="Materials, tools, a lift, more hands">${esc(v.need)}</textarea></label>
     ${v.err ? `<p class="ferr" role="alert">${esc(v.err)}</p>` : ''}
-    <div class="btns one"><button class="btn go" data-act="rpsend"${v.busy ? ' disabled' : ''}>${v.busy ? 'Sending…' : v.edit ? 'Save changes' : 'Send report'}</button></div>
+    <div class="btns one"><button class="btn go" data-act="rpsend"${v.busy ? ' disabled' : ''}>${v.busy ? 'Sending…' : S.rpd.jobs.length > 1 ? `Send ${S.rpd.jobs.length} reports` : v.edit ? 'Save changes' : 'Send report'}</button></div>
     <p class="empty" style="margin:2px 0 0;font-size:13px;text-align:center">Shows on the job page for Riley, Paul and the crew.</p>
   </div></div>`);
 }
 async function rpSend() {
-  const v = S.rp;
-  if (!v.notes.trim() && !Object.keys(v.scope).length) { v.err = 'Mark where you\'re at or write what got done.'; return drawRp(); }
-  if (!v.crew.length) { v.err = 'Tick who was on site.'; return drawRp(); }
-  v.busy = true; v.err = ''; drawRp();
-  const j = jobById(v.job) || { scope: [] };
-  const rep = { job: v.job, date: v.date, by: S.me, at: new Date().toISOString(), crew: v.crew, notes: v.notes.trim(), need: v.need.trim(), issues: v.issues, issueNote: v.issueNote.trim(),
-    progress: Object.entries(v.scope).filter(([, s]) => s).map(([i, s]) => ({ area: j.scope[i]?.area || '', scope: j.scope[i]?.scope || j.scope[i]?.product, status: s })) };
-  const was = rpFor(v.job, v.date); if (was) { rep.by = was.by; }
+  const D = S.rpd;
+  for (const id of D.jobs) { const st = D.by[id], nm = D.jobs.length > 1 ? ` for ${jobById(id)?.name || id}` : '';
+    const err = !rpFilled(st) ? `Mark where you're at or write what got done${nm}.` : !st.crew.length ? `Tick who was on site${nm}.` : '';
+    if (err) { S.rp = st; D.cur = id; st.err = err; return drawRp(); } }
+  const v = S.rp; v.busy = true; v.err = ''; drawRp();
+  const done = [];
   try {
-    if (__PREVIEW__ || DEMO) S.data.reports = [...(S.data.reports || []).filter(x => !(x.job === v.job && x.date === v.date)), rep];
-    else {
-      const res = await fetch(DATA_URL, { method: 'POST', body: JSON.stringify({ u: S.key, action: 'report', item: rep }) }).then(r => r.json());
-      if (!res.ok) throw new Error(res.error || 'Could not send.');
+    for (const id of D.jobs) {
+      const st = D.by[id], j = jobById(id) || { scope: [] };
+      const rep = { job: id, date: st.date, by: S.me, at: new Date().toISOString(), crew: st.crew, notes: st.notes.trim(), need: st.need.trim(), issues: st.issues, issueNote: st.issueNote.trim(),
+        progress: Object.entries(st.scope).filter(([, s]) => s).map(([i, s]) => ({ area: j.scope[i]?.area || '', scope: j.scope[i]?.scope || j.scope[i]?.product, status: s })) };
+      const was = rpFor(id, st.date); if (was) { rep.by = was.by; }
+      if (__PREVIEW__ || DEMO) S.data.reports = [...(S.data.reports || []).filter(x => !(x.job === id && x.date === st.date)), rep];
+      else {
+        const res = await fetch(DATA_URL, { method: 'POST', body: JSON.stringify({ u: S.key, action: 'report', item: rep }) }).then(r => r.json());
+        if (!res.ok) throw new Error((D.jobs.length > 1 ? (jobById(id)?.name || id) + ': ' : '') + (res.error || 'Could not send.'));
+      }
+      done.push(id);
     }
-    const edit = v.edit; S.rp = null; closeSheet();
+    const edit = D.jobs.every(id => D.by[id].edit), n = D.jobs.length; S.rp = null; S.rpd = null; closeSheet();
     if (__PREVIEW__ || DEMO) render(); else await load();
-    toast(edit ? 'Report updated.' : 'Report sent. Thanks.');
-  } catch (e) { v.busy = false; v.err = S.offline || !navigator.onLine ? 'No signal. Nothing was sent. Try again when you have service, your answers are still here.' : e.message; drawRp(); }
+    toast(edit ? (n > 1 ? 'Reports updated.' : 'Report updated.') : n > 1 ? `${n} reports sent. Thanks.` : 'Report sent. Thanks.');
+  } catch (e) {
+    D.jobs = D.jobs.filter(id => !done.includes(id)); if (!D.jobs.includes(D.cur)) { D.cur = D.jobs[0]; S.rp = D.by[D.cur]; }
+    S.rp.busy = false; v.busy = false; S.rp.err = (S.offline || !navigator.onLine ? 'No signal. Nothing was sent. Try again when you have service, your answers are still here.' : e.message) + (done.length ? ` (${done.length} sent already)` : ''); drawRp();
+  }
 }
 function rpView(job, date) {
   const x = rpFor(job, date), j = jobById(job) || {};
@@ -1181,12 +1213,12 @@ function todayScreen() {
   for (let i = 1; i <= 21 && !next; i++) { const d = addDays(k, i), m = mineOn(d); if (m.length) next = { d, r: m }; }
   const tmr = addDays(k, 1), tmrRows = mineOn(tmr), evening = new Date().getHours() >= 15 && tmrRows.length;
   S.rpTop = !!evening;
-  const todayBlock = mine.length ? mine.map(r => assignCard(r, 'Today', !!evening)).join('') : `<div class="card calm${evening ? ' sm' : ' hero'}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || 'No work today') : 'Not scheduled today'}</div><div class="empty">${off ? '' : canEdit() ? 'Nothing on the schedule for you today.' : 'Nothing on the schedule for you. Check with Riley if that seems wrong.'}</div>${evening ? '' : clockRow(null)}</div>`;
+  const todayBlock = mine.length ? mine.map(r => assignCard(r, 'Today', !!evening)).join('') : (evening ? '' : rpDay()) + `<div class="card calm${evening ? ' sm' : ' hero'}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || 'No work today') : 'Not scheduled today'}</div><div class="empty">${off ? '' : canEdit() ? 'Nothing on the schedule for you today.' : 'Nothing on the schedule for you. Check with Riley if that seems wrong.'}</div>${evening ? '' : clockRow(null)}</div>`;
   const tmrLabel = fmtDay(tmr, { weekday: 'short', month: 'short', day: 'numeric' });
   $('#app').innerHTML = `<header class="band tall">${TOPO('today')}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="hi"><h1>Hi ${esc(first(S.me))}</h1><p>${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}</p>${DEMO ? '<span class="demo-pill">Demo · made-up company</span>' : updated()}</div></div></header>`;
   // After 3 PM the day flips to tomorrow, so today's report prompt moves to the top.
-  const colA = evening ? (myOpen() ? clockRow(null) : '') + mine.map(r => rpRow(r)).join('') + tmrRows.map(r => assignCard(r, 'Tomorrow · ' + tmrLabel, false)).join('') : todayBlock;
+  const colA = evening ? (myOpen() ? clockRow(null) : '') + rpDay() + tmrRows.map(r => assignCard(r, 'Tomorrow · ' + tmrLabel, false)).join('') : todayBlock;
   const colB = (evening ? `<div class="sec">Earlier today</div>` + todayBlock
       : tmrRows.length ? `<div class="sec">Tomorrow · ${tmrLabel}</div>` + tmrRows.map(r => assignCard(r, fmtDay(tmr, { weekday: 'long' }), true)).join('')
       : next ? `<div class="sec">Next up · ${fmtDay(next.d, { weekday: 'short', month: 'short', day: 'numeric' })}</div>` + next.r.map(r => assignCard(r, fmtDay(next.d, { weekday: 'long' }), true)).join('') : '')
@@ -1255,7 +1287,7 @@ function jobsScreen() { $('#app').innerHTML = jobsHTML(); }
 function jobsHTML(listOnly) {
   const { on, up } = jobLists();
   const row = j => `<button class="jl${desk() && j.id === S.job ? ' sel' : ''}" data-job="${j.id}"><div class="n">${jdot(j.id)}${esc(j.name)}<span class="jid">${esc(j.id)}</span>${pwPill(j)}</div>
-    <div class="m"><span>${esc([j.gc, city(j.address)].filter(Boolean).join(' · '))}${j.start && j.status !== 'In Progress' && j.start >= today() ? ' · starts ' + fmtDay(j.start, { month: 'short', day: 'numeric', year: j.start.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' }) : ''}</span>${canEdit() && jobTotal(j.id) ? `<b class="jt2" title="Receipts">${money0(jobTotal(j.id))}</b>` : ''}</div></button>`;
+    <div class="m"><span>${esc([j.gc, city(j.address)].filter(Boolean).join(' · '))}${j.start && j.status !== 'In Progress' && j.start >= today() ? ' · starts ' + fmtDay(j.start, { month: 'short', day: 'numeric', year: j.start.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' }) : ''}</span>${canEdit() && jobTotal(j.id) ? `<b class="jt2" title="Labor and receipts">${money0(jobTotal(j.id))}</b>` : ''}</div></button>`;
   const list = `${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join('')}` : ''}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join('')}` : ''}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ''}`;
   if (listOnly) return list;
   return `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
@@ -1289,7 +1321,7 @@ function deskPane(j) {
   const nr = sched.find(r => r.date >= k), crewT = nr ? tile(nr.date === k ? 'Crew today' : 'Next crew', `<span class="kav">${nr.crew.map(n => `<i class="av" style="background:${avColor(n)}" title="${esc(n)}">${esc(first(n)[0] || '')}</i>`).join('')}</span>`, `${esc(nr.crew.map(first).join(', '))} · ${nr.date === k ? time12(nr.start) : f(nr.date)}`)
     : tile('Crew', '—', 'No one scheduled');
   const w = j.geo ? wxFor(j, k) : null, wxT = w ? tile('Weather today', `${wxIcon(w.code, 22)} ${w.hi}° <small>${w.lo}°</small>`, `${w.pop}% chance of rain`) : tile('Weather', '—', j.geo ? 'Loading' : 'No location yet');
-  const recs = recsFor(j.id), cost = canEdit() ? tile('Costs so far', money(recs.reduce((t, r) => t + (+r.amount || 0), 0)), `${recs.length} receipt${recs.length === 1 ? '' : 's'}`) : tile('Your receipts', String(recs.length), recs.length ? money(recs.reduce((t, r) => t + (+r.amount || 0), 0)) : 'None yet');
+  const recs = recsFor(j.id), cost = canEdit() ? tile('Costs so far', money(jobTotal(j.id)), `<span class="ks2">Labor <b>${money0(jobLabor(j.id).c)}</b></span><span class="ks2">Receipts <b>${money0(rcptTotal(j.id))}</b></span>`) : tile('Your receipts', String(recs.length), recs.length ? money(recs.reduce((t, r) => t + (+r.amount || 0), 0)) : 'None yet');
   const cell = (v, tbd) => v ? `<span class="${tbd || /tbd|confirm/i.test(v) ? 'tbd' : ''}">${esc(v)}</span>` : '<span class="dash">—</span>';
   let lastArea = null;
   const rows = (j.scope || []).map((s, i) => { const head = s.area !== lastArea ? `<tr class="ga"><td colspan="${canEdit() ? 8 : 7}">${esc(s.area || 'General')}</td></tr>` : ''; lastArea = s.area;
@@ -1607,10 +1639,23 @@ function previewForm(b) {  // preview only: apply the change to the sample data 
    job totals and everyone's receipts only reach people with Can edit. */
 const CATS = ['Fuel', 'Materials', 'Food', 'Lodging', 'Equipment', 'Other'], CARDS = ['Gas card', 'General card'];
 const money = n => '$' + (+n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const CAT_COLOR = { Fuel: '#ec5b37', Materials: '#2f7be0', Food: '#eba312', Lodging: '#8b5cf6', Equipment: '#0ea5a5', Other: '#8a938c' };
+const CAT_COLOR = { Labor: '#5b6b8c', Fuel: '#ec5b37', Materials: '#2f7be0', Food: '#eba312', Lodging: '#8b5cf6', Equipment: '#0ea5a5', Other: '#8a938c' };
 const RCPT = I('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>', 18);
 const recsFor = id => (canEdit() ? S.data?.receipts : S.data?.myReceipts || []).filter(r => r.job === id).sort((a, b) => b.date.localeCompare(a.date) || b.row - a.row);
-const jobTotal = id => (S.data?.receipts || []).filter(r => r.job === id).reduce((t, r) => t + (+r.amount || 0), 0);
+const rcptTotal = id => (S.data?.receipts || []).filter(r => r.job === id).reduce((t, r) => t + (+r.amount || 0), 0);
+// Labor on a job: every hour line for it (overtime split across each person's whole week), at the rate saved on the line.
+let jlCache = null;
+function jobLabor(id) {
+  const all = S.data?.hours || [];
+  if (!jlCache || jlCache.src !== all || jlCache.n !== all.length || jlCache.burden !== rules().burden || jlCache.ot !== rules().ot) {
+    const split = otSplit(all), by = {};
+    for (const e of all) { const s = split.get(e); if (!s) continue; const J = by[e.job] ||= { h: 0, c: 0, ppl: {} }, c = costOf(e, s), h = s.reg + s.ot;
+      J.h += h; J.c += c; const P = J.ppl[e.who] ||= { h: 0, c: 0 }; P.h += h; P.c += c; }
+    jlCache = { src: all, n: all.length, burden: rules().burden, ot: rules().ot, by };
+  }
+  return jlCache.by[id] || { h: 0, c: 0, ppl: {} };
+}
+const jobTotal = id => rcptTotal(id) + jobLabor(id).c;
 function rcptForm(src) {  // src: a receipt to edit, or { job } to add
   const r = src.row ? src : null, job = src.job || mineOn(today())[0]?.job || '';
   S.form = { kind: 'rcpt', row: r?.row || null, expect: r ? { job: r.job, amount: r.amount, date: r.date } : null, del: false, busy: false, err: '',
@@ -1650,14 +1695,16 @@ function rcptRow(r, who) {
 function rcptSection(j) {
   const list = recsFor(j.id), add = `<button class="addl" data-act="radd">+ Add receipt</button>`;
   if (!canEdit()) return `<div class="sech"><div class="sec">Your receipts</div>${add}</div><div class="card rcl">${list.length ? list.map(r => rcptRow(r, false)).join('') : '<div class="empty">Got a gas or supply receipt for this job? Add it here.</div>'}</div>`;
-  const total = list.reduce((t, r) => t + (+r.amount || 0), 0), by = {};
+  const lab = jobLabor(j.id), total = list.reduce((t, r) => t + (+r.amount || 0), 0) + lab.c, by = { Labor: lab.c };
   list.forEach(r => { by[r.cat] = (by[r.cat] || 0) + (+r.amount || 0); });
-  const cats = CATS.filter(c => by[c]), shown = S.allRcpt === j.id ? list : list.slice(0, 6);
+  const cats = ['Labor', ...CATS].filter(c => by[c]), shown = S.allRcpt === j.id ? list : list.slice(0, 6);
+  const ppl = Object.entries(lab.ppl).sort((a, b) => b[1].c - a[1].c);
+  const labRows = lab.h ? `<div class="jlab"><div class="jlh"><b>Labor</b><span>${hrsL(lab.h)} · ${money(lab.c)}</span></div>${ppl.map(([n, p]) => `<div class="jlp"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(first(n))}</span><small>${hrsL(p.h)}</small><b>${money0(p.c)}</b></div>`).join('')}</div>` : '';
   return `<div class="sech"><div class="sec">Costs <span class="only">only you and editors see this</span></div>${add}</div>
-  <div class="card rcl">${list.length ? `<div class="ctot"><b>${money(total)}</b><span>${list.length} receipt${list.length > 1 ? 's' : ''}</span></div>
+  <div class="card rcl">${list.length || lab.h ? `<div class="ctot"><b>${money(total)}</b><span>${[lab.h ? 'labor' : '', list.length ? `${list.length} receipt${list.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' + ')}</span></div>
     <div class="cbar">${cats.map(c => `<i style="flex:${by[c]};background:${CAT_COLOR[c]}"></i>`).join('')}</div>
     <div class="clg">${cats.map(c => `<span><i style="background:${CAT_COLOR[c]}"></i>${c} <b>${money(by[c])}</b></span>`).join('')}</div>
-    ${shown.map(r => rcptRow(r, true)).join('')}${list.length > shown.length ? `<button class="lnk more" data-act="rall">Show all ${list.length}</button>` : ''}`
+    ${labRows}${shown.map(r => rcptRow(r, true)).join('')}${list.length > shown.length ? `<button class="lnk more" data-act="rall">Show all ${list.length}</button>` : ''}`
     : '<div class="empty">No receipts yet.</div>'}</div>`;
 }
 function previewRcpt(b) {  // preview only: same as the sheet script would do
@@ -2463,7 +2510,8 @@ document.addEventListener('click', e => {
   if (S.rp && d.rpcrew) { S.rp.err = ''; const c = S.rp.crew, n = d.rpcrew; S.rp.crew = c.includes(n) ? c.filter(x => x !== n) : [...c, n]; return drawRp(); }
   if (S.rp && d.rpst) { S.rp.err = ''; const [i, s] = d.rpst.split('|'); S.rp.scope[i] = s; if (!s) delete S.rp.scope[i]; return drawRp(); }
   if (S.rp && d.rpiss) { S.rp.err = ''; const c = S.rp.issues, n = d.rpiss; S.rp.issues = c.includes(n) ? c.filter(x => x !== n) : [...c, n]; return drawRp(); }
-  if (d.act === 'rpclose') { S.rp = null; return closeSheet(); }
+  if (d.act === 'rpclose') { S.rp = null; S.rpd = null; return closeSheet(); }
+  if (S.rpd && d.rptab) { S.rpd.cur = d.rptab; S.rp = S.rpd.by[d.rptab]; S.rp.err = ''; drawRp(); $('#sheet .sheet')?.scrollTo(0, 0); return; }
   if (d.act === 'rpsend') return rpSend();
   if (d.act === 'pinedit') { S.pinDraft = null; return pinEditor(); }
   if (d.act === 'pinclose') { S.pinDraft = null; return closeSheet(); }

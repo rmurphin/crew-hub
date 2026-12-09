@@ -1310,6 +1310,19 @@ html:not(.desk) .tabbar::after{content:"";position:absolute;left:-12px;right:-12
 @media(prefers-color-scheme:dark){.val em.bad{color:#ff8a80}.vdue em.warn{color:#f0c46a}.vdue em.bad{color:#ff8a80}}
 .rc.vh .rcm b{display:flex;align-items:center;gap:6px}.rc.vh .rcm b svg{width:15px;height:15px;color:var(--green2);flex:none}
 .fl+small.fh.vlast,.f2+small.fh.vlast{display:block;margin:-6px 2px 10px;font-size:12.5px;color:var(--mute);font-weight:550}
+/* job costs: labor block above the receipts */
+.jlab{margin:12px 0 4px;padding:10px 12px;border-radius:14px;background:var(--soft)}
+.jlh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:4px}.jlh b{font-size:15px;font-weight:780}.jlh span{font-size:13.5px;color:var(--mute);font-weight:650;font-variant-numeric:tabular-nums}
+.jlp{display:grid;grid-template-columns:26px 1fr auto auto;align-items:center;gap:8px;min-height:34px;font-size:14px;font-weight:650}
+.jlp .av{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;color:#fff;font-style:normal;font-weight:800;font-size:12px}.jlp small{color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}.jlp b{min-width:58px;text-align:right;font-variant-numeric:tabular-nums}
+.kpi .ks:has(.ks2){white-space:normal;overflow:visible}.ks2{display:block}.ks2 b{font-weight:700;color:var(--ink)}
+/* daily report: one tab per job when you were on more than one */
+.rph{flex:none;margin:0 0 10px}
+.rptabs{flex:none;min-height:50px;display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;padding:2px}
+.rptabs button{flex:0 1 auto;display:flex;align-items:center;gap:8px;max-width:100%;min-height:44px;padding:0 14px;border:0;border-radius:14px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font:inherit;font-size:14.5px;font-weight:700}
+.rptabs button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rptabs button[aria-selected=true]{background:var(--tint);box-shadow:inset 0 0 0 1.5px var(--green2)}
+.rpok{flex:none;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--green2);color:var(--card);font-style:normal;font-size:11px;font-weight:900}
 </style>
 </head>
 <body>

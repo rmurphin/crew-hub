@@ -199,7 +199,7 @@
         }
     }
     let now = (/* @__PURE__ */ new Date()).getHours() * 60 + (/* @__PURE__ */ new Date()).getMinutes();
-    wd0 % 6 && now > 430 && now < 19 * 60 && people.filter((p) => p !== me).forEach((who, i) => add(t, who, i ? "D-103" : "D-101", 415 + i * 17, 0));
+    wd0 % 6 && now > 430 && now < 19 * 60 && people.filter((p) => p !== me).forEach((who, i) => add(t, who, i ? "D-103" : "D-101", 415 + i * 17, 0)), wd0 % 6 && now > 430 && (add(t, me, "D-101", 420, 690, "", !1), add(t, me, "D-103", 715, now > 19 * 60 ? 930 : 0));
     let yd = addDays(t, -1) >= mondayOf(t) ? addDays(t, -1) : mondayOf(t);
     out.push(
       { row: row++, date: yd, job: "NEW", sub: "Camas library", who: people[2], in: "07:00", out: "15:30", lunch: 30, type: "Reg", rate: d.pay[people[2]], note: "", flag: "" },
@@ -253,23 +253,38 @@
     ${others.length ? `<div class="with">With ${crewChips(others)}</div>` : ""}
     ${r.notes ? `<div class="note">${WARN}<span>${esc(r.notes)}</span></div>` : ""}
     ${small ? `<div class="btns" style="grid-template-columns:1fr"><button class="btn" data-job="${j.id}">${INFO}Job info</button></div>` : ""}
-    ${r.date === today() && r.crew.includes(S.me) && !S.rpTop ? rpRow(r) : ""}
+    ${r.date === today() && r.crew.includes(S.me) && !S.rpTop && mineOn(r.date)[0] === r ? rpDay(r.date) : ""}
   </div>`;
   }
   var CLIP = I('<path d="M9 4h6v3H9z"/><path d="M9 5.5H6.5v15h11v-15H15"/><path d="M9.5 12l2 2 3.5-4"/>', 18), ISSUES = ["Weather", "Waiting on GC", "Other trades in the way", "Site access", "Short on material", "Equipment", "Injury or near miss"], rpFor = (job, date) => (S.data?.reports || []).find((x) => x.job === job && x.date === date);
+  function myJobsOn(date) {
+    let ids = [...mineOn(date).map((r) => r.job), ...hoursAll().filter((e) => e.who === S.me && e.date === date).sort((a, b) => mins(a.in) - mins(b.in)).map((e) => e.job)];
+    return [...new Set(ids)].filter((id) => id && !NONJOB[id] && id !== "NEW" && jobById(id));
+  }
+  function rpDay(date = today()) {
+    let jobs = myJobsOn(date);
+    if (!jobs.length) return "";
+    if (jobs.length === 1) return rpRow({ job: jobs[0], date });
+    let sent = jobs.filter((j) => rpFor(j, date)), late = (/* @__PURE__ */ new Date()).getHours() >= 14, all = sent.length === jobs.length, names = jobs.map((j) => jobById(j)?.name || j).join(", ");
+    return `<button class="rpr${all ? " sent" : late ? " due" : ""}" data-rpnew="${jobs[0]}|${date}">${CLIP}<span><b>${all ? "Reports sent" : late ? "Send today's report" : "Daily report"} \xB7 ${jobs.length} jobs</b><small>${all ? esc(names) : sent.length ? `${sent.length} of ${jobs.length} sent \xB7 ${esc(names)}` : esc(names)}</small></span><em>${all ? "Edit" : late ? "Start" : "Open"}</em></button>`;
+  }
   function rpRow(r) {
     let sent = rpFor(r.job, r.date), late = (/* @__PURE__ */ new Date()).getHours() >= 14;
     return sent ? `<button class="rpr sent" data-rpview="${r.job}|${r.date}">${CLIP}<span><b>Report sent</b><small>${esc(first(sent.by))} \xB7 ${new Date(sent.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</small></span><em>View</em></button>` : `<button class="rpr${late ? " due" : ""}" data-rpnew="${r.job}|${r.date}">${CLIP}<span><b>${late ? "Send today's report" : "Daily report"}</b><small>${late ? "Before you leave the site" : "Fill it out when you wrap up"}</small></span><em>${late ? "Start" : "Open"}</em></button>`;
   }
-  function rpNew(job, date) {
-    let r = rowsOn(date).find((x2) => x2.job === job) || { crew: [S.me] }, x = rpFor(job, date), j = jobById(job) || { scope: [] };
-    S.rp = { job, date, edit: !!x, crew: x ? [...x.crew] : [...r.crew], scope: {}, issues: x ? [...x.issues] : [], issueNote: x?.issueNote || "", notes: x?.notes || "", need: x?.need || "", busy: !1, err: "" };
+  function rpState(job, date) {
+    let r = rowsOn(date).find((x2) => x2.job === job), x = rpFor(job, date), j = jobById(job) || { scope: [] }, signed = hoursAll().filter((e) => e.job === job && e.date === date).map((e) => e.who), st = { job, date, edit: !!x, crew: x ? [...x.crew] : [.../* @__PURE__ */ new Set([...r?.crew || [], ...signed, S.me])], scope: {}, issues: x ? [...x.issues] : [], issueNote: x?.issueNote || "", notes: x?.notes || "", need: x?.need || "", busy: !1, err: "" };
     for (let p of x?.progress || []) {
       let i = (j.scope || []).findIndex((s) => (s.scope || s.product) === p.scope && (!p.area || s.area === p.area));
-      i >= 0 && (S.rp.scope[i] = p.status);
+      i >= 0 && (st.scope[i] = p.status);
     }
-    drawRp();
+    return st;
   }
+  function rpNew(job, date) {
+    let mine = myJobsOn(date), jobs = mine.includes(job) ? mine : [job];
+    S.rpd = { date, jobs, by: Object.fromEntries(jobs.map((j) => [j, rpState(j, date)])), cur: job }, S.rp = S.rpd.by[job], drawRp();
+  }
+  var rpFilled = (st) => !!(st.notes.trim() || Object.keys(st.scope).length);
   function drawRp() {
     let v = S.rp, j = jobById(v.job) || { scope: [] }, w = wxFor(j, v.date), crew = S.data?.crew || [], lines = (j.scope || []).map((s, i) => ({ ...s, i })), areas = [];
     for (let s of lines) {
@@ -278,7 +293,11 @@
     }
     let st = (i, val, l) => `<button data-rpst="${i}|${val}" aria-pressed="${(v.scope[i] || "") === val}">${l}</button>`;
     showSheet(`<div class="ov" data-act="rpclose"><div class="sheet ed rp" role="dialog" aria-modal="true" aria-labelledby="rpH">
-    <div class="sh"><h2 id="rpH">${v.edit ? "Edit daily report" : "Daily report"}</h2><button class="done" data-act="rpclose">Cancel</button></div>
+    <div class="sh"><h2 id="rpH">${v.edit && S.rpd.jobs.length < 2 ? "Edit daily report" : "Daily report"}</h2><button class="done" data-act="rpclose">Cancel</button></div>
+    ${S.rpd.jobs.length > 1 ? `<p class="hint rph">You were on ${S.rpd.jobs.length} jobs ${v.date === today() ? "today" : "that day"}. Fill in each one. Send covers all of them.</p><div class="rptabs" role="tablist">${S.rpd.jobs.map((id) => {
+      let st2 = S.rpd.by[id];
+      return `<button role="tab" data-rptab="${id}" aria-selected="${id === v.job}">${jdot(id)}<span>${esc(jobById(id)?.name || id)}</span>${rpFilled(st2) ? '<i class="rpok">\u2713</i>' : ""}</button>`;
+    }).join("")}</div>` : ""}
     <div class="rpj">${jdot(j.id)}<span><b>${esc(j.name || v.job)}</b><small>${fmtDay(v.date, { weekday: "long", month: "short", day: "numeric" })}${w ? ` \xB7 ${w.hi}\xB0/${w.lo}\xB0 \xB7 ${w.pop}% rain` : ""}</small></span></div>
     <div class="fl">Crew on site<div class="pick">${crew.map((c) => `<button data-rpcrew="${esc(c.name)}" aria-pressed="${v.crew.includes(c.name)}">${esc(first(c.name))}</button>`).join("")}</div></div>
     ${areas.length ? `<div class="fl">Where you're at<div class="rps">${areas.map((g) => `<div class="rpa">${esc(g.area)}</div>${g.items.map((s) => `<div class="rpl"><span>${esc(s.scope || s.product)}${s.scope && s.product ? `<small>${esc(String(s.product).replace(/\s*\(.*?\)\s*/g, " ").trim())}</small>` : ""}</span><span class="seg3">${st(s.i, "", "Not yet")}${st(s.i, "prog", "Started")}${st(s.i, "done", "Done")}</span></div>`).join("")}`).join("")}</div></div>` : ""}
@@ -287,40 +306,45 @@
     ${v.issues.length ? `<label class="fl">What happened<textarea data-rpf="issueNote" rows="2" placeholder="${v.issues.some((x) => x.startsWith("Injury")) ? "Who, what happened, and if anyone needs to follow up" : "How long, and what it held up"}">${esc(v.issueNote)}</textarea></label>` : ""}
     <label class="fl">Need for tomorrow<textarea data-rpf="need" rows="2" placeholder="Materials, tools, a lift, more hands">${esc(v.need)}</textarea></label>
     ${v.err ? `<p class="ferr" role="alert">${esc(v.err)}</p>` : ""}
-    <div class="btns one"><button class="btn go" data-act="rpsend"${v.busy ? " disabled" : ""}>${v.busy ? "Sending\u2026" : v.edit ? "Save changes" : "Send report"}</button></div>
+    <div class="btns one"><button class="btn go" data-act="rpsend"${v.busy ? " disabled" : ""}>${v.busy ? "Sending\u2026" : S.rpd.jobs.length > 1 ? `Send ${S.rpd.jobs.length} reports` : v.edit ? "Save changes" : "Send report"}</button></div>
     <p class="empty" style="margin:2px 0 0;font-size:13px;text-align:center">Shows on the job page for Riley, Paul and the crew.</p>
   </div></div>`);
   }
   async function rpSend() {
+    let D = S.rpd;
+    for (let id of D.jobs) {
+      let st = D.by[id], nm = D.jobs.length > 1 ? ` for ${jobById(id)?.name || id}` : "", err = rpFilled(st) ? st.crew.length ? "" : `Tick who was on site${nm}.` : `Mark where you're at or write what got done${nm}.`;
+      if (err)
+        return S.rp = st, D.cur = id, st.err = err, drawRp();
+    }
     let v = S.rp;
-    if (!v.notes.trim() && !Object.keys(v.scope).length)
-      return v.err = "Mark where you're at or write what got done.", drawRp();
-    if (!v.crew.length)
-      return v.err = "Tick who was on site.", drawRp();
     v.busy = !0, v.err = "", drawRp();
-    let j = jobById(v.job) || { scope: [] }, rep = {
-      job: v.job,
-      date: v.date,
-      by: S.me,
-      at: (/* @__PURE__ */ new Date()).toISOString(),
-      crew: v.crew,
-      notes: v.notes.trim(),
-      need: v.need.trim(),
-      issues: v.issues,
-      issueNote: v.issueNote.trim(),
-      progress: Object.entries(v.scope).filter(([, s]) => s).map(([i, s]) => ({ area: j.scope[i]?.area || "", scope: j.scope[i]?.scope || j.scope[i]?.product, status: s }))
-    }, was = rpFor(v.job, v.date);
-    was && (rep.by = was.by);
+    let done = [];
     try {
-      if (DEMO) S.data.reports = [...(S.data.reports || []).filter((x) => !(x.job === v.job && x.date === v.date)), rep];
-      else {
-        let res = await fetch(DATA_URL, { method: "POST", body: JSON.stringify({ u: S.key, action: "report", item: rep }) }).then((r) => r.json());
-        if (!res.ok) throw new Error(res.error || "Could not send.");
+      for (let id of D.jobs) {
+        let st = D.by[id], j = jobById(id) || { scope: [] }, rep = {
+          job: id,
+          date: st.date,
+          by: S.me,
+          at: (/* @__PURE__ */ new Date()).toISOString(),
+          crew: st.crew,
+          notes: st.notes.trim(),
+          need: st.need.trim(),
+          issues: st.issues,
+          issueNote: st.issueNote.trim(),
+          progress: Object.entries(st.scope).filter(([, s]) => s).map(([i, s]) => ({ area: j.scope[i]?.area || "", scope: j.scope[i]?.scope || j.scope[i]?.product, status: s }))
+        }, was = rpFor(id, st.date);
+        if (was && (rep.by = was.by), DEMO) S.data.reports = [...(S.data.reports || []).filter((x) => !(x.job === id && x.date === st.date)), rep];
+        else {
+          let res = await fetch(DATA_URL, { method: "POST", body: JSON.stringify({ u: S.key, action: "report", item: rep }) }).then((r) => r.json());
+          if (!res.ok) throw new Error((D.jobs.length > 1 ? (jobById(id)?.name || id) + ": " : "") + (res.error || "Could not send."));
+        }
+        done.push(id);
       }
-      let edit = v.edit;
-      S.rp = null, closeSheet(), DEMO ? render() : await load(), toast(edit ? "Report updated." : "Report sent. Thanks.");
+      let edit = D.jobs.every((id) => D.by[id].edit), n = D.jobs.length;
+      S.rp = null, S.rpd = null, closeSheet(), DEMO ? render() : await load(), toast(edit ? n > 1 ? "Reports updated." : "Report updated." : n > 1 ? `${n} reports sent. Thanks.` : "Report sent. Thanks.");
     } catch (e) {
-      v.busy = !1, v.err = S.offline || !navigator.onLine ? "No signal. Nothing was sent. Try again when you have service, your answers are still here." : e.message, drawRp();
+      D.jobs = D.jobs.filter((id) => !done.includes(id)), D.jobs.includes(D.cur) || (D.cur = D.jobs[0], S.rp = D.by[D.cur]), S.rp.busy = !1, v.busy = !1, S.rp.err = (S.offline || !navigator.onLine ? "No signal. Nothing was sent. Try again when you have service, your answers are still here." : e.message) + (done.length ? ` (${done.length} sent already)` : ""), drawRp();
     }
   }
   function rpView(job, date) {
@@ -1230,10 +1254,10 @@
     }
     let tmr = addDays(k, 1), tmrRows = mineOn(tmr), evening = (/* @__PURE__ */ new Date()).getHours() >= 15 && tmrRows.length;
     S.rpTop = !!evening;
-    let todayBlock = mine.length ? mine.map((r) => assignCard(r, "Today", !!evening)).join("") : `<div class="card calm${evening ? " sm" : " hero"}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || "No work today") : "Not scheduled today"}</div><div class="empty">${off ? "" : canEdit() ? "Nothing on the schedule for you today." : "Nothing on the schedule for you. Check with Riley if that seems wrong."}</div>${evening ? "" : clockRow(null)}</div>`, tmrLabel = fmtDay(tmr, { weekday: "short", month: "short", day: "numeric" });
+    let todayBlock = mine.length ? mine.map((r) => assignCard(r, "Today", !!evening)).join("") : (evening ? "" : rpDay()) + `<div class="card calm${evening ? " sm" : " hero"}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || "No work today") : "Not scheduled today"}</div><div class="empty">${off ? "" : canEdit() ? "Nothing on the schedule for you today." : "Nothing on the schedule for you. Check with Riley if that seems wrong."}</div>${evening ? "" : clockRow(null)}</div>`, tmrLabel = fmtDay(tmr, { weekday: "short", month: "short", day: "numeric" });
     $("#app").innerHTML = `<header class="band tall">${TOPO("today")}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="hi"><h1>Hi ${esc(first(S.me))}</h1><p>${fmtDay(k, { weekday: "long", month: "long", day: "numeric" })}</p>${DEMO ? '<span class="demo-pill">Demo \xB7 made-up company</span>' : updated()}</div></div></header>`;
-    let colA = evening ? (myOpen() ? clockRow(null) : "") + mine.map((r) => rpRow(r)).join("") + tmrRows.map((r) => assignCard(r, "Tomorrow \xB7 " + tmrLabel, !1)).join("") : todayBlock, colB = (evening ? '<div class="sec">Earlier today</div>' + todayBlock : tmrRows.length ? `<div class="sec">Tomorrow \xB7 ${tmrLabel}</div>` + tmrRows.map((r) => assignCard(r, fmtDay(tmr, { weekday: "long" }), !0)).join("") : next ? `<div class="sec">Next up \xB7 ${fmtDay(next.d, { weekday: "short", month: "short", day: "numeric" })}</div>` + next.r.map((r) => assignCard(r, fmtDay(next.d, { weekday: "long" }), !0)).join("") : "") + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>` + ptoCard(), board = desk() && canEdit() ? crewsToday(all) : "";
+    let colA = evening ? (myOpen() ? clockRow(null) : "") + rpDay() + tmrRows.map((r) => assignCard(r, "Tomorrow \xB7 " + tmrLabel, !1)).join("") : todayBlock, colB = (evening ? '<div class="sec">Earlier today</div>' + todayBlock : tmrRows.length ? `<div class="sec">Tomorrow \xB7 ${tmrLabel}</div>` + tmrRows.map((r) => assignCard(r, fmtDay(tmr, { weekday: "long" }), !0)).join("") : next ? `<div class="sec">Next up \xB7 ${fmtDay(next.d, { weekday: "short", month: "short", day: "numeric" })}</div>` + next.r.map((r) => assignCard(r, fmtDay(next.d, { weekday: "long" }), !0)).join("") : "") + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>` + ptoCard(), board = desk() && canEdit() ? crewsToday(all) : "";
     $("#app").innerHTML += `<main class="w lift tcols">${pinCard()}<div class="col">${colA}</div><div class="col">${board}${colB}</div></main>`, S.rpTop = !1;
   }
   function crewsToday(all) {
@@ -1287,7 +1311,7 @@
   }
   function jobsHTML(listOnly) {
     let { on, up } = jobLists(), row = (j) => `<button class="jl${desk() && j.id === S.job ? " sel" : ""}" data-job="${j.id}"><div class="n">${jdot(j.id)}${esc(j.name)}<span class="jid">${esc(j.id)}</span>${pwPill(j)}</div>
-    <div class="m"><span>${esc([j.gc, city(j.address)].filter(Boolean).join(" \xB7 "))}${j.start && j.status !== "In Progress" && j.start >= today() ? " \xB7 starts " + fmtDay(j.start, { month: "short", day: "numeric", year: j.start.slice(0, 4) === today().slice(0, 4) ? void 0 : "numeric" }) : ""}</span>${canEdit() && jobTotal(j.id) ? `<b class="jt2" title="Receipts">${money0(jobTotal(j.id))}</b>` : ""}</div></button>`, list = `${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join("")}` : ""}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join("")}` : ""}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ""}`;
+    <div class="m"><span>${esc([j.gc, city(j.address)].filter(Boolean).join(" \xB7 "))}${j.start && j.status !== "In Progress" && j.start >= today() ? " \xB7 starts " + fmtDay(j.start, { month: "short", day: "numeric", year: j.start.slice(0, 4) === today().slice(0, 4) ? void 0 : "numeric" }) : ""}</span>${canEdit() && jobTotal(j.id) ? `<b class="jt2" title="Labor and receipts">${money0(jobTotal(j.id))}</b>` : ""}</div></button>`, list = `${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join("")}` : ""}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join("")}` : ""}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ""}`;
     return listOnly ? list : `<header class="band">${TOPO("bar")}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <label class="search">${SEARCH}<input id="q" type="search" placeholder="Search jobs, GCs, cities" value="${esc(S.q)}" autocomplete="off"></label></div></header>
   <main class="w">${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join("")}` : ""}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join("")}` : ""}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ""}</main>`;
@@ -1312,7 +1336,7 @@
       on ? `Day ${done + 1} of ${days.length}` : done === days.length ? "Wrapped up" : done ? `${done} of ${days.length} days` : `Starts ${fmtDay(days[0], { month: "short", day: "numeric" })}`,
       next ? `Next: ${f(next)}` : done === days.length ? `Last day ${f(days[days.length - 1])}` : "Last scheduled day",
       bar
-    ) : tile("Schedule", "Not scheduled", "Nothing on the calendar yet"), nr = sched.find((r) => r.date >= k), crewT = nr ? tile(nr.date === k ? "Crew today" : "Next crew", `<span class="kav">${nr.crew.map((n) => `<i class="av" style="background:${avColor(n)}" title="${esc(n)}">${esc(first(n)[0] || "")}</i>`).join("")}</span>`, `${esc(nr.crew.map(first).join(", "))} \xB7 ${nr.date === k ? time12(nr.start) : f(nr.date)}`) : tile("Crew", "\u2014", "No one scheduled"), w = j.geo ? wxFor(j, k) : null, wxT = w ? tile("Weather today", `${wxIcon(w.code, 22)} ${w.hi}\xB0 <small>${w.lo}\xB0</small>`, `${w.pop}% chance of rain`) : tile("Weather", "\u2014", j.geo ? "Loading" : "No location yet"), recs = recsFor(j.id), cost = canEdit() ? tile("Costs so far", money(recs.reduce((t, r) => t + (+r.amount || 0), 0)), `${recs.length} receipt${recs.length === 1 ? "" : "s"}`) : tile("Your receipts", String(recs.length), recs.length ? money(recs.reduce((t, r) => t + (+r.amount || 0), 0)) : "None yet"), cell = (v, tbd) => v ? `<span class="${tbd || /tbd|confirm/i.test(v) ? "tbd" : ""}">${esc(v)}</span>` : '<span class="dash">\u2014</span>', lastArea = null, rows = (j.scope || []).map((s, i) => {
+    ) : tile("Schedule", "Not scheduled", "Nothing on the calendar yet"), nr = sched.find((r) => r.date >= k), crewT = nr ? tile(nr.date === k ? "Crew today" : "Next crew", `<span class="kav">${nr.crew.map((n) => `<i class="av" style="background:${avColor(n)}" title="${esc(n)}">${esc(first(n)[0] || "")}</i>`).join("")}</span>`, `${esc(nr.crew.map(first).join(", "))} \xB7 ${nr.date === k ? time12(nr.start) : f(nr.date)}`) : tile("Crew", "\u2014", "No one scheduled"), w = j.geo ? wxFor(j, k) : null, wxT = w ? tile("Weather today", `${wxIcon(w.code, 22)} ${w.hi}\xB0 <small>${w.lo}\xB0</small>`, `${w.pop}% chance of rain`) : tile("Weather", "\u2014", j.geo ? "Loading" : "No location yet"), recs = recsFor(j.id), cost = canEdit() ? tile("Costs so far", money(jobTotal(j.id)), `<span class="ks2">Labor <b>${money0(jobLabor(j.id).c)}</b></span><span class="ks2">Receipts <b>${money0(rcptTotal(j.id))}</b></span>`) : tile("Your receipts", String(recs.length), recs.length ? money(recs.reduce((t, r) => t + (+r.amount || 0), 0)) : "None yet"), cell = (v, tbd) => v ? `<span class="${tbd || /tbd|confirm/i.test(v) ? "tbd" : ""}">${esc(v)}</span>` : '<span class="dash">\u2014</span>', lastArea = null, rows = (j.scope || []).map((s, i) => {
       let head = s.area !== lastArea ? `<tr class="ga"><td colspan="${canEdit() ? 8 : 7}">${esc(s.area || "General")}</td></tr>` : "";
       return lastArea = s.area, head + `<tr class="st"><td class="sc"><b>${esc(s.product || "\u2014")}</b>${s.scope ? `<small>${esc(s.scope)}</small>` : ""}</td><td>${cell(na(s.color))}</td><td>${cell(na(s.sheen))}</td><td class="num">${cell(s.coats)}</td>
       <td>${cell(na(s.sqft))}</td><td class="num">${cell(s.gallons ? /\D/.test(s.gallons) ? s.gallons : s.gallons + " gal" : "")}</td>${canEdit() ? `<td class="ed"><button class="tpen" data-sidx="${i}" aria-label="Edit this line" title="Edit this line">${PENCIL}</button></td>` : ""}</tr>`;
@@ -1386,7 +1410,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612081455".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612090029".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -1671,7 +1695,25 @@
     }
     return { ok: !0 };
   }
-  var CATS = ["Fuel", "Materials", "Food", "Lodging", "Equipment", "Other"], CARDS = ["Gas card", "General card"], money = (n) => "$" + (+n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), CAT_COLOR = { Fuel: "#ec5b37", Materials: "#2f7be0", Food: "#eba312", Lodging: "#8b5cf6", Equipment: "#0ea5a5", Other: "#8a938c" }, RCPT = I('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>', 18), recsFor = (id) => (canEdit() ? S.data?.receipts : S.data?.myReceipts || []).filter((r) => r.job === id).sort((a, b) => b.date.localeCompare(a.date) || b.row - a.row), jobTotal = (id) => (S.data?.receipts || []).filter((r) => r.job === id).reduce((t, r) => t + (+r.amount || 0), 0);
+  var CATS = ["Fuel", "Materials", "Food", "Lodging", "Equipment", "Other"], CARDS = ["Gas card", "General card"], money = (n) => "$" + (+n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), CAT_COLOR = { Labor: "#5b6b8c", Fuel: "#ec5b37", Materials: "#2f7be0", Food: "#eba312", Lodging: "#8b5cf6", Equipment: "#0ea5a5", Other: "#8a938c" }, RCPT = I('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>', 18), recsFor = (id) => (canEdit() ? S.data?.receipts : S.data?.myReceipts || []).filter((r) => r.job === id).sort((a, b) => b.date.localeCompare(a.date) || b.row - a.row), rcptTotal = (id) => (S.data?.receipts || []).filter((r) => r.job === id).reduce((t, r) => t + (+r.amount || 0), 0), jlCache = null;
+  function jobLabor(id) {
+    var _a, _b, _c;
+    let all = S.data?.hours || [];
+    if (!jlCache || jlCache.src !== all || jlCache.n !== all.length || jlCache.burden !== rules().burden || jlCache.ot !== rules().ot) {
+      let split = otSplit(all), by = {};
+      for (let e of all) {
+        let s = split.get(e);
+        if (!s) continue;
+        let J = by[_a = e.job] || (by[_a] = { h: 0, c: 0, ppl: {} }), c = costOf(e, s), h = s.reg + s.ot;
+        J.h += h, J.c += c;
+        let P = (_b = J.ppl)[_c = e.who] || (_b[_c] = { h: 0, c: 0 });
+        P.h += h, P.c += c;
+      }
+      jlCache = { src: all, n: all.length, burden: rules().burden, ot: rules().ot, by };
+    }
+    return jlCache.by[id] || { h: 0, c: 0, ppl: {} };
+  }
+  var jobTotal = (id) => rcptTotal(id) + jobLabor(id).c;
   function rcptForm(src) {
     let r = src.row ? src : null, job = src.job || mineOn(today())[0]?.job || "";
     S.form = {
@@ -1713,16 +1755,16 @@
   function rcptSection(j) {
     let list = recsFor(j.id), add = '<button class="addl" data-act="radd">+ Add receipt</button>';
     if (!canEdit()) return `<div class="sech"><div class="sec">Your receipts</div>${add}</div><div class="card rcl">${list.length ? list.map((r) => rcptRow(r, !1)).join("") : '<div class="empty">Got a gas or supply receipt for this job? Add it here.</div>'}</div>`;
-    let total = list.reduce((t, r) => t + (+r.amount || 0), 0), by = {};
+    let lab = jobLabor(j.id), total = list.reduce((t, r) => t + (+r.amount || 0), 0) + lab.c, by = { Labor: lab.c };
     list.forEach((r) => {
       by[r.cat] = (by[r.cat] || 0) + (+r.amount || 0);
     });
-    let cats = CATS.filter((c) => by[c]), shown = S.allRcpt === j.id ? list : list.slice(0, 6);
+    let cats = ["Labor", ...CATS].filter((c) => by[c]), shown = S.allRcpt === j.id ? list : list.slice(0, 6), ppl = Object.entries(lab.ppl).sort((a, b) => b[1].c - a[1].c), labRows = lab.h ? `<div class="jlab"><div class="jlh"><b>Labor</b><span>${hrsL(lab.h)} \xB7 ${money(lab.c)}</span></div>${ppl.map(([n, p]) => `<div class="jlp"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(first(n))}</span><small>${hrsL(p.h)}</small><b>${money0(p.c)}</b></div>`).join("")}</div>` : "";
     return `<div class="sech"><div class="sec">Costs <span class="only">only you and editors see this</span></div>${add}</div>
-  <div class="card rcl">${list.length ? `<div class="ctot"><b>${money(total)}</b><span>${list.length} receipt${list.length > 1 ? "s" : ""}</span></div>
+  <div class="card rcl">${list.length || lab.h ? `<div class="ctot"><b>${money(total)}</b><span>${[lab.h ? "labor" : "", list.length ? `${list.length} receipt${list.length > 1 ? "s" : ""}` : ""].filter(Boolean).join(" + ")}</span></div>
     <div class="cbar">${cats.map((c) => `<i style="flex:${by[c]};background:${CAT_COLOR[c]}"></i>`).join("")}</div>
     <div class="clg">${cats.map((c) => `<span><i style="background:${CAT_COLOR[c]}"></i>${c} <b>${money(by[c])}</b></span>`).join("")}</div>
-    ${shown.map((r) => rcptRow(r, !0)).join("")}${list.length > shown.length ? `<button class="lnk more" data-act="rall">Show all ${list.length}</button>` : ""}` : '<div class="empty">No receipts yet.</div>'}</div>`;
+    ${labRows}${shown.map((r) => rcptRow(r, !0)).join("")}${list.length > shown.length ? `<button class="lnk more" data-act="rall">Show all ${list.length}</button>` : ""}` : '<div class="empty">No receipts yet.</div>'}</div>`;
   }
   function previewRcpt(b) {
     let key = canEdit() ? "receipts" : "myReceipts", list = S.data[key] = S.data[key] || [], i = list.findIndex((r) => r.row === b.row);
@@ -2748,7 +2790,11 @@
       return S.rp.issues = c.includes(n) ? c.filter((x) => x !== n) : [...c, n], drawRp();
     }
     if (d.act === "rpclose")
-      return S.rp = null, closeSheet();
+      return S.rp = null, S.rpd = null, closeSheet();
+    if (S.rpd && d.rptab) {
+      S.rpd.cur = d.rptab, S.rp = S.rpd.by[d.rptab], S.rp.err = "", drawRp(), $("#sheet .sheet")?.scrollTo(0, 0);
+      return;
+    }
     if (d.act === "rpsend") return rpSend();
     if (d.act === "pinedit")
       return S.pinDraft = null, pinEditor();
