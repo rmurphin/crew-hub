@@ -230,6 +230,14 @@ html{overscroll-behavior-y:none}
 .seg2{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:3px}
 .seg2 button{min-height:42px;border:0;border-radius:9px;background:none;font-weight:800;font-size:15px;color:var(--mute)}
 .seg2 [aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.wkhd{display:flex;align-items:center;gap:10px;margin-top:18px;margin-bottom:-6px}.wkhd b{flex:1;font-size:19px;font-weight:800;letter-spacing:-.01em;display:flex;flex-direction:column}.wkhd b small{font-size:13px;font-weight:600;color:var(--mute);letter-spacing:0}
+.wkhd .icb{margin:0;background:var(--card);border:1px solid var(--line);color:var(--ink)}
+section.day.pick{box-shadow:inset 0 0 0 2px var(--green2);border-radius:18px}
+main.calx{padding-top:0}
+html:not(.desk) main.calw:not(.calx){padding-bottom:10px}
+html:not(.desk) main.wkb{padding-bottom:8px}
+.seg2.lper{margin:0 0 12px}.seg2.lper button{min-height:36px;font-size:14px}
+html.desk .dact .seg2.lper{margin:0 6px 0 0;width:170px;align-self:center;flex:none}
 .f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .fl{display:flex;flex-direction:column;gap:6px;font-size:13.5px;font-weight:800;color:var(--mute)}
 .fl input,.fl select,.fl textarea{font:inherit;font-size:16px;font-weight:600;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:12px;min-height:48px;padding:0 12px;width:100%;box-sizing:border-box}
@@ -1332,7 +1340,6 @@ html:not(.desk) .tabbar::after{content:"";position:absolute;left:-12px;right:-12
 <div id="cbar" aria-hidden="true"><button class="cbk" data-act="back" tabindex="-1" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span id="cbt"></span></div>
 <nav class="tabbar" id="tabs" hidden aria-label="Sections"><i class="tbi" aria-hidden="true"></i>
   <button data-tab="today" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Today</button>
-  <button data-tab="week"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".6"/><circle cx="4" cy="12" r=".6"/><circle cx="4" cy="18" r=".6"/></svg>Week</button>
   <button data-tab="cal"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/></svg>Calendar</button>
   <button data-tab="jobs"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h16v11H4z"/><path d="M9 8.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v2.5M4 13h16"/></svg>Jobs</button>
 </nav>

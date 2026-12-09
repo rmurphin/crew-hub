@@ -85,6 +85,8 @@ const INFO = I('<path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6M9 18h4"/>')
 const GEAR = I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>');
 const WARN = I('<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/>', 18);
 const L = I('<path d="M15 5l-7 7 7 7"/>'), R = I('<path d="M9 5l7 7-7 7"/>');
+const RIGHT = R;  // the right arrow, for screens that use R for something else
+const OFFICE = 'Office';  // the editors-only tab: labor, payroll, time off, vehicles, pay rates
 const SEARCH = I('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>');
 const LINK = I('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', 18);
 // Header map (Cascade volcanoes + Columbia River), drawn once and reused by every dark header.
@@ -576,9 +578,22 @@ setInterval(() => document.querySelectorAll('[data-tick]').forEach(el => { el.te
 
 /* Labor tab (Can edit only): a month of hours and cost, regular vs prevailing, by job and person, plus payroll weeks. */
 const C_REG = '#2f7be0', C_PW = '#22a861';
+// The Office page looks at one week (Mon-Sun, like payroll) by default; switch to a month to see the bigger picture.
+const lper = () => store.get('lper') === 'month' ? 'month' : 'week';
+function lRange() {
+  if (lper() === 'week') {
+    const a = S.lweek ||= mondayOf(today()), b = addDays(a, 6), cur = a === mondayOf(today());
+    const span = `${fmtDay(a, { month: 'short', day: 'numeric' })} – ${fmtDay(b, a.slice(5, 7) === b.slice(5, 7) ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}`;
+    return { a, b, cur, unit: 'week', title: cur ? 'This week' : span, sub: cur ? span : 'Week of ' + span, name: cur ? 'this week' : 'week of ' + span };
+  }
+  const a = S.lmonth ||= today().slice(0, 8) + '01', f = fromKey(a), b = keyOf(new Date(f.getFullYear(), f.getMonth() + 1, 0)), cur = a.slice(0, 7) === today().slice(0, 7);
+  return { a, b, cur, unit: 'month', title: f.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }), sub: cur ? 'This month' : '', name: f.toLocaleDateString('en-US', { month: 'long' }) };
+}
+const inL = (d, R) => d >= R.a && d <= R.b;
+const lperSeg = () => `<div class="seg2 lper" role="group" aria-label="Show a week or a month">${[['week', 'Week'], ['month', 'Month']].map(([v, l]) => `<button data-lper="${v}" aria-pressed="${lper() === v}">${l}</button>`).join('')}</div>`;
 function laborScreen() {
-  const m0 = S.lmonth ||= today().slice(0, 8) + '01', mm = m0.slice(0, 7), all = S.data.hours || [], split = otSplit(all);
-  const list = all.filter(e => e.date.startsWith(mm)), t = { Reg: { h: 0, c: 0 }, PW: { h: 0, c: 0 } }, jobs = {}, ppl = {};
+  const R = lRange(), all = S.data.hours || [], split = otSplit(all);
+  const list = all.filter(e => inL(e.date, R)), t = { Reg: { h: 0, c: 0 }, PW: { h: 0, c: 0 } }, jobs = {}, ppl = {};
   let ot = 0;
   for (const e of list) {
     const s = split.get(e), h = worked(e), c = costOf(e, s), k = e.type === 'PW' ? 'PW' : 'Reg';
@@ -589,17 +604,17 @@ function laborScreen() {
   const H = t.Reg.h + t.PW.h, Ct = t.Reg.c + t.PW.c, fix = all.filter(needsLook), live = all.filter(e => !e.out && e.date === today());
   const wk0 = mondayOf(today()), near = [...new Set(all.filter(e => e.date >= wk0).map(e => e.who))].map(n => [n, weekSoFar(n, all)]).filter(x => x[1] >= 32).sort((a, b) => b[1] - a[1]);
   const nearTxt = h => h >= 40 ? (rules().ot ? `+${hm(h - 40)} OT` : '40 reached') : `${hm(40 - h)} left`;
-  const thisMonth = mm === today().slice(0, 7), mName = fromKey(m0).toLocaleDateString('en-US', { month: 'long' });
-  const mon0 = mondayOf(m0), weeks = [];
-  for (let w = mon0; w.slice(0, 7) <= mm; w = addDays(w, 7)) if (w <= today()) weeks.push(w);
+  const thisMonth = R.cur, mName = R.name, weeks = [];
+  if (R.unit === 'week') { for (let i = 5; i >= 0; i--) { const w = addDays(R.a, -7 * i); if (w <= today()) weeks.push(w); } }  // the 6 weeks up to this one
+  else for (let w = mondayOf(R.a); w <= R.b; w = addDays(w, 7)) if (w <= today()) weeks.push(w);
   const payList = `<div class="card">${weeks.length ? weeks.slice().reverse().map(w => { const end = addDays(w, 6), ready = addDays(w, 7);
       return `<button class="lr" data-tsweek="${w}"><span class="ln">${CLIP}<span>${fmtDay(w, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric' })}<small>${ready <= today() ? 'Ready ' + fmtDay(ready, { weekday: 'short', month: 'short', day: 'numeric' }) + ', 6 AM' : 'This week, so far'}</small></span></span><em>${(() => { const pp = weekPeople(w), k = pp.filter(x => reviewed(w, x)).length; return pp.length && k === pp.length ? 'Reviewed' : ready <= today() ? `Review ${k}/${pp.length}` : 'Preview'; })()}</em></button>`; }).join('') : '<div class="empty">No payroll weeks yet.</div>'}</div>`;
   const nearSub = rules().ot ? 'Overtime starts at 40' : 'Overtime is off. They are signed out at 40';
-  if (desk()) return laborDesk({ m0, mm, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, ppl, near, nearTxt, nearSub });
+  if (desk()) return laborDesk({ R, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, ppl, near, nearTxt, nearSub });
   const row = (attrs, icon, name, sub, h, c, col) => `<button class="lr lrw" ${attrs}><span class="ln">${icon}<span><b class="lnn">${name}</b><small>${hrsL(h)}${sub ? ' · ' + sub : ''}</small></span></span><span class="lc">${money0(c)}</span>${Ct ? `<i class="lsh"><i style="width:${Math.max(2, Math.round(c / Ct * 100))}%;background:${col || 'var(--green2)'}"></i></i>` : ''}</button>`;
   $('#app').innerHTML = `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="lrates" aria-label="Pay rates and rules" title="Pay rates and rules">${DOLLAR}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
-    <div class="wk"><button data-act="lprev" aria-label="Previous month">${L}</button><b>${fromKey(m0).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}<br>${thisMonth ? '<span class="mt">Labor this month</span>' : '<button class="jt" data-act="lnow">Back to this month</button>'}</b><button data-act="lnext" aria-label="Next month"${thisMonth ? ' disabled' : ''}>${R}</button></div></div></header>
-  <main class="w lab"><div class="col">
+    <div class="wk"><button data-act="lprev" aria-label="Previous ${R.unit}">${L}</button><b>${R.title}<br>${thisMonth ? `<span class="mt">${R.sub}</span>` : `<button class="jt" data-act="lnow">Back to this ${R.unit}</button>`}</b><button data-act="lnext" aria-label="Next ${R.unit}"${thisMonth ? ' disabled' : ''}>${RIGHT}</button></div></div></header>
+  <main class="w lab"><div class="col">${lperSeg()}
     <div class="card ltot"><div class="kick">Labor cost · ${mName}${thisMonth ? ' so far' : ''}</div>
       <div class="ctot"><b>${money(Ct)}</b><span>${hrsL(H)}${ot ? ` · ${hrs(ot)} OT` : ''}</span></div>
       ${H ? `<div class="cbar"><i style="flex:${t.Reg.c || .001};background:${C_REG}"></i><i style="flex:${t.PW.c || .001};background:${C_PW}"></i></div>` : ''}
@@ -615,13 +630,13 @@ function laborScreen() {
     <div class="sec">Payroll reports</div>${payList}
     <button class="btn lrb" data-act="lrates">${DOLLAR}Pay rates and rules</button></div><div class="col">
     <div class="sec">By job</div><div class="card">${Object.keys(jobs).length ? Object.entries(jobs).sort((a, b) => b[1].c - a[1].c).map(([id, v]) => { const j = jobById(id);
-      return row(`data-lsheet="job|${id}"`, jdot(id).replace('class="sw"', 'class="sw big"'), esc(j?.name || id), j?.pw ? `<span class="pwt">PW ${usd(j.pw.rate)}/hr</span>` : id === 'NEW' ? 'Needs matching' : j?.nonjob ? 'Not a job' : 'Regular', v.h, v.c, jobColor(id)); }).join('') : '<div class="empty">No hours yet this month.</div>'}</div>
+      return row(`data-lsheet="job|${id}"`, jdot(id).replace('class="sw"', 'class="sw big"'), esc(j?.name || id), j?.pw ? `<span class="pwt">PW ${usd(j.pw.rate)}/hr</span>` : id === 'NEW' ? 'Needs matching' : j?.nonjob ? 'Not a job' : 'Regular', v.h, v.c, jobColor(id)); }).join('') : `<div class="empty">No hours yet this ${R.unit}.</div>`}</div>
     <div class="sec">By person</div><div class="card">${Object.keys(ppl).length ? Object.entries(ppl).sort((a, b) => b[1].h - a[1].h).map(([n, v]) =>
-      row(`data-tsp="${esc(n)}"`, `<i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>`, esc(n), [(S.data.pay || {})[n] ? usd(S.data.pay[n]) + '/hr' : 'No pay rate yet', v.ot ? `<span class="ott">${hrs(v.ot)} OT</span>` : v.pw && hrs(v.pw) + ' PW'].filter(Boolean).join(' · '), v.h, v.c, avColor(n))).join('') : '<div class="empty">No hours yet this month.</div>'}</div>
+      row(`data-tsp="${esc(n)}"`, `<i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>`, esc(n), [(S.data.pay || {})[n] ? usd(S.data.pay[n]) + '/hr' : 'No pay rate yet', v.ot ? `<span class="ott">${hrs(v.ot)} OT</span>` : v.pw && hrs(v.pw) + ' PW'].filter(Boolean).join(' · '), v.h, v.c, avColor(n))).join('') : `<div class="empty">No hours yet this ${R.unit}.</div>`}</div>
   </div></main>`;
 }
 // Computer layout: a toolbar of actions, one row of totals, then tables you can scan and click.
-function laborDesk({ m0, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, ppl, near, nearTxt, nearSub }) {
+function laborDesk({ R, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, ppl, near, nearTxt, nearSub }) {
   const pct = (a, b) => b ? Math.round(a / b * 100) : 0, pay = S.data.pay || {};
   const kpi = (l, v, sub, c) => `<div class="dk"><span>${c ? `<i style="background:${c}"></i>` : ''}${l}</span><b>${v}</b><small>${sub}</small></div>`;
   const jobRows = Object.entries(jobs).sort((a, b) => b[1].c - a[1].c).map(([id, v]) => { const j = jobById(id);
@@ -631,9 +646,9 @@ function laborDesk({ m0, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs,
   const weeksRows = weeks.slice().reverse().map(w => { const end = addDays(w, 6), ready = addDays(w, 7), done = ready <= today();
     return `<tr data-tsweek="${w}"><td><b>${fmtDay(w, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric' })}</b></td><td class="dmute">${done ? 'Ready ' + fmtDay(ready, { weekday: 'short', month: 'short', day: 'numeric' }) : 'This week, so far'}</td><td class="n"><span class="dlink">${(() => { const pp = weekPeople(w), k = pp.filter(x => reviewed(w, x)).length; return pp.length && k === pp.length ? 'Reviewed · open' : done ? `Review ${k}/${pp.length}` : 'Preview'; })()}</span></td></tr>`; }).join('');
   $('#app').innerHTML = `<header class="band dlh">${TOPO('lab')}<div class="w"><div class="dtool">
-      <div class="dmn"><button class="icb" data-act="lprev" aria-label="Previous month">${L}</button><button class="icb" data-act="lnext" aria-label="Next month"${thisMonth ? ' disabled' : ''}>${R}</button>
-        <h1>${fromKey(m0).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h1>${thisMonth ? '<span class="mt">Labor this month</span>' : '<button class="jt" data-act="lnow">Back to this month</button>'}</div>
-      <div class="dact"><button class="dbtn" data-act="lrates">${DOLLAR}Pay rates</button><button class="dbtn" data-act="hadd">${PLUS}Add hours</button><button class="dbtn pri" data-act="tsopen">${PENCIL}Timesheets</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></div></div></div></header>
+      <div class="dmn"><button class="icb" data-act="lprev" aria-label="Previous ${R.unit}">${L}</button><button class="icb" data-act="lnext" aria-label="Next ${R.unit}"${thisMonth ? ' disabled' : ''}>${RIGHT}</button>
+        <h1>${R.title}</h1>${thisMonth ? `<span class="mt">${R.sub}</span>` : `<button class="jt" data-act="lnow">Back to this ${R.unit}</button>`}</div>
+      <div class="dact">${lperSeg()}<button class="dbtn" data-act="lrates">${DOLLAR}Pay rates</button><button class="dbtn" data-act="hadd">${PLUS}Add hours</button><button class="dbtn pri" data-act="tsopen">${PENCIL}Timesheets</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></div></div></div></header>
   <main class="w dlab">
     <section class="dkpi"><div class="dk big"><span>Labor cost · ${mName}${thisMonth ? ' so far' : ''}</span><b>${money(Ct)}</b>${H ? `<div class="cbar"><i style="flex:${t.Reg.c || .001};background:${C_REG}"></i><i style="flex:${t.PW.c || .001};background:${C_PW}"></i></div>` : ''}</div>
       ${kpi('Regular', money0(t.Reg.c), hrsL(t.Reg.h), C_REG)}${kpi('Prevailing wage', money0(t.PW.c), hrsL(t.PW.h), C_PW)}${kpi('Hours', hrs(H), Object.keys(ppl).length + ' people')}${kpi('Overtime', hrs(ot), ot ? 'over 40 hrs a week' : 'none yet')}</section>
@@ -646,18 +661,18 @@ function laborDesk({ m0, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs,
       ${vehLabor(true)}
       <section class="dpan"><h2>Payroll reports</h2>${weeksRows ? `<table class="dtab"><tbody>${weeksRows}</tbody></table>` : '<p class="dempty">No payroll weeks yet.</p>'}</section>
     </div><div class="dcol wide">
-      <section class="dpan"><h2>By job</h2>${jobRows ? `<table class="dtab"><thead><tr><th>Job</th><th>Pay</th><th class="n">Hours</th><th class="n">Cost</th><th class="n">Share</th></tr></thead><tbody>${jobRows}</tbody></table>` : '<p class="dempty">No hours yet this month.</p>'}</section>
-      <section class="dpan"><h2>By person</h2>${pplRows ? `<table class="dtab"><thead><tr><th>Person</th><th class="n">Rate</th><th class="n">Hours</th><th class="n">PW hrs</th><th class="n">OT</th><th class="n">Cost</th></tr></thead><tbody>${pplRows}</tbody></table>` : '<p class="dempty">No hours yet this month.</p>'}</section>
+      <section class="dpan"><h2>By job</h2>${jobRows ? `<table class="dtab"><thead><tr><th>Job</th><th>Pay</th><th class="n">Hours</th><th class="n">Cost</th><th class="n">Share</th></tr></thead><tbody>${jobRows}</tbody></table>` : `<p class="dempty">No hours yet this ${R.unit}.</p>`}</section>
+      <section class="dpan"><h2>By person</h2>${pplRows ? `<table class="dtab"><thead><tr><th>Person</th><th class="n">Rate</th><th class="n">Hours</th><th class="n">PW hrs</th><th class="n">OT</th><th class="n">Cost</th></tr></thead><tbody>${pplRows}</tbody></table>` : `<p class="dempty">No hours yet this ${R.unit}.</p>`}</section>
     </div></div></main>`;
 }
 // A list of entries for one job or one person this month, each one tappable to fix.
 function laborList(kind, key) {
   S.lsheet = kind + '|' + key;
-  const mm = S.lmonth.slice(0, 7), split = otSplit(S.data.hours || []), list = (S.data.hours || []).filter(e => e.date.startsWith(mm) && e[kind] === key).sort((a, b) => b.date.localeCompare(a.date) || mins(b.in) - mins(a.in));
+  const R = lRange(), split = otSplit(S.data.hours || []), list = (S.data.hours || []).filter(e => inL(e.date, R) && e[kind] === key).sort((a, b) => b.date.localeCompare(a.date) || mins(b.in) - mins(a.in));
   const title = kind === 'job' ? (jobById(key)?.name || key) : key, tot = list.reduce((t, e) => t + worked(e), 0), cost = list.reduce((t, e) => t + costOf(e, split.get(e)), 0);
   showSheet(`<div class="ov" data-act="lclose"><div class="sheet ed lpop" role="dialog" aria-modal="true" aria-labelledby="lH">
     <div class="sh"><h2 id="lH">${kind === 'job' ? jdot(key) : ''}${esc(title)}</h2><button class="done" data-act="lclose">Done</button></div>
-    <p class="sub">${fromKey(S.lmonth).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })} · ${hrsL(tot)} · ${money(cost)}</p>
+    <p class="sub">${R.unit === 'week' ? R.sub : R.title} · ${hrsL(tot)} · ${money(cost)}</p>
     <div class="card hl">${list.map(e => { const s = split.get(e);
       return `<button class="he${needsLook(e) ? ' warn' : ''}" data-hrow="${e.row}"><span class="hd">${fmtDay(e.date, { weekday: 'short' })}<b>${+e.date.slice(8)}</b></span>
         <span class="hm"><b>${kind === 'job' ? esc(first(e.who)) + (e.sub ? ' · ' + esc(e.sub) : '') : esc(lineName(e))}</b><small>${time12(e.in)} – ${e.out ? time12(e.out) : 'still in'}${e.lunch ? ` · ${e.lunch}m lunch` : ''}${e.type === 'PW' ? ' · PW' : ''}${e.flag === 'auto' ? ' · auto sign-out' : ''}</small></span>
@@ -1286,7 +1301,7 @@ function crewsToday(all) {
     const st = open ? `<em class="on"><i class="cdot"></i>${time12(open.in)}</em>` : es.length ? `<em class="done">${hm(h)}</em>` : `<em${mins(nowHM()) > mins(start) + 30 ? ' class="late"' : ''}>Not in</em>`;
     return `<span class="ctw"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>${esc(first(n))}${st}</span>`; };
   const ins = new Set(hrsT.filter(e => !e.out).map(e => e.who)).size, crew = new Set(jobs.flatMap(r => r.crew)).size;
-  return `<section class="dpan ctd"><h2>Crews today <span>${ins} of ${crew} signed in</span><button class="dlinkb" data-tab="week">Week</button></h2>
+  return `<section class="dpan ctd"><h2>Crews today <span>${ins} of ${crew} signed in</span><button class="dlinkb" data-tab="cal">Week</button></h2>
     ${jobs.length ? jobs.map(r => { const j = jobById(r.job) || {};
       return `<button class="ctr" data-job="${esc(r.job)}" style="--jc:${jobColor(r.job)}"><span class="ctj"><b>${esc(j.name || r.job)}</b><small>${time12(r.start)}${j.pw ? ' · PW' : ''}${j.address ? ' · ' + esc(cleanAddr(j.address).split(',').slice(-2, -1)[0]?.trim() || '') : ''}</small></span><span class="ctc">${r.crew.map(n => who(n, r.job, r.start)).join('')}</span></button>`; }).join('') : '<p class="dempty">Nothing on the schedule today.</p>'}</section>`;
 }
@@ -1316,8 +1331,22 @@ function calScreen() {
     <div class="wk"><button data-act="mprev" aria-label="Previous month">${L}</button><b>${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}<br>${mm === today().slice(0, 7) ? '<span class="mt">This month</span>' : '<button class="jt" data-act="mnow">Back to this month</button>'}</b><button data-act="mnext" aria-label="Next month">${R}</button></div></div></header>
   <main class="w calw" style="--wk:${weeks}"><div class="cal"><div class="cw" aria-hidden="true">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<span>${x}</span>`).join('')}</div><div class="cg">${cells}</div>
     ${legend ? `<p class="mykey"><i></i>Days you're on the schedule</p>` : `<p class="empty" style="margin:12px 4px 2px">Nothing scheduled this month.</p>`}</div>
-    ${daySection(S.sel, rowsFor(S.sel))}
-    ${legend ? `<div class="sec">Jobs this month</div><div class="legend${desk() ? '' : ' card lgc'}">${legend}</div>` : ''}</main>`;
+    ${desk() ? daySection(S.sel, rowsFor(S.sel)) : ''}
+    ${legend && desk() ? `<div class="sec">Jobs this month</div><div class="legend">${legend}</div>` : ''}</main>
+  ${weekBoard()}
+  ${legend && !desk() ? `<main class="w calw calx"><div class="sec">Jobs this month</div><div class="legend card lgc">${legend}</div></main>` : ''}`;
+}
+// Under the calendar: the week of the picked day, one section per day (weekends only when something is on).
+function weekBoard() {
+  const w = mondayOf(S.sel), days = [...Array(7)].map((_, i) => addDays(w, i)), cur = w === mondayOf(today());
+  const span = `${fmtDay(days[0], { month: 'short', day: 'numeric' })} – ${fmtDay(days[6], { month: 'short', day: 'numeric' })}`;
+  return `<div class="w wkhd"><button class="icb" data-act="wprev" aria-label="Previous week">${L}</button><b>${cur ? 'This week' : 'Week of ' + fmtDay(w, { month: 'short', day: 'numeric' })}<small>${span}</small></b><button class="icb" data-act="wnext" aria-label="Next week">${RIGHT}</button></div>
+  <main class="w board wkb">${days.map(d => {
+    const rows = rowsOn(d), wkend = [0, 6].includes(fromKey(d).getDay());
+    if (wkend && !rows.length) return '';
+    const html = daySection(d, rows);
+    return d === S.sel && !desk() ? html.replace('<section class="day', '<section class="day pick') : html;
+  }).join('')}</main>`;
 }
 function weekScreen() {
   const days = [...Array(7)].map((_, i) => addDays(S.week, i));
@@ -2093,7 +2122,7 @@ function cbarTitle() {
   if (S.tab === 'week') return S.week === mondayOf(today()) ? 'This week' : `Week of ${fmtDay(S.week, { month: 'short', day: 'numeric' })}`;
   if (S.tab === 'cal') return fromKey(S.month).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   if (S.tab === 'jobs') return 'Jobs';
-  if (S.tab === 'labor') return 'Labor · ' + fromKey(S.lmonth || today()).toLocaleDateString('en-US', { month: 'long' });
+  if (S.tab === 'labor') return OFFICE + ' · ' + lRange().title;
   return 'Today · ' + fmtDay(today(), { weekday: 'short', month: 'short', day: 'numeric' });
 }
 function cbarUpdate() {
@@ -2275,14 +2304,14 @@ function sideBar() {
   const nav = $('#tabs'); if (!nav.querySelector('.slg')) { nav.insertAdjacentHTML('afterbegin', `<div class="slg" aria-hidden="true">${LOGO}</div>`); nav.insertAdjacentHTML('beforeend', '<div class="sfoot"></div>'); }
   nav.querySelector('.sfoot').innerHTML = `<span class="av" style="background:${avColor(S.me)}">${esc(S.me[0])}</span><span><b>${esc(first(S.me))}</b><small>${DEMO ? 'Demo' : canEdit() ? 'Can edit' : 'Crew'}</small></span>`;
   if (!nav.querySelector('.scol')) nav.querySelector('.slg').insertAdjacentHTML('afterend', `<button class="scol" data-act="slim" aria-label="Collapse the sidebar" title="Collapse the sidebar">${I('<path d="M15 6l-6 6 6 6"/>', 18)}</button>`);
-  if (canEdit() && !nav.querySelector('[data-tab=labor]')) nav.querySelector('[data-tab=jobs]').insertAdjacentHTML('afterend', `<button data-tab="labor">${I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 24)}Labor</button>`);
+  if (canEdit() && !nav.querySelector('[data-tab=labor]')) nav.querySelector('[data-tab=jobs]').insertAdjacentHTML('afterend', `<button data-tab="labor">${I('<path d="M4 21V5.5A1.5 1.5 0 0 1 5.5 4h8A1.5 1.5 0 0 1 15 5.5V21M15 10h3.5a1.5 1.5 0 0 1 1.5 1.5V21M3 21h18M8 8h3M8 12h3M8 16h3"/>', 24)}${OFFICE}</button>`);
   if (!canEdit()) nav.querySelector('[data-tab=labor]')?.remove();
   nav.style.setProperty('--tn', nav.querySelectorAll('button[data-tab]').length);
   nav.querySelectorAll('button[data-tab]').forEach(b => { b.title = b.textContent.trim(); });
   // Payroll badge: how many people from last week still need a review.
   const lb = nav.querySelector('[data-tab=labor]');
   if (lb) { const w = addDays(mondayOf(today()), -7), np = S.data ? ptoGroups(ptoPending()).length : 0, n = S.data ? weekPeople(w).filter(x => !reviewed(w, x)).length + np + notListed().length : 0; let bd = lb.querySelector('.nbd');
-    if (!n) { bd?.remove(); lb.title = 'Labor'; } else { if (!bd) { lb.insertAdjacentHTML('beforeend', '<i class="nbd"></i>'); bd = lb.querySelector('.nbd'); } bd.textContent = n; lb.title = `Labor · ${n - np ? `${n - np} to review for payroll` : ''}${n - np && np ? ', ' : ''}${np ? `${np} time-off request${np > 1 ? 's' : ''}` : ''}`; } }
+    if (!n) { bd?.remove(); lb.title = OFFICE; } else { if (!bd) { lb.insertAdjacentHTML('beforeend', '<i class="nbd"></i>'); bd = lb.querySelector('.nbd'); } bd.textContent = n; lb.title = `${OFFICE} · ${n - np ? `${n - np} to review for payroll` : ''}${n - np && np ? ', ' : ''}${np ? `${np} time-off request${np > 1 ? 's' : ''}` : ''}`; } }
 }
 const setSlim = on => { document.documentElement.classList.toggle('slim', on); const b = $('#tabs .scol'); if (b) { b.title = b.ariaLabel = on ? 'Expand the sidebar' : 'Collapse the sidebar'; } };
 setSlim(store.get('slim') ?? innerWidth < 1240);  // narrow computer windows start with the icon-only sidebar
@@ -2344,8 +2373,7 @@ function daySheet(d) {
 function calFit() {
   if (!desk() || S.tab !== 'cal') return;
   const cal = $('.calw .cal');
-  if (cal) { const top = cal.getBoundingClientRect().top + scrollY; let h = Math.max(460, innerHeight - top - 14); cal.style.height = h + 'px';
-    const extra = document.documentElement.scrollHeight - innerHeight; if (extra > 0) cal.style.height = Math.max(460, h - extra) + 'px';
+  if (cal) { const top = cal.getBoundingClientRect().top + scrollY; const h = Math.max(560, innerHeight - top - 14); cal.style.height = h + 'px';
     const side = $('.calw > .day'); if (side) side.style.maxHeight = cal.style.height; }
   document.querySelectorAll('.cd .cn').forEach(cn => {
     cn.querySelector('.cmore')?.remove(); const chips = [...cn.children]; chips.forEach(c => { c.hidden = false; });
@@ -2356,7 +2384,7 @@ function calFit() {
 addEventListener('resize', () => { clearTimeout(calFit.t); calFit.t = setTimeout(calFit, 120); });
 function deskAfter() {
   ctxClose(); hovHide(); calFit();
-  if (!desk() || !canEdit() || S.tab !== 'week' || S.job) return;
+  if (!desk() || !canEdit() || S.tab !== 'cal' || S.job) return;
   const board = $('main.board'); if (!board) return;
   board.querySelectorAll('.as[data-edrow]').forEach(b => { const r = JSON.parse(b.dataset.edrow); if (r.job) b.draggable = true; });
   board.insertAdjacentHTML('beforebegin', `<div class="w cstrip"><span>Drag a job to another day, or drag a name onto a job</span>${(S.data?.crew || []).map(c => `<span class="chip dc" draggable="true" data-dragcrew="${esc(c.name)}"><i class="av" style="background:${avColor(c.name)}">${esc(first(c.name)[0] || '')}</i>${esc(first(c.name))}</span>`).join('')}</div>`);
@@ -2467,6 +2495,8 @@ function openJob(id) { if (desk()) return deskOpen(id); S.listY = scrollY; S.job
 function closeJob() { S.job = null; render('pop'); scrollTo(0, S.listY || 0); parallax(); }
 addEventListener('popstate', () => { if (S.skipPop) { S.skipPop = false; return; } if (S.job) closeJobAnimated(); });
 function render2() {
+  // The Week tab is now part of Calendar (the week shows under the month): old links and shortcuts land there.
+  if (S.tab === 'week') { S.tab = 'cal'; S.sel = S.week === mondayOf(today()) ? today() : S.week; S.month = S.sel.slice(0, 8) + '01'; }
   if (S.key && !S.bad && !S.offline && !S.data) return skeletonScreen();
   if (!S.key || S.bad || !S.me || !S.data) return linkScreen();
   $('#tabs').hidden = false; sideBar();
@@ -2510,7 +2540,7 @@ document.addEventListener('click', e => {
   if (d.act === 'csave') { const f = S.sf; if (!f?.job) return; f.busy = true; signSheet(f.mode); return clock('in', f.job, f.note.trim(), f.at && f.at < nowHM() ? f.at : '', f.job === 'NEW' ? String(f.newName || '').trim() : f.sub, needWT(f.job) ? f.wt : '', f.st || stDef(f.job)).finally(() => { if (S.sf) { S.sf.busy = false; signSheet(S.sf.mode); } }); }
   if (d.hrow) { if (!$('#sheet .ov') || !S.lsheet) S.lsheet = null; const e = hoursAll().find(x => x.row === +d.hrow); return e && canEdit() ? hoursForm(e) : undefined; }
   if (d.tsfix) { const i = d.tsfix.lastIndexOf('|'); S.ts = { jump: true }; return timesheet(d.tsfix.slice(0, i), mondayOf(d.tsfix.slice(i + 1))); }
-  if (d.tsp) { const mm = S.lmonth.slice(0, 7), ds = (S.data.hours || []).filter(e => e.who === d.tsp && e.date.startsWith(mm)).map(e => e.date).sort(); S.ts = null; return timesheet(d.tsp, mondayOf(ds.length ? ds[ds.length - 1] : today())); }
+  if (d.tsp) { const R = lRange(), ds = (S.data.hours || []).filter(e => e.who === d.tsp && inL(e.date, R)).map(e => e.date).sort(); S.ts = null; return timesheet(d.tsp, mondayOf(ds.length ? ds[ds.length - 1] : today())); }
   if (d.lsheet) { const i = d.lsheet.indexOf('|'); return laborList(d.lsheet.slice(0, i), d.lsheet.slice(i + 1)); }
   if (d.payweek) return payReport(d.payweek);
   if (d.hwt && S.hf) { S.hf.v.wt = d.hwt; S.hf.err = ''; return drawHours(); }
@@ -2556,8 +2586,14 @@ document.addEventListener('click', e => {
     addEventListener('afterprint', () => { document.title = t; }, { once: true });
     return window.print();
   }
-  if (d.act === 'lprev' || d.act === 'lnext' || d.act === 'lnow') { const f = fromKey(S.lmonth); if (d.act === 'lnow') S.lmonth = today().slice(0, 8) + '01'; else { f.setMonth(f.getMonth() + (d.act === 'lprev' ? -1 : 1)); S.lmonth = keyOf(f); } return render(d.act === 'lprev' ? 'prev' : d.act === 'lnext' ? 'next' : 'tab'); }
-  if (d.sidx !== undefined) return scopeForm(jobById(S.job), +d.sidx);
+  if (d.act === 'lprev' || d.act === 'lnext' || d.act === 'lnow') {
+    if (lper() === 'week') S.lweek = d.act === 'lnow' ? mondayOf(today()) : addDays(lRange().a, d.act === 'lprev' ? -7 : 7);
+    else { const f = fromKey(lRange().a); if (d.act === 'lnow') S.lmonth = today().slice(0, 8) + '01'; else { f.setMonth(f.getMonth() + (d.act === 'lprev' ? -1 : 1)); S.lmonth = keyOf(f); } }
+    return render(d.act === 'lprev' ? 'prev' : d.act === 'lnext' ? 'next' : 'tab'); }
+  if (d.lper) { if (d.lper === lper()) return; buzz(); const was = lRange(); store.set('lper', d.lper);  // keep looking at the same stretch of time
+    if (d.lper === 'month') S.lmonth = was.a.slice(0, 8) + '01';
+    else S.lweek = was.cur ? mondayOf(today()) : mondayOf(was.a) < was.a ? addDays(mondayOf(was.a), 7) : was.a;
+    return render('tab'); }
   if (d.veh) { S.vAll = false; return vehDetail(d.veh); }
   if (d.svc) return svcForm((S.data.service || []).find(s => s.row === +d.svc) || {});
   if (d.act === 'vehopen') return vehSheet();
@@ -2589,7 +2625,7 @@ document.addEventListener('click', e => {
   if (d.day) { S.sel = d.day; if (d.day.slice(0, 7) !== S.month.slice(0, 7)) S.month = d.day.slice(0, 8) + '01'; return render(); }
   const act = d.act;
   if (act === 'back') { if (history.state?.job) { S.skipPop = true; history.back(); } closeJobAnimated(); }
-  else if (act === 'wprev' || act === 'wnext') { S.week = addDays(S.week, act === 'wprev' ? -7 : 7); render(act === 'wprev' ? 'prev' : 'next'); }
+  else if (act === 'wprev' || act === 'wnext') { S.sel = addDays(S.sel, act === 'wprev' ? -7 : 7); S.week = mondayOf(S.sel); S.month = S.sel.slice(0, 8) + '01'; render(); }
   else if (act === 'mprev' || act === 'mnext' || act === 'mnow') {
     const f = fromKey(S.month); if (act === 'mnow') S.month = today().slice(0, 8) + '01'; else { f.setMonth(f.getMonth() + (act === 'mprev' ? -1 : 1)); S.month = keyOf(f); }
     S.sel = S.month.slice(0, 7) === today().slice(0, 7) ? today() : S.month; render(act === 'mprev' ? 'prev' : act === 'mnext' ? 'next' : 'tab'); }
