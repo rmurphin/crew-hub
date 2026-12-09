@@ -371,7 +371,44 @@
     return list.length ? `<div class="sec">Daily reports</div><div class="card rpls">${list.map((x) => `<button class="rpi" data-rpview="${x.job}|${x.date}"><span class="d">${fmtDay(x.date, { weekday: "short", month: "short", day: "numeric" })}<small>${esc(first(x.by))}</small></span>
     <span class="s">${esc(x.notes || (x.progress || []).map((p) => p.scope).join(", "))}</span>${x.issues?.length ? `<span class="tag tbd">${esc(x.issues[0])}${x.issues.length > 1 ? " +" + (x.issues.length - 1) : ""}</span>` : ""}</button>`).join("")}</div>` : "";
   }
-  var CLOCK = I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 18), RULES0 = { ot: !0, lunch: 30, lunchOver: 5, close: "19:00", burden: 0, shopSubs: ["Shop work", "Office work", "Social media"], ptoCarry: 40 }, rules = () => ({ ...RULES0, ...S.data?.laborRules || {} }), hoursAll = () => canEdit() ? S.data?.hours || [] : S.data?.myHours || [], mins = (t) => {
+  var CLOCK = I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 18), BELL = I('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>', 18), VAPID = "BJoXQBhKDOvTGQjXq2oCWmXNo45Lreqq58UgME4nLxe2DXrNL1VTR3TdXtWJnMF92pwdwKuEnoY7CR1Zn3woR_U", pushOK = () => !APP && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window, pushOnNow = () => !!store.get("push") && pushOK() && Notification.permission === "granted", pushAsk = () => !APP && !desk() && !DEMO && (isIOS || ANDROID) && !pushOnNow(), b64u = (s) => {
+    let b = atob((s + "=".repeat((4 - s.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from(b, (c) => c.charCodeAt(0));
+  };
+  async function pushSet(on) {
+    if (!S.pushBusy) {
+      S.pushBusy = !0, $(".sheet") && settings();
+      try {
+        let reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+        if (on) {
+          if (await Notification.requestPermission() !== "granted") throw new Error(isIOS ? "Notifications are off for MPNW Crew. Turn them on in iPhone Settings, Notifications, MPNW Crew." : "Notifications are blocked for the hub. Allow them in your browser settings.");
+          sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: !0, applicationServerKey: b64u(VAPID) });
+        }
+        if (sub) {
+          let res = await fetch(DATA_URL, { method: "POST", body: JSON.stringify({ u: S.key, action: "push", op: on ? "on" : "off", sub: sub.toJSON(), device: isIOS ? "iPhone" : ANDROID ? "Android" : "Computer" }) }).then((r) => r.json());
+          if (!res.ok) throw new Error(res.error || "Could not save. Try again.");
+          on || await sub.unsubscribe().catch(() => {
+          });
+        }
+        store.set("push", on ? sub.endpoint : null), buzz(), toast(on ? "Reminder on. If you're still signed in at 5 PM, you'll get a nudge." : "Reminder off.");
+      } catch (e) {
+        toast(e.message || "Could not turn on the reminder.");
+      }
+      S.pushBusy = !1, $(".sheet") ? settings() : render();
+    }
+  }
+  function pushCard() {
+    return pushAsk() ? `<button class="rbtn" data-act="pushask">${BELL}<span><b>Sign-out reminder</b><small>Get a nudge at 5 PM if you're still signed in.</small></span></button>` : "";
+  }
+  function pushSection() {
+    if (APP || DEMO) return "";
+    let head = '<div class="sec">Sign-out reminder</div>';
+    if (!(pushOK() && (!isIOS || installed()))) return isIOS ? head + `<p class="empty" style="margin:0 0 4px;font-size:14px">Get a nudge at 5 PM if you're still signed in. On iPhone this works once the hub is on your home screen: follow the steps below, open MPNW Crew from the new icon, then turn it on here.</p>` : "";
+    let on = pushOnNow(), blocked = Notification.permission === "denied";
+    return head + `<p class="empty" style="margin:0 0 4px;font-size:14px">${on ? "On. If you're still signed in at 5 PM, this phone gets a nudge." : blocked ? isIOS ? "Notifications are off for MPNW Crew. Turn them on in iPhone Settings, Notifications, MPNW Crew, then come back here." : "Notifications are blocked for the hub in this browser. Allow them, then come back here." : "Get a nudge at 5 PM if you're still signed in. Nothing comes if you've already signed out."}</p>
+    <button class="btn${on ? "" : " go"}" data-act="${on ? "pushoff" : "pushon"}"${S.pushBusy ? " disabled" : ""}>${S.pushBusy ? "One moment\u2026" : on ? "Turn off" : "Turn on the reminder"}</button>`;
+  }
+  var RULES0 = { ot: !0, lunch: 30, lunchOver: 5, close: "19:00", burden: 0, shopSubs: ["Shop work", "Office work", "Social media"], ptoCarry: 40 }, rules = () => ({ ...RULES0, ...S.data?.laborRules || {} }), hoursAll = () => canEdit() ? S.data?.hours || [] : S.data?.myHours || [], mins = (t) => {
     let [h, m] = String(t || "").split(":").map(Number);
     return (h || 0) * 60 + (m || 0);
   }, nowHM = () => {
@@ -1257,7 +1294,7 @@
     let todayBlock = mine.length ? mine.map((r) => assignCard(r, "Today", !!evening)).join("") : (evening ? "" : rpDay()) + `<div class="card calm${evening ? " sm" : " hero"}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || "No work today") : "Not scheduled today"}</div><div class="empty">${off ? "" : canEdit() ? "Nothing on the schedule for you today." : "Nothing on the schedule for you. Check with Riley if that seems wrong."}</div>${evening ? "" : clockRow(null)}</div>`, tmrLabel = fmtDay(tmr, { weekday: "short", month: "short", day: "numeric" });
     $("#app").innerHTML = `<header class="band tall">${TOPO("today")}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="hi"><h1>Hi ${esc(first(S.me))}</h1><p>${fmtDay(k, { weekday: "long", month: "long", day: "numeric" })}</p>${DEMO ? '<span class="demo-pill">Demo \xB7 made-up company</span>' : updated()}</div></div></header>`;
-    let colA = evening ? (myOpen() ? clockRow(null) : "") + rpDay() + tmrRows.map((r) => assignCard(r, "Tomorrow \xB7 " + tmrLabel, !1)).join("") : todayBlock, colB = (evening ? '<div class="sec">Earlier today</div>' + todayBlock : tmrRows.length ? `<div class="sec">Tomorrow \xB7 ${tmrLabel}</div>` + tmrRows.map((r) => assignCard(r, fmtDay(tmr, { weekday: "long" }), !0)).join("") : next ? `<div class="sec">Next up \xB7 ${fmtDay(next.d, { weekday: "short", month: "short", day: "numeric" })}</div>` + next.r.map((r) => assignCard(r, fmtDay(next.d, { weekday: "long" }), !0)).join("") : "") + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>` + ptoCard(), board = desk() && canEdit() ? crewsToday(all) : "";
+    let colA = evening ? (myOpen() ? clockRow(null) : "") + rpDay() + tmrRows.map((r) => assignCard(r, "Tomorrow \xB7 " + tmrLabel, !1)).join("") : todayBlock, colB = (evening ? '<div class="sec">Earlier today</div>' + todayBlock : tmrRows.length ? `<div class="sec">Tomorrow \xB7 ${tmrLabel}</div>` + tmrRows.map((r) => assignCard(r, fmtDay(tmr, { weekday: "long" }), !0)).join("") : next ? `<div class="sec">Next up \xB7 ${fmtDay(next.d, { weekday: "short", month: "short", day: "numeric" })}</div>` + next.r.map((r) => assignCard(r, fmtDay(next.d, { weekday: "long" }), !0)).join("") : "") + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>` + pushCard() + ptoCard(), board = desk() && canEdit() ? crewsToday(all) : "";
     $("#app").innerHTML += `<main class="w lift tcols">${pinCard()}<div class="col">${colA}</div><div class="col">${board}${colB}</div></main>`, S.rpTop = !1;
   }
   function crewsToday(all) {
@@ -1397,6 +1434,7 @@
     <p class="empty" style="margin:0">Signed in as <b style="color:var(--ink)">${esc(S.me)}</b></p>
     <p class="empty" style="margin:4px 0 0;font-size:14px">Not you, or got a new phone? Ask Paul for your link.</p>
     <button class="btn go" data-act="refresh">Refresh schedule</button>
+    ${pushSection()}
     <div class="sec">Appearance</div>
     <div class="seg2 seg3" role="group" aria-label="Appearance">${[["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([v, l]) => `<button data-theme-set="${v}" aria-pressed="${(store.get("theme") || "auto") === v}">${l}</button>`).join("")}</div>
     <div class="seg2" role="group" aria-label="App color" style="margin-top:8px">${Object.entries(ACCENTS).map(([v, l]) => `<button data-accent-set="${v}" aria-pressed="${accentOf() === v}"><i class="accsw" style="background:${v === "green" ? "#31693c" : hueHex("#3b5e4a", ACC_HUE[v])}"></i>${l}</button>`).join("")}</div>
@@ -1410,7 +1448,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612091508".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612091715".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -2525,6 +2563,9 @@
   window.crewGo = (g) => {
     GO = g, goShortcut();
   };
+  "serviceWorker" in navigator && navigator.serviceWorker.addEventListener("message", (e) => {
+    e.data && e.data.go === "clock" && window.crewGo("clock");
+  });
   function goShortcut() {
     if (DAYQ && S.data && S.me && !S.splashHold) {
       let d = DAYQ;
@@ -2846,6 +2887,10 @@
     else if (act === "jnew") jobForm(null);
     else if (act === "sadd") scopeForm(jobById(S.job), -1);
     else if (act === "radd") rcptForm({ job: S.job || "" });
+    else if (act === "pushon") pushSet(!0);
+    else if (act === "pushoff") pushSet(!1);
+    else if (act === "pushask")
+      pushOK() && (!isIOS || installed()) ? pushSet(!0) : settings();
     else if (act === "slim") {
       let on = !document.documentElement.classList.contains("slim");
       store.set("slim", on), setSlim(on);

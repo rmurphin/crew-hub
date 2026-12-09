@@ -82,7 +82,7 @@ function doPost(e) {
 
 // Sign-ins and labor edits only need people, pay and jobs, so they skip the full rebuild (map lookups, scope,
 // receipts, reports). That keeps a sign-in or a timesheet change to about a second.
-var LABOR_ACTIONS = { clock: 1, hours: 1, review: 1, weekrate: 1, pto: 1 };
+var LABOR_ACTIONS = { clock: 1, hours: 1, review: 1, weekrate: 1, pto: 1, push: 1, pushdue: 1 };
 function laborData_(ss) {
   var codes = {}, editors = {}, crew = [], pay = {}, jobs = [];
   rows_(ss, 'Crew').forEach(function (r) {
@@ -107,7 +107,9 @@ function save_(b) {
   if (b.action === 'report') return saveReport_(b, data, me);  // anyone on that day's crew
   if (b.action === 'clock') return saveClock_(b, data, me);  // anyone, for themselves, today only
   if (b.action === 'pto') return savePto_(b, data, me);  // anyone asks for their own time off; editors approve
+  if (b.action === 'push') return savePush_(b, me);  // anyone turns the sign-out reminder on or off on their phone
   if (!data.editors[me]) return { ok: false, error: 'Only people with Can edit on the Crew tab can make this change.' };
+  if (b.action === 'pushdue') return pushDue_(b);  // the 5 PM reminder sender asks who is still signed in
   if (b.action === 'job' || b.action === 'scope') return saveJob_(b, data, me);
   if (b.action === 'pin') return savePin_(b, me);
   if (b.action === 'hours') return saveHours_(b, data, me);
@@ -1228,3 +1230,47 @@ function saveService_(b, data, me) {
     return { ok: true };
   } finally { lock.releaseLock(); }
 }
+
+/* ---------- sign-out reminder (iPhone web app) ----------
+   A phone that turns the reminder on saves its push address in the Push tab. Around 5 PM a scheduled job
+   (GitHub Actions in the private app repo) asks pushDue_ who is still signed in and sends those phones
+   "Don't forget to sign out". Phones that are gone are dropped. */
+var PUSH_H = ['Who', 'Endpoint', 'Keys', 'Device', 'Added'];
+function savePush_(b, me) {
+  var ss = SpreadsheetApp.getActive(), sub = b.sub || {}, ep = String(sub.endpoint || '').trim();
+  if (!/^https:\/\/[^\s]{10,900}$/.test(ep)) return { ok: false, error: 'Could not turn on reminders on this phone.' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { ok: false, error: 'Someone else is saving. Try again in a moment.' };
+  try {
+    var sh = tab_(ss, 'Push', PUSH_H, [140, 420, 300, 120, 150]), last = sh.getLastRow();
+    var eps = last > 1 ? sh.getRange(2, 2, last - 1, 1).getValues().map(function (r) { return String(r[0]); }) : [];
+    for (var i = eps.length - 1; i >= 0; i--) if (eps[i] === ep) sh.deleteRow(i + 2);
+    if (b.op !== 'off') {
+      var keys = sub.keys || {};
+      if (!keys.p256dh || !keys.auth) return { ok: false, error: 'Could not turn on reminders on this phone.' };
+      sh.appendRow([me, ep, JSON.stringify({ p256dh: String(keys.p256dh).slice(0, 200), auth: String(keys.auth).slice(0, 100) }), String(b.device || '').slice(0, 40), new Date()]);
+    }
+    return { ok: true };
+  } finally { lock.releaseLock(); }
+}
+function pushDue_(b) {
+  var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  var sh = ss.getSheetByName('Push'); if (!sh || sh.getLastRow() < 2) return { ok: true, due: [] };
+  var gone = (b.gone || []).map(String);
+  if (gone.length) {
+    var v = sh.getRange(2, 2, sh.getLastRow() - 1, 1).getValues();
+    for (var i = v.length - 1; i >= 0; i--) if (gone.indexOf(String(v[i][0])) >= 0) sh.deleteRow(i + 2);
+    if (sh.getLastRow() < 2) return { ok: true, due: [] };
+  }
+  var names = {}; rows_(ss, 'Jobs').forEach(function (r) { var id = txt_(r, 'job id').toUpperCase(); if (id) names[id] = txt_(r, 'job name') || txt_(r, 'name') || id; });
+  names.DRIVE = 'Drive time'; names.SHOP = 'the shop'; names.NEW = 'your job';
+  var open = {}; hours_(ss).forEach(function (h) { if (h.date === today && !h.out) open[h.who] = h; });
+  var due = [];
+  sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues().forEach(function (r) {
+    var who = String(r[0]), h = open[who]; if (!h) return;
+    var keys = {}; try { keys = JSON.parse(r[2]); } catch (e) { return; }
+    due.push({ who: who, endpoint: String(r[1]), keys: keys, job: names[h.job] || h.job, since: h['in'] });
+  });
+  return { ok: true, due: due };
+}
+
