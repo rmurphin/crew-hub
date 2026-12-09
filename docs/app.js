@@ -1410,7 +1410,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612091457".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612091508".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -1823,7 +1823,7 @@
     };
     showSheet(`<div class="ov" data-act="vclose"><div class="sheet ed vhs" role="dialog" aria-modal="true" aria-labelledby="vhH">
     <div class="sh"><h2 id="vhH">Vehicles</h2><button class="done" data-act="vclose">Done</button></div>
-    <p class="sub">Miles come from receipts. Everyone types the odometer when they save one, and gallons on fuel, so MPG fills in by itself.</p>
+    <p class="sub">Miles come from receipts. Everyone types the odometer and gallons on fuel receipts, so MPG fills in by itself.</p>
     ${list.length ? `<div class="vlist">${list.map(card).join("")}</div>` : '<div class="card"><div class="empty">No vehicles yet. Add your trucks and vans, then the crew picks one on every receipt.</div></div>'}
     <div class="btns ${list.length ? "" : "one"}"><button class="btn go" data-act="vadd">${PLUS}Add a vehicle</button>${list.length ? `<button class="btn" data-act="svcadd">${WRENCH}Log service</button>` : ""}</div>
     ${off.length ? `<div class="sec">Not in use</div><div class="card">${off.map((v) => `<button class="lr" data-veh="${esc(v.name)}"><span class="ln">${TRUCK}<span>${esc(v.name)}<small>${mi(vLast(v.name))}</small></span></span>${R}</button>`).join("")}</div>` : ""}
@@ -1919,6 +1919,7 @@
     return v.vehicle ? !v.date || v.date > today() ? "Pick the date of the service." : (v.miles = String(v.miles).replace(/[,\s]/g, ""), +v.miles > 0 ? (v.cost = String(v.cost).replace(/[$,\s]/g, ""), v.cost && !(+v.cost >= 0) ? "Type the cost, like 89.99." : "") : "Type the odometer miles, like 84210.") : "Pick the vehicle.";
   }
   function rcptVehFields(v, isNew) {
+    if (v.cat !== "Fuel") return "";
     let list = vehAll().filter((x) => x.active !== !1 || x.name === v.vehicle);
     if (!list.length) return "";
     let opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? " selected" : ""}>${esc(l)}</option>`, last = v.vehicle ? vLast(v.vehicle) : 0;
@@ -1928,6 +1929,8 @@
     ${v.cat === "Fuel" ? `<label class="fl">Gallons<input data-ff="gallons" inputmode="decimal" value="${esc(v.gallons)}" placeholder="18.4" autocomplete="off"></label>` : ""}`;
   }
   function rcptVehCheck(v, isNew, row) {
+    if (v.cat !== "Fuel")
+      return v.vehicle = "", v.miles = "", v.gallons = "", "";
     if (!vehList().length || !isNew && !v.vehicle) return "";
     if (!v.vehicle) return "Pick the vehicle you drove.";
     if (v.miles = String(v.miles || "").replace(/[,\s]/g, ""), !/^\d+$/.test(v.miles) || !(+v.miles > 0)) return "Type the odometer miles, like 84210. It's needed to save a receipt.";

@@ -1716,7 +1716,7 @@ function previewRcpt(b) {  // preview only: same as the sheet script would do
 }
 
 /* ---------- vehicles: odometer on every receipt, MPG from fill-ups, a service log and reminders ----------
-   Everyone picks the vehicle and types its miles on each receipt (gallons too on fuel). Editors see the
+   Everyone picks the vehicle and types its miles and gallons on each fuel receipt. Editors see the
    numbers per vehicle under Labor > Vehicles and log oil changes, tires, repairs and so on. */
 const TRUCK = I('<path d="M2.5 7.5h11v8.5h-11zM13.5 10.5h4.2l3.3 3.2v2.3h-7.5"/><circle cx="6.5" cy="17.2" r="1.9"/><circle cx="17" cy="17.2" r="1.9"/>', 18);
 const WRENCH = I('<path d="M14.7 6.3a4.2 4.2 0 0 0-5.2 5.4L3.8 17.4a1.9 1.9 0 0 0 2.8 2.8l5.7-5.7a4.2 4.2 0 0 0 5.4-5.2l-2.6 2.6-2.4-.4-.4-2.4z"/>', 18);
@@ -1777,7 +1777,7 @@ function vehSheet() {
       ${al.length ? `<span class="val">${al.map(a => `<em class="${a.bad ? 'bad' : ''}">${WARN}${esc(a.t)}</em>`).join('')}</span>` : s.oilLeft != null ? `<span class="vok">Next oil change in ${mi(s.oilLeft)}</span>` : ''}</button>`; };
   showSheet(`<div class="ov" data-act="vclose"><div class="sheet ed vhs" role="dialog" aria-modal="true" aria-labelledby="vhH">
     <div class="sh"><h2 id="vhH">Vehicles</h2><button class="done" data-act="vclose">Done</button></div>
-    <p class="sub">Miles come from receipts. Everyone types the odometer when they save one, and gallons on fuel, so MPG fills in by itself.</p>
+    <p class="sub">Miles come from receipts. Everyone types the odometer and gallons on fuel receipts, so MPG fills in by itself.</p>
     ${list.length ? `<div class="vlist">${list.map(card).join('')}</div>` : '<div class="card"><div class="empty">No vehicles yet. Add your trucks and vans, then the crew picks one on every receipt.</div></div>'}
     <div class="btns ${list.length ? '' : 'one'}"><button class="btn go" data-act="vadd">${PLUS}Add a vehicle</button>${list.length ? `<button class="btn" data-act="svcadd">${WRENCH}Log service</button>` : ''}</div>
     ${off.length ? `<div class="sec">Not in use</div><div class="card">${off.map(v => `<button class="lr" data-veh="${esc(v.name)}"><span class="ln">${TRUCK}<span>${esc(v.name)}<small>${mi(vLast(v.name))}</small></span></span>${R}</button>`).join('')}</div>` : ''}
@@ -1865,8 +1865,9 @@ function svcCheck(v) {
   v.cost = String(v.cost).replace(/[$,\s]/g, ''); if (v.cost && !(+v.cost >= 0)) return 'Type the cost, like 89.99.';
   return '';
 }
-// Receipt form: vehicle, odometer and (for fuel) gallons. Required on new receipts once vehicles are set up.
+// Receipt form: vehicle, odometer and gallons on Fuel receipts only. Required on new fuel receipts once vehicles are set up.
 function rcptVehFields(v, isNew) {
+  if (v.cat !== 'Fuel') return '';  // vehicle and odometer only on fuel receipts
   const list = vehAll().filter(x => x.active !== false || x.name === v.vehicle); if (!list.length) return '';
   const opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? ' selected' : ''}>${esc(l)}</option>`, last = v.vehicle ? vLast(v.vehicle) : 0;
   return `<div class="f2"><label class="fl">Vehicle<select data-ff="vehicle">${opt('', 'Pick one', !v.vehicle)}${list.map(x => opt(x.name, x.name, x.name === v.vehicle)).join('')}</select></label>
@@ -1875,6 +1876,7 @@ function rcptVehFields(v, isNew) {
     ${v.cat === 'Fuel' ? `<label class="fl">Gallons<input data-ff="gallons" inputmode="decimal" value="${esc(v.gallons)}" placeholder="18.4" autocomplete="off"></label>` : ''}`;
 }
 function rcptVehCheck(v, isNew, row) {
+  if (v.cat !== 'Fuel') { v.vehicle = ''; v.miles = ''; v.gallons = ''; return ''; }
   if (!vehList().length || (!isNew && !v.vehicle)) return '';
   if (!v.vehicle) return 'Pick the vehicle you drove.';
   v.miles = String(v.miles || '').replace(/[,\s]/g, ''); if (!/^\d+$/.test(v.miles) || !(+v.miles > 0)) return 'Type the odometer miles, like 84210. It\'s needed to save a receipt.';
