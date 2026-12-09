@@ -383,7 +383,7 @@ async function rpSend() {
 function rpView(job, date) {
   const x = rpFor(job, date), j = jobById(job) || {};
   if (!x) return;
-  showSheet(`<div class="ov" data-act="close"><div class="sheet ed rp" role="dialog" aria-modal="true" aria-labelledby="rvH">
+  showSheet(`<div class="ov" data-act="close"><div class="sheet pg ed rp" role="dialog" aria-modal="true" aria-labelledby="rvH">
     <div class="sh"><h2 id="rvH">Daily report</h2><button class="done" data-act="close">Done</button></div>
     ${rpBody(x, j)}
     ${x.by === S.me || canEdit() ? `<div class="btns one"><button class="btn" data-rpnew="${x.job}|${x.date}">${PENCIL}Edit report</button></div>` : ''}
@@ -416,7 +416,7 @@ function rpAllBtn() {
 function reportsAll() {
   S.rpBack = false;
   const g = rpGroups();
-  showSheet(`<div class="ov" data-act="close"><div class="sheet ed rpall" role="dialog" aria-modal="true" aria-labelledby="raH">
+  showSheet(`<div class="ov" data-act="close"><div class="sheet pg ed rpall" role="dialog" aria-modal="true" aria-labelledby="raH">
     <div class="sh"><h2 id="raH">Daily reports</h2><button class="done" data-act="close">Done</button></div>
     ${g.length ? g.map(([job, l], i) => { const j = jobById(job) || {};
       return `<details class="rpg"${(S.rpOpen ? S.rpOpen === job : i === 0) ? ' open' : ''} data-rpg="${esc(job)}"><summary>${jdot(job)}<span class="rgn"><b>${esc(j.name || job)}</b><small>${l.length} report${l.length > 1 ? 's' : ''} · latest ${fmtDay(l[0].date, { weekday: 'short', month: 'short', day: 'numeric' })}</small></span><i class="rgc" aria-hidden="true">${RIGHT}</i></summary>
@@ -730,7 +730,7 @@ function laborList(kind, key) {
   S.lsheet = kind + '|' + key;
   const R = lRange(), split = otSplit(S.data.hours || []), list = (S.data.hours || []).filter(e => inL(e.date, R) && e[kind] === key).sort((a, b) => b.date.localeCompare(a.date) || mins(b.in) - mins(a.in));
   const title = kind === 'job' ? (jobById(key)?.name || key) : key, tot = list.reduce((t, e) => t + worked(e), 0), cost = list.reduce((t, e) => t + costOf(e, split.get(e)), 0);
-  showSheet(`<div class="ov" data-act="lclose"><div class="sheet ed lpop" role="dialog" aria-modal="true" aria-labelledby="lH">
+  showSheet(`<div class="ov" data-act="lclose"><div class="sheet pg ed lpop" role="dialog" aria-modal="true" aria-labelledby="lH">
     <div class="sh"><h2 id="lH">${kind === 'job' ? jdot(key) : ''}${esc(title)}</h2><button class="done" data-act="lclose">Done</button></div>
     <p class="sub">${R.unit === 'week' ? R.sub : R.title} · ${hrsL(tot)} · ${money(cost)}</p>
     <div class="card hl">${list.map(e => { const s = split.get(e);
@@ -879,7 +879,7 @@ function payReport(w) {
       <div class="prk">${[...new Set(p.rows.map(e => e.job + '\u0000' + (e.sub || '')))].map(k => { const [id, sub] = k.split('\u0000'); return `<span style="--jc:${jobColor(id)}"><i class="jsw"></i>${esc(lineName({ job: id, sub }))} <b>${hm(p.rows.filter(e => e.job === id && (e.sub || '') === sub).reduce((t, e) => t + worked(e), 0))}</b></span>`; }).join('')}</div>
       <div class="prw"><table class="prt prd"><thead><tr><th class="dy">Day</th><th class="jh">Job</th><th class="n">Clock in</th><th class="n">Clock out</th><th class="n">Total</th><th class="n">Day total</th><th class="c">Prevailing</th><th class="c">Job type</th><th class="c st">State</th><th class="ad">Address</th><th class="ad">Manager notes</th></tr></thead><tbody>${body}</tbody></table></div></section>`; };
   const T = names.reduce((t, n) => { for (const k of ['reg', 'ot', 'pw', 'brk', 'gross', 'pto']) t[k] += ppl[n][k]; return t; }, { reg: 0, ot: 0, pw: 0, brk: 0, gross: 0, pto: 0 });
-  showSheet(`<div class="ov" data-act="close"><div class="sheet ed lpop payw" role="dialog" aria-modal="true" aria-labelledby="pH">
+  showSheet(`<div class="ov" data-act="close"><div class="sheet pg ed lpop payw" role="dialog" aria-modal="true" aria-labelledby="pH">
     <div class="sh"><h2 id="pH">${S.fromTs ? `<button class="shb" data-act="tsback" aria-label="Back to timesheets">${L}</button>` : ''}Payroll report</h2><button class="done" data-act="${S.fromTs ? 'tsclose' : 'close'}">Done</button></div>
     ${(() => { const left = names.filter(x => !reviewed(w, x)); return left.length ? `<p class="hint warnh">${WARN}<span>Not reviewed yet: ${left.map(x => esc(first(x))).join(', ')}. <button class="sgnw" data-act="${S.fromTs ? 'tsback' : 'tsopen'}">Review in timesheets</button></span></p>` : `<p class="hint okh">${CHECK}<span>Everyone is reviewed. Save the PDF and send it.</span></p>`; })()}
     ${open ? `<p class="hint warnh">${WARN}<span>${open} entr${open > 1 ? 'ies need' : 'y needs'} a look this week before you send it. Fix ${open > 1 ? 'them' : 'it'} in timesheets.</span></p>` : ''}
@@ -991,7 +991,7 @@ async function ptoDecide(keys, op) {
 function ptoAdmin() {
   S.pt = null; S.ptBack = true;
   const pend = ptoGroups(ptoPending()), crew = (S.data.crew || []).map(c => c.name);
-  showSheet(`<div class="ov" data-act="ptclose"><div class="sheet ed lpop ptall" role="dialog" aria-modal="true" aria-labelledby="paH">
+  showSheet(`<div class="ov" data-act="ptclose"><div class="sheet pg ed lpop ptall" role="dialog" aria-modal="true" aria-labelledby="paH">
     <div class="sh"><h2 id="paH">Time off</h2><button class="done" data-act="ptclose">Done</button></div>
     <p class="sub">Everyone earns 1 hr of PTO for every 40 hrs worked (Washington paid sick leave). Tap a person to set their balance or add time off.</p>
     ${pend.length ? `<div class="sec">Waiting for you <span class="ptcount">${pend.length}</span></div><div class="card ptl">${pend.map(ptoReqRow).join('')}</div>` : ''}
@@ -1083,7 +1083,7 @@ function timesheet(who, w) {
       <em>${rs.length ? (tot || rs.every(e => e.out) ? hm(tot) : 'On the clock') : offs.some(x => x.date === d) ? 'Time off' : fut ? '' : d === today() ? 'Not signed in yet' : 'No hours'}</em>${fut ? '' : `<button class="tsadd" data-tladd="${d}" aria-label="Add hours on ${fmtDay(d, { weekday: 'long' })}">${PLUS}</button>`}</div>
       ${rs.map(e => line(e, lineKey(e))).join('')}${dr.map(x => line(x, x.key)).join('')}${offs.filter(x => x.date === d).map(x => `<button class="tpto" data-ptwho="${esc(n)}">${PLANE}<b>PTO · ${hrsH(x.hours)}</b><span>${esc(x.note || 'Paid sick leave')}</span></button>`).join('')}</section>`; }).join('');
   const box = $('#sheet .sheet'), top = box?.scrollTop || 0, foc = document.activeElement?.dataset?.tl;
-  T.drawing = true; try { showSheet(`<div class="ov" data-act="tsclose"><div class="sheet ed lpop payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
+  T.drawing = true; try { showSheet(`<div class="ov" data-act="tsclose"><div class="sheet pg ed lpop payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
     <div class="sh"><h2 id="tH">Timesheets</h2><button class="done" data-act="tsclose">Done</button></div>
     <div class="tsp" role="tablist" aria-label="Person"><button role="tab" aria-selected="false" data-tsw="">${PEOPLE_I}Everyone</button>${tsPeople().map(x => `<button role="tab" aria-selected="${x === n}" data-tsw="${esc(x)}"><i class="av" style="background:${avColor(x)}">${esc(x[0])}</i>${esc(first(x))}</button>`).join('')}</div>
     <div class="wk tswk"><button data-act="tsprev" aria-label="Previous week">${L}</button><b>${range}<br>${now ? '<span class="mt">This week, to date</span>' : '<button class="jt" data-act="tsnow">Back to this week</button>'}</b><button data-act="tsnext" aria-label="Next week"${now ? ' disabled' : ''}>${R}</button></div>
@@ -1302,7 +1302,7 @@ function tsWeek() {
     const st = iss ? `<small class="tgst wn">${iss} to fix</small>` : reviewed(wk, n) ? `<small class="tgst ok">${CHECK}Reviewed</small>` : mine.length ? '<small class="tgst">To review</small>' : '';
     return `<button class="tgrow" data-tsw="${esc(n)}"><span class="tgp"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><b class="tgf">${esc(first(n))}</b><b class="tgfl">${esc(n)}</b>${st}</span>${days.map(d => cell(n, d)).join('')}<span class="tgw"><b>${tot ? hm(tot) : '–'}</b><small>${ot ? `${hm(ot)} OT` : ''}</small></span></button>`; }).join('');
   const stat = [[hm(t.reg), 'Regular'], [hm(t.ot), 'Overtime'], [hm(t.reg + t.ot), 'Total paid'], [hm(t.brk), 'Unpaid breaks'], [hm(t.pw), 'Prevailing wage'], [money0(t.gross), 'Gross est.']];
-  showSheet(`<div class="ov" data-act="tsclose"><div class="sheet ed lpop payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
+  showSheet(`<div class="ov" data-act="tsclose"><div class="sheet pg ed lpop payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
     <div class="sh"><h2 id="tH">Timesheets</h2><button class="done" data-act="tsclose">Done</button></div>
     <div class="tsp" role="tablist" aria-label="Person"><button role="tab" aria-selected="true" data-tsw="">${PEOPLE_I}Everyone</button>${ppl.map(x => `<button role="tab" aria-selected="false" data-tsw="${esc(x)}"><i class="av" style="background:${avColor(x)}">${esc(x[0])}</i>${esc(first(x))}</button>`).join('')}</div>
     <div class="wk tswk"><button data-act="tsprev" aria-label="Previous week">${L}</button><b>${range}<br>${now ? '<span class="mt">This week, to date</span>' : '<button class="jt" data-act="tsnow">Back to this week</button>'}</b><button data-act="tsnext" aria-label="Next week"${now ? ' disabled' : ''}>${R}</button></div>
@@ -1920,7 +1920,7 @@ function vehSheet() {
     return `<button class="vcard" data-veh="${esc(v.name)}"><span class="vtop"><i class="vic">${TRUCK}</i><span class="vnm"><b>${esc(v.name)}</b><small>${esc(vSub(v)) || 'Tap to see details'}</small></span><span class="vmi">${s.miles ? Math.round(s.miles).toLocaleString('en-US') : '–'}<small>miles</small></span></span>
       <span class="vst"><span><b>${s.mpg ? s.mpg.toFixed(1) : '–'}</b><small>MPG</small></span><span><b>${s.m30 != null ? Math.round(s.m30).toLocaleString('en-US') : '–'}</b><small>Miles, 30 days</small></span><span><b>${money0(s.fuelMo)}</b><small>Fuel this month</small></span></span>
       ${al.length ? `<span class="val">${al.map(a => `<em class="${a.bad ? 'bad' : ''}">${WARN}${esc(a.t)}</em>`).join('')}</span>` : s.oilLeft != null ? `<span class="vok">Next oil change in ${mi(s.oilLeft)}</span>` : ''}</button>`; };
-  showSheet(`<div class="ov" data-act="vclose"><div class="sheet ed vhs" role="dialog" aria-modal="true" aria-labelledby="vhH">
+  showSheet(`<div class="ov" data-act="vclose"><div class="sheet pg ed vhs" role="dialog" aria-modal="true" aria-labelledby="vhH">
     <div class="sh"><h2 id="vhH">Vehicles</h2><button class="done" data-act="vclose">Done</button></div>
     <p class="sub">Miles come from receipts. Everyone types the odometer and gallons on fuel receipts, so MPG fills in by itself.</p>
     ${list.length ? `<div class="vlist">${list.map(card).join('')}</div>` : '<div class="card"><div class="empty">No vehicles yet. Add your trucks and vans, then the crew picks one on every receipt.</div></div>'}
@@ -1943,7 +1943,7 @@ function vehDetail(n) {
   const line = h => { if (h.k === 'svc') { const s = h.s; return `<button class="rc vh" data-svc="${s.row}"><span class="rcd"><small>${fmtDay(s.date, { month: 'short' })}</small>${+s.date.slice(8, 10)}</span><span class="rcm"><b>${WRENCH}${esc(s.type)}</b><small>${esc([mi(s.miles), s.shop].filter(Boolean).join(' · '))}</small></span><span class="rca">${s.cost ? money(s.cost) : ''}</span></button>`; }
     const r = h.r, i = st.fills.indexOf(r), prev = st.fills[i - 1], d = prev ? r.miles - prev.miles : 0, mpg = d > 0 && +r.gallons ? d / r.gallons : 0;
     return `<button class="rc vh" data-rrow="${r.row}"><span class="rcd"><small>${fmtDay(r.date, { month: 'short' })}</small>${+r.date.slice(8, 10)}</span><span class="rcm"><b>${esc(r.vendor || 'Fuel')}</b><small>${esc([mi(r.miles), r.gallons ? (+r.gallons).toFixed(1) + ' gal' : '', mpg && mpg < 60 ? mpg.toFixed(1) + ' MPG' : ''].filter(Boolean).join(' · '))}</small></span><span class="rca">${money(r.amount)}</span></button>`; };
-  showSheet(`<div class="ov" data-act="vclose"><div class="sheet ed vhs" role="dialog" aria-modal="true" aria-labelledby="vdH">
+  showSheet(`<div class="ov" data-act="vclose"><div class="sheet pg ed vhs" role="dialog" aria-modal="true" aria-labelledby="vdH">
     <div class="sh"><h2 id="vdH"><button class="shb" data-act="vback" aria-label="All vehicles">${L}</button>${esc(v.name)}</h2><button class="done" data-act="vclose">Done</button></div>
     ${vSub(v) ? `<p class="sub">${esc(vSub(v))}</p>` : ''}
     <div class="vhero"><div><b>${st.miles ? Math.round(st.miles).toLocaleString('en-US') : '–'}</b><span>miles on the odometer</span></div>${TRUCK}</div>
@@ -2292,18 +2292,32 @@ function addPick(k) {
 /* ---------- motion: the header map drifts slower than the page, and cards rise into place as they scroll into view ---------- */
 const motionOK = matchMedia('(prefers-reduced-motion: no-preference)');
 /* Pop-up sheets slide up when they open and down when they close. Redrawing an open sheet (typing, toggles) doesn't replay it. */
+/* Pages (timesheets, reports, payroll, time off, vehicles) open as full pages with the tab bar still showing. A pop-up opened from a page
+   (fix hours, edit a vehicle) floats over that page, which waits in #pgkeep until the page redraws or everything closes. */
 let sheetT = 0;
+function pageHead(ov) {
+  const sh = ov.querySelector('.sheet>.sh'), h2 = sh?.querySelector('h2'); if (!h2) return;
+  const up = h2.querySelector('.shb'), act = (up || sh.querySelector('.done'))?.dataset.act || 'close', t = h2.cloneNode(true);
+  t.querySelector('.shb')?.remove(); t.removeAttribute('id');
+  ov.insertAdjacentHTML('afterbegin', `<header class="band pgh">${TOPO('bar')}<div class="w jp"><div class="jtop"><button class="back" data-act="${act}">${L}Back</button></div><h1>${t.innerHTML}</h1></div></header>`);
+}
 function showSheet(html) {
-  clearTimeout(sheetT); const box = $('#sheet'), fresh = !box.firstChild || box.querySelector('.ov.out');
-  box.innerHTML = html; document.documentElement.classList.add('locked');
+  clearTimeout(sheetT); const box = $('#sheet'), keep = $('#pgkeep'), was = box.querySelector('.ov:not(.out)');
+  const t = document.createElement('template'); t.innerHTML = html; const ovN = t.content.querySelector('.ov'), page = !!ovN?.querySelector('.sheet.pg');
+  let fresh = !box.firstChild || !!box.querySelector('.ov.out');
+  if (page) { ovN.classList.add('pg'); if (keep.firstChild || was?.classList.contains('pg')) fresh = false; keep.innerHTML = ''; }
+  else if (was?.classList.contains('pg')) { was.classList.remove('anim'); was.inert = true; keep.replaceChildren(was); fresh = true; }
+  box.replaceChildren(t.content); if (page) pageHead(box.querySelector('.ov')); document.documentElement.classList.add('locked');
   const sh = box.querySelector('.sheet'); if (sh) { const bar = sh.querySelector(':scope>.sh'); if (bar) sh.style.setProperty('--shh', bar.offsetHeight + 'px'); sh.addEventListener('scroll', () => sh.classList.toggle('scrolled', sh.scrollTop > 4), { passive: true }); }
   if (fresh && motionOK.matches) box.querySelector('.ov').classList.add('anim');
 }
-function closeSheet() {
-  const box = $('#sheet'), ov = box.querySelector('.ov'); document.documentElement.classList.remove('locked');
-  if (!ov || !motionOK.matches) { box.innerHTML = ''; return; }
-  ov.classList.remove('anim'); ov.classList.add('out'); clearTimeout(sheetT); sheetT = setTimeout(() => { box.innerHTML = ''; }, 220);
+function closeSheet(now) {
+  const box = $('#sheet'), keep = $('#pgkeep'), ov = box.querySelector('.ov'); document.documentElement.classList.remove('locked');
+  if (!ov || !motionOK.matches || now) { box.innerHTML = ''; keep.innerHTML = ''; return; }
+  ov.classList.remove('anim'); ov.classList.add('out'); clearTimeout(sheetT); sheetT = setTimeout(() => { box.innerHTML = ''; keep.innerHTML = ''; }, 220);
 }
+// Tapping a tab leaves any open page.
+function leavePages() { if (!$('#sheet .ov.pg, #pgkeep .ov')) return false; Object.assign(S, { lsheet: null, ts: null, pt: null, ptBack: false, vw: null, vAll: false, rpBack: false, fromTs: false }); closeSheet(true); return true; }
 /* Press feedback: buttons sink a moment after the finger lands, and not at all if the finger is starting a scroll. */
 const PRESS = 'button, a.btn, .ov .pick button, label.ck';
 let pressEl = null, pressT = 0, pressXY = null;
@@ -2692,7 +2706,7 @@ document.addEventListener('click', e => {
   if (d.edrow) return editor(JSON.parse(d.edrow));
   if (d.edmode) { S.ed.off = d.edmode === 'off'; S.ed.err = ''; return drawEditor(); }
   if (d.crew && S.ed) { const c = S.ed.crew, i = c.indexOf(d.crew); i < 0 ? c.push(d.crew) : c.splice(i, 1); b.setAttribute('aria-pressed', i < 0); return; }
-  if (d.tab) { buzz(); if (d.tab === S.tab && !S.job) return scrollTo({ top: 0, behavior: motionOK.matches ? 'smooth' : 'auto' }); S.tab = d.tab; S.job = null; scrollTo(0, 0); return render('tab'); }
+  if (d.tab) { buzz(); const left = leavePages(); if (d.tab === S.tab && !S.job) return left ? undefined : scrollTo({ top: 0, behavior: motionOK.matches ? 'smooth' : 'auto' }); S.tab = d.tab; S.job = null; scrollTo(0, 0); return render('tab'); }
   if (d.job) return openJobFrom(d.job, b.closest('[data-vt], .jl, .as, .card'));
   if (d.day) { S.sel = d.day; if (d.day.slice(0, 7) !== S.month.slice(0, 7)) S.month = d.day.slice(0, 8) + '01'; return render(); }
   const act = d.act;
