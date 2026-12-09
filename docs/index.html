@@ -122,7 +122,7 @@ a{color:inherit}
 /* tab bar */
 /* calendar */
 .cal{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px 8px 12px}
-.cw,.cg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.cw,.cg{display:grid;grid-template-columns:minmax(0,var(--su,1fr)) repeat(5,minmax(0,1fr)) minmax(0,var(--sa,1fr));gap:3px}
 .cw span{text-align:center;font-size:12px;font-weight:800;color:var(--mute);padding:2px 0 6px}
 .cd{position:relative;min-height:58px;border:0;border-radius:11px;background:none;padding:6px 3px 5px;display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--ink)}
 .cd b{font-size:15px;font-weight:750;line-height:26px;min-width:26px;height:26px;border-radius:50%;font-variant-numeric:tabular-nums}
@@ -230,6 +230,15 @@ html{overscroll-behavior-y:none}
 .seg2{display:grid;grid-template-columns:1fr 1fr;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:3px}
 .seg2 button{min-height:42px;border:0;border-radius:9px;background:none;font-weight:800;font-size:15px;color:var(--mute)}
 .seg2 [aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.wkhd{display:flex;align-items:center;gap:10px;margin-top:18px;margin-bottom:-6px}.wkhd b{flex:1;font-size:19px;font-weight:800;letter-spacing:-.01em;display:flex;flex-direction:column}.wkhd b small{font-size:13px;font-weight:600;color:var(--mute);letter-spacing:0}
+.wkhd .icb{margin:0;background:var(--card);border:1px solid var(--line);color:var(--ink)}
+section.day.dpk{box-shadow:inset 0 0 0 2px var(--green2);border-radius:18px}
+main.calx{padding-top:0}
+html:not(.desk) main.calw:not(.calx){padding-bottom:10px}
+html:not(.desk) main.wkb{padding-bottom:8px}
+.seg2.lper{margin:0 0 12px}.seg2.lper button{min-height:36px;font-size:14px}
+html.desk .dact .seg2.lper{margin:0 6px 0 0;width:170px;align-self:center;flex:none}
+html.desk .wkhd,html.desk main.wkb{width:min(1800px,calc(100% - 48px))}
 .f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .fl{display:flex;flex-direction:column;gap:6px;font-size:13.5px;font-weight:800;color:var(--mute)}
 .fl input,.fl select,.fl textarea{font:inherit;font-size:16px;font-weight:600;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:12px;min-height:48px;padding:0 12px;width:100%;box-sizing:border-box}
@@ -540,7 +549,7 @@ html.desk main.board .as{display:flex;flex-direction:column;align-items:flex-sta
 html.desk main.board .as .pen{position:absolute;top:14px;right:12px;margin:0}
 html.desk main.board .as .c{width:100%;flex-wrap:wrap;justify-content:space-between}
 /* Calendar on a computer: fills the page, every job with its crew, weekdays get more room */
-html.desk .calw{display:grid;grid-template-columns:minmax(0,1fr) 340px;column-gap:18px;align-items:start;width:min(1800px,calc(100% - 48px));padding-bottom:0}
+html.desk .calw{display:grid;grid-template-columns:minmax(0,1fr);column-gap:18px;align-items:start;width:min(1800px,calc(100% - 48px));padding-bottom:0}
 html.desk .calw>.sec{display:none}
 html.desk .calw>.cal{grid-column:1;grid-row:2}
 html.desk .calw>.day{grid-column:2;grid-row:2;margin:12px 0 0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
@@ -548,7 +557,7 @@ html.desk .calw>.day .dh{position:static}
 html.desk .calw>.legend{grid-column:1/-1;grid-row:1;display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0;min-width:0}
 html.desk .calw>.legend .lg{margin:0}
 html.desk .calw .cal{margin-top:12px;display:flex;flex-direction:column;height:calc(100vh - 240px);padding:8px 10px 6px}
-html.desk .cw,html.desk .cg{grid-template-columns:repeat(5,minmax(0,1fr)) repeat(2,minmax(0,.6fr))}
+html.desk .cw,html.desk .cg{grid-template-columns:minmax(0,var(--su,.6fr)) repeat(5,minmax(0,1fr)) minmax(0,var(--sa,.6fr))}
 html.desk .cw{padding:4px 0 8px}
 html.desk .cw span{text-align:left;padding-left:8px}
 html.desk .cg{flex:1;min-height:0;grid-template-rows:repeat(var(--wk),minmax(0,1fr));gap:6px}
@@ -1017,6 +1026,41 @@ html.desk.slim .nbd{position:absolute;top:6px;left:auto;right:6px;margin:0}
 .tsr .tsadd{background:var(--card);border-color:var(--line);color:var(--green2)}.tsr .tson{color:var(--green2)}.tsr small.wn,.tgw small.wn{color:var(--amberink)}
 .tsp button svg{margin-left:6px}
 .tgs{grid-template-columns:repeat(3,1fr) !important}html.desk .tgs{grid-template-columns:repeat(6,1fr) !important}.tsr .prst.tgs div:last-child{grid-column:auto}
+/* Timesheets, everyone: plain numbers in fixed columns, second line reserved so rows line up */
+.tg{margin-top:6px}
+.tghd,.tgrow{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr)) 58px;column-gap:2px;align-items:start}
+.tghd{position:sticky;top:0;z-index:1;background:var(--card);padding:6px 0 8px;border-bottom:1px solid var(--line)}
+.tghd .tgp{display:none}
+.tghd b{display:block;font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+.tghd small{display:block;font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
+.tghd .td b,.tghd .td small{color:var(--green2)}
+.tgrow{width:100%;border:0;background:none;padding:12px 0 10px;border-bottom:1px solid var(--line);text-align:left;color:var(--ink);font:inherit;cursor:pointer}
+.tgrow:active{background:var(--soft)}
+.tgrow .tgp{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:0 0 8px;min-width:0}
+.tgp .av{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:800;font-style:normal;flex:none}
+.tgp .tgf{font-size:15.5px;font-weight:800;color:var(--ink)}.tgp .tgfl{display:none}
+.tgst{margin-left:auto;font-size:12px;font-weight:700;color:var(--mute);display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.tgst.ok{color:var(--green2)}.tgst.ok svg{width:13px;height:13px}.tgst.wn{color:#b45309}
+.tgd,.tgw{text-align:center;min-width:0}
+.tgrow .tgd b,.tgrow .tgw b{display:block;height:22px;line-height:22px;font-size:15.5px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.tgrow .tgd small,.tgrow .tgw small{display:block;height:15px;line-height:15px;font-size:11px;color:var(--mute);white-space:nowrap}
+.tgrow .tgw{text-align:right;padding-right:4px}.tghd .tgw{text-align:right;padding-right:4px}
+.tgrow .tgw b{font-weight:850}
+.tgd.td{background:color-mix(in srgb,var(--green2) 8%,transparent);border-radius:8px}
+.tgrow .tgd.none b{color:var(--mute);font-weight:500}
+.tgrow .tgd.live b{color:var(--green2)}.tgrow .tgd.live .cdot{display:inline-block;width:6px;height:6px;margin:0 3px 2px 0;vertical-align:middle}
+.tgrow .tgd.bad b,.tgrow .tgd.bad small{color:#b45309;font-weight:800}
+@media(prefers-color-scheme:dark){.tgst.wn,.tgrow .tgd.bad b,.tgrow .tgd.bad small{color:#f3b35a}}
+.tsr .prst span{text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:650}
+html.desk .tghd,html.desk .tgrow{grid-template-columns:230px repeat(var(--n),minmax(0,1fr)) 96px;column-gap:6px;align-items:center}
+html.desk .tghd .tgp{display:block;text-align:left;font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);padding-left:4px}
+html.desk .tgrow{padding:10px 0}
+html.desk .tgrow:hover{background:var(--soft)}
+html.desk .tgrow .tgp{grid-column:auto;margin:0;padding-left:4px;display:grid;grid-template-columns:30px 1fr;column-gap:10px;align-items:center}
+html.desk .tgp .av{width:30px;height:30px;grid-row:span 2}
+html.desk .tgp .tgf{display:none}html.desk .tgp .tgfl{display:block;color:var(--ink);font-size:14.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.desk .tgst{margin:0;justify-self:start}
+html.desk .tgrow .tgd small:empty,html.desk .tgrow .tgw small:empty{visibility:hidden}
 .tgt0{min-width:0}.tgt0 th{text-align:center !important}.tgt0 th small{display:block;font-weight:600;text-transform:none;letter-spacing:0}.tgt0 th.td{color:var(--green2)}
 .tgt0 th:first-child{text-align:left !important}.tgt0 th:last-child,.tgt0 td.tgt{text-align:right !important}
 .tgr{cursor:pointer}.tgr:hover td{background:var(--soft)}
@@ -1280,6 +1324,16 @@ html:not(.desk) .tabbar{background:var(--card);-webkit-backdrop-filter:none;back
 html:not(.desk) .tbi{background:var(--btn);box-shadow:var(--hl),0 4px 12px -4px rgba(16,60,30,.55)}
 html:not(.desk) .tabbar button[aria-current=page],html:not(.desk) .tabbar button[aria-current=page] svg{color:#fff}
 html:not(.desk) .tabbar::after{content:"";position:absolute;left:-12px;right:-12px;top:100%;height:calc(14px + var(--sab));background:var(--bg);pointer-events:none}
+/* Phone, editors: Add lives in the middle of the tab bar, raised like Punchlist's + */
+.tabbar .tplus{display:none}
+html:not(.desk) .tabbar.tp .tplus{display:flex;background:var(--btn);color:#fff;box-shadow:var(--hl),0 4px 12px -4px rgba(16,60,30,.55);margin:0 3px}
+html:not(.desk) .tabbar.tp .tplus svg{width:24px;height:24px;color:#fff}
+html:not(.desk) .tabbar.tp .tplus:active{transform:scale(.94)}
+html:not(.desk) .tabbar.tp .tbi{width:calc((100% - 12px) / (var(--tn,4) + 1));transform:translateX(calc(var(--ti,0) * 100% + var(--tg,0px)))}
+html:not(.desk) .tabbar.tp button[aria-current=page]{color:var(--ink)}
+html:not(.desk) .tabbar.tp button[aria-current=page] svg{color:var(--ink)}
+html:not(.desk) .tabbar.tp .tbi{background:rgba(20,28,22,.07);box-shadow:none}
+@media(prefers-color-scheme:dark){html:not(.desk) .tabbar.tp .tbi{background:rgba(255,255,255,.09)}}
 /* vehicles */
 .vhs .sub{margin:0 0 14px}
 .vlist{display:flex;flex-direction:column;gap:12px}
@@ -1332,7 +1386,6 @@ html:not(.desk) .tabbar::after{content:"";position:absolute;left:-12px;right:-12
 <div id="cbar" aria-hidden="true"><button class="cbk" data-act="back" tabindex="-1" aria-label="Back"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><span id="cbt"></span></div>
 <nav class="tabbar" id="tabs" hidden aria-label="Sections"><i class="tbi" aria-hidden="true"></i>
   <button data-tab="today" aria-current="page"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>Today</button>
-  <button data-tab="week"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".6"/><circle cx="4" cy="12" r=".6"/><circle cx="4" cy="18" r=".6"/></svg>Week</button>
   <button data-tab="cal"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/></svg>Calendar</button>
   <button data-tab="jobs"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h16v11H4z"/><path d="M9 8.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v2.5M4 13h16"/></svg>Jobs</button>
 </nav>
