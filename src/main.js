@@ -15,6 +15,7 @@ const fromKey = k => { const [y, m, d] = k.split('-').map(Number); return new Da
 const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return keyOf(d); };
 const today = () => keyOf(new Date());
 const mondayOf = k => { const d = fromKey(k); return addDays(k, -((d.getDay() + 6) % 7)); };
+const sundayOf = k => addDays(k, -fromKey(k).getDay());  // the calendar's weeks start on Sunday (payroll weeks stay Mon-Sun)
 const fmtDay = (k, o) => fromKey(k).toLocaleDateString('en-US', o);
 const first = n => String(n || '').split(' ')[0];
 const time12 = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${(h % 12) || 12}:${pad(m || 0)} ${h < 12 ? 'AM' : 'PM'}`; };
@@ -1315,12 +1316,12 @@ function daySection(d, rows) {
 const PALETTE = ['#22a861', '#2f7be0', '#eba312', '#ec5b37', '#8b5cf6', '#0ea5a5', '#e0418f', '#7fae12', '#b5793a', '#4f6bd8', '#1f4e9c', '#6b7a8f', '#821717', '#824417', '#826717', '#678217', '#3b8217', '#17823b', '#178270', '#176782', '#174482', '#201782', '#551782', '#821770', '#da6262', '#da9462', '#dabc62', '#bcda62', '#8ada62', '#62da8a', '#62dac6', '#62bcda', '#6294da', '#6c62da', '#a862da', '#da62c6', '#914646', '#916546', '#917e46', '#7e9146', '#5f9146', '#46915f', '#469184', '#467e91', '#466591', '#4c4691', '#714691', '#914684'];
 const jobColor = id => { const c = jobById(id)?.color; if (c) return c; const ids = [...new Set((S.data?.schedule || []).filter(r => r.job).map(r => r.job))].sort(); const i = ids.indexOf(id); return i < 0 ? '#8a938c' : PALETTE[i % PALETTE.length]; };
 function calScreen() {
-  const m0 = S.month, first = fromKey(m0), start = mondayOf(m0), mm = m0.slice(0, 7);
-  const lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0), weeks = Math.ceil(((first.getDay() + 6) % 7 + lastDay.getDate()) / 7);
+  const m0 = S.month, first = fromKey(m0), start = sundayOf(m0), mm = m0.slice(0, 7);
+  const lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0), weeks = Math.ceil((first.getDay() + lastDay.getDate()) / 7);
   const rowsFor = d => rowsOn(d);  // everyone; your own days get a dot
   const cells = [...Array(weeks * 7)].map((_, i) => {
     const d = addDays(start, i), rows = rowsFor(d), jobs = rows.filter(r => r.job), off = rows.find(r => !r.job), out = d.slice(0, 7) !== mm;
-    const cls = ['cd', jobs.some(r => r.crew.includes(S.me)) && 'mine', out && 'out', d === today() && 'tdy', d === S.sel && 'sel', off && 'off', S.changed.has(d) && 'chg', i % 7 > 4 && 'we', d < today() && 'past'].filter(Boolean).join(' ');
+    const cls = ['cd', jobs.some(r => r.crew.includes(S.me)) && 'mine', out && 'out', d === today() && 'tdy', d === S.sel && 'sel', off && 'off', S.changed.has(d) && 'chg', (i % 7 === 0 || i % 7 === 6) && 'we', d < today() && 'past'].filter(Boolean).join(' ');
     const label = `${fmtDay(d, { weekday: 'long', month: 'long', day: 'numeric' })}: ${off ? esc(off.notes || 'off') : jobs.length ? jobs.map(r => esc(jobById(r.job)?.name || r.job)).join(', ') : 'nothing scheduled'}`;
     return `<button class="${cls}" data-day="${d}" aria-label="${label}"${d === S.sel ? ' aria-pressed="true"' : ''}><b>${+d.slice(8)}</b>${off ? '<span class="ofl">Off</span>' : `<span class="bars">${jobs.slice(0, 3).map(r => `<i style="background:${jobColor(r.job)}"></i>`).join('')}${jobs.length > 3 ? `<span class="more">+${jobs.length - 3}</span>` : ''}</span><span class="cn">${jobs.map(r => `<i data-cj="${r.job}" style="--c:${jobColor(r.job)}"><b>${esc(jobById(r.job)?.name || r.job)}</b><s>${esc(r.crew.map(n => String(n).split(' ')[0]).join(', '))}</s></i>`).join('')}</span>`}</button>`;
   }).join('');
@@ -1331,7 +1332,7 @@ function calScreen() {
   const legend = seen.map(id => `<button class="lg" data-job="${id}"><i style="background:${jobColor(id)}"></i><span class="lgt">${esc(jobById(id)?.name || id)}</span><small class="lgn">${(n => n + (n > 1 ? ' days' : ' day'))(dayN(id))}</small></button>`).join('');
   $('#app').innerHTML = `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="wk"><button data-act="mprev" aria-label="Previous month">${L}</button><b>${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}<br>${mm === today().slice(0, 7) ? '<span class="mt">This month</span>' : '<button class="jt" data-act="mnow">Back to this month</button>'}</b><button data-act="mnext" aria-label="Next month">${R}</button></div></div></header>
-  <main class="w calw" style="--wk:${weeks};--sa:${weW(weWork(5))};--su:${weW(weWork(6))}"><div class="cal"><div class="cw" aria-hidden="true">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<span>${x}</span>`).join('')}</div><div class="cg">${cells}</div>
+  <main class="w calw" style="--wk:${weeks};--sa:${weW(weWork(6))};--su:${weW(weWork(0))}"><div class="cal"><div class="cw" aria-hidden="true">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => `<span>${x}</span>`).join('')}</div><div class="cg">${cells}</div>
     ${legend ? `<p class="mykey"><i></i>Days you're on the schedule</p>` : `<p class="empty" style="margin:12px 4px 2px">Nothing scheduled this month.</p>`}</div>
     ${legend && desk() ? `<div class="sec">Jobs this month</div><div class="legend">${legend}</div>` : ''}</main>
   ${weekBoard()}
@@ -1339,7 +1340,7 @@ function calScreen() {
 }
 // Under the calendar: the week of the picked day, one section per day (weekends only when something is on).
 function weekBoard() {
-  const w = mondayOf(S.sel), days = [...Array(7)].map((_, i) => addDays(w, i)), cur = w === mondayOf(today());
+  const w = sundayOf(S.sel), days = [...Array(7)].map((_, i) => addDays(w, i)), cur = w === sundayOf(today());
   const span = `${fmtDay(days[0], { month: 'short', day: 'numeric' })} – ${fmtDay(days[6], { month: 'short', day: 'numeric' })}`;
   return `<div class="w wkhd"><button class="icb" data-act="wprev" aria-label="Previous week">${L}</button><b>${cur ? 'This week' : 'Week of ' + fmtDay(w, { month: 'short', day: 'numeric' })}<small>${span}</small></b><button class="icb" data-act="wnext" aria-label="Next week">${RIGHT}</button></div>
   <main class="w board wkb">${days.map(d => {

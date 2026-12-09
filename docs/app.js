@@ -15,7 +15,7 @@
   }, today = () => keyOf(/* @__PURE__ */ new Date()), mondayOf = (k) => {
     let d = fromKey(k);
     return addDays(k, -((d.getDay() + 6) % 7));
-  }, fmtDay = (k, o) => fromKey(k).toLocaleDateString("en-US", o), first = (n) => String(n || "").split(" ")[0], time12 = (t) => {
+  }, sundayOf = (k) => addDays(k, -fromKey(k).getDay()), fmtDay = (k, o) => fromKey(k).toLocaleDateString("en-US", o), first = (n) => String(n || "").split(" ")[0], time12 = (t) => {
     if (!t) return "";
     let [h, m] = t.split(":").map(Number);
     return `${h % 12 || 12}:${pad(m || 0)} ${h < 12 ? "AM" : "PM"}`;
@@ -1339,20 +1339,20 @@
     return i < 0 ? "#8a938c" : PALETTE[i % PALETTE.length];
   };
   function calScreen() {
-    let m0 = S.month, first2 = fromKey(m0), start = mondayOf(m0), mm = m0.slice(0, 7), lastDay = new Date(first2.getFullYear(), first2.getMonth() + 1, 0), weeks = Math.ceil(((first2.getDay() + 6) % 7 + lastDay.getDate()) / 7), rowsFor = (d) => rowsOn(d), cells = [...Array(weeks * 7)].map((_, i) => {
-      let d = addDays(start, i), rows = rowsFor(d), jobs = rows.filter((r) => r.job), off = rows.find((r) => !r.job), out = d.slice(0, 7) !== mm, cls = ["cd", jobs.some((r) => r.crew.includes(S.me)) && "mine", out && "out", d === today() && "tdy", d === S.sel && "sel", off && "off", S.changed.has(d) && "chg", i % 7 > 4 && "we", d < today() && "past"].filter(Boolean).join(" "), label = `${fmtDay(d, { weekday: "long", month: "long", day: "numeric" })}: ${off ? esc(off.notes || "off") : jobs.length ? jobs.map((r) => esc(jobById(r.job)?.name || r.job)).join(", ") : "nothing scheduled"}`;
+    let m0 = S.month, first2 = fromKey(m0), start = sundayOf(m0), mm = m0.slice(0, 7), lastDay = new Date(first2.getFullYear(), first2.getMonth() + 1, 0), weeks = Math.ceil((first2.getDay() + lastDay.getDate()) / 7), rowsFor = (d) => rowsOn(d), cells = [...Array(weeks * 7)].map((_, i) => {
+      let d = addDays(start, i), rows = rowsFor(d), jobs = rows.filter((r) => r.job), off = rows.find((r) => !r.job), out = d.slice(0, 7) !== mm, cls = ["cd", jobs.some((r) => r.crew.includes(S.me)) && "mine", out && "out", d === today() && "tdy", d === S.sel && "sel", off && "off", S.changed.has(d) && "chg", (i % 7 === 0 || i % 7 === 6) && "we", d < today() && "past"].filter(Boolean).join(" "), label = `${fmtDay(d, { weekday: "long", month: "long", day: "numeric" })}: ${off ? esc(off.notes || "off") : jobs.length ? jobs.map((r) => esc(jobById(r.job)?.name || r.job)).join(", ") : "nothing scheduled"}`;
       return `<button class="${cls}" data-day="${d}" aria-label="${label}"${d === S.sel ? ' aria-pressed="true"' : ""}><b>${+d.slice(8)}</b>${off ? '<span class="ofl">Off</span>' : `<span class="bars">${jobs.slice(0, 3).map((r) => `<i style="background:${jobColor(r.job)}"></i>`).join("")}${jobs.length > 3 ? `<span class="more">+${jobs.length - 3}</span>` : ""}</span><span class="cn">${jobs.map((r) => `<i data-cj="${r.job}" style="--c:${jobColor(r.job)}"><b>${esc(jobById(r.job)?.name || r.job)}</b><s>${esc(r.crew.map((n) => String(n).split(" ")[0]).join(", "))}</s></i>`).join("")}</span>`}</button>`;
     }).join(""), seen = [...new Set((S.data?.schedule || []).filter((r) => r.job && r.date.startsWith(mm)).map((r) => r.job))], weWork = (k) => [...Array(weeks)].some((_, w) => rowsFor(addDays(start, w * 7 + k)).some((r) => r.job)), weW = (on) => on ? desk() ? ".6fr" : "1fr" : desk() ? ".32fr" : ".5fr", dayN = (id) => new Set((S.data?.schedule || []).filter((r) => r.job === id && r.date.startsWith(mm)).map((r) => r.date)).size, legend = seen.map((id) => `<button class="lg" data-job="${id}"><i style="background:${jobColor(id)}"></i><span class="lgt">${esc(jobById(id)?.name || id)}</span><small class="lgn">${((n) => n + (n > 1 ? " days" : " day"))(dayN(id))}</small></button>`).join("");
     $("#app").innerHTML = `<header class="band">${TOPO("bar")}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="wk"><button data-act="mprev" aria-label="Previous month">${L}</button><b>${first2.toLocaleDateString("en-US", { month: "long", year: "numeric" })}<br>${mm === today().slice(0, 7) ? '<span class="mt">This month</span>' : '<button class="jt" data-act="mnow">Back to this month</button>'}</b><button data-act="mnext" aria-label="Next month">${R}</button></div></div></header>
-  <main class="w calw" style="--wk:${weeks};--sa:${weW(weWork(5))};--su:${weW(weWork(6))}"><div class="cal"><div class="cw" aria-hidden="true">${["M", "T", "W", "T", "F", "S", "S"].map((x) => `<span>${x}</span>`).join("")}</div><div class="cg">${cells}</div>
+  <main class="w calw" style="--wk:${weeks};--sa:${weW(weWork(6))};--su:${weW(weWork(0))}"><div class="cal"><div class="cw" aria-hidden="true">${["S", "M", "T", "W", "T", "F", "S"].map((x) => `<span>${x}</span>`).join("")}</div><div class="cg">${cells}</div>
     ${legend ? `<p class="mykey"><i></i>Days you're on the schedule</p>` : '<p class="empty" style="margin:12px 4px 2px">Nothing scheduled this month.</p>'}</div>
     ${legend && desk() ? `<div class="sec">Jobs this month</div><div class="legend">${legend}</div>` : ""}</main>
   ${weekBoard()}
   ${legend && !desk() ? `<main class="w calw calx"><div class="sec">Jobs this month</div><div class="legend card lgc">${legend}</div></main>` : ""}`;
   }
   function weekBoard() {
-    let w = mondayOf(S.sel), days = [...Array(7)].map((_, i) => addDays(w, i)), cur = w === mondayOf(today()), span = `${fmtDay(days[0], { month: "short", day: "numeric" })} \u2013 ${fmtDay(days[6], { month: "short", day: "numeric" })}`;
+    let w = sundayOf(S.sel), days = [...Array(7)].map((_, i) => addDays(w, i)), cur = w === sundayOf(today()), span = `${fmtDay(days[0], { month: "short", day: "numeric" })} \u2013 ${fmtDay(days[6], { month: "short", day: "numeric" })}`;
     return `<div class="w wkhd"><button class="icb" data-act="wprev" aria-label="Previous week">${L}</button><b>${cur ? "This week" : "Week of " + fmtDay(w, { month: "short", day: "numeric" })}<small>${span}</small></b><button class="icb" data-act="wnext" aria-label="Next week">${RIGHT}</button></div>
   <main class="w board wkb">${days.map((d) => {
       let rows = rowsOn(d);
@@ -1479,7 +1479,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612092050".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612092053".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
