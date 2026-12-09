@@ -366,6 +366,30 @@
       ${x.need ? `<div class="rvk">Need tomorrow</div><div class="rvt">${esc(x.need)}</div>` : ""}
     </div>`;
   }
+  var rpItem = (x) => `<button class="rpi" data-rpview="${x.job}|${x.date}" data-rpback="1"><span class="d">${fmtDay(x.date, { weekday: "short", month: "short", day: "numeric" })}<small>${esc(first(x.by))}</small></span>
+    <span class="s">${esc(x.notes || (x.progress || []).map((p) => p.scope).join(", "))}</span>${x.issues?.length ? `<span class="tag tbd">${esc(x.issues[0])}${x.issues.length > 1 ? " +" + (x.issues.length - 1) : ""}</span>` : ""}</button>`;
+  function rpGroups() {
+    var _a;
+    let by = {};
+    for (let x of S.data?.reports || []) (by[_a = x.job] || (by[_a] = [])).push(x);
+    return Object.entries(by).map(([job, l]) => [job, l.sort((a, b) => b.date.localeCompare(a.date))]).sort((a, b) => b[1][0].date.localeCompare(a[1][0].date));
+  }
+  function rpAllBtn() {
+    let g = rpGroups(), n = g.reduce((t, x) => t + x[1].length, 0);
+    return `<button class="rbtn rpab" data-act="rpall">${CLIP}<span><b>Daily reports</b><small>${n ? `${n} report${n > 1 ? "s" : ""} on ${g.length} job${g.length > 1 ? "s" : ""} \xB7 latest ${fmtDay(g[0][1][0].date, { weekday: "short", month: "short", day: "numeric" })}` : "No reports yet"}</small></span></button>`;
+  }
+  function reportsAll() {
+    S.rpBack = !1;
+    let g = rpGroups();
+    showSheet(`<div class="ov" data-act="close"><div class="sheet ed rpall" role="dialog" aria-modal="true" aria-labelledby="raH">
+    <div class="sh"><h2 id="raH">Daily reports</h2><button class="done" data-act="close">Done</button></div>
+    ${g.length ? g.map(([job, l], i) => {
+      let j = jobById(job) || {};
+      return `<details class="rpg"${(S.rpOpen ? S.rpOpen === job : i === 0) ? " open" : ""} data-rpg="${esc(job)}"><summary>${jdot(job)}<span class="rgn"><b>${esc(j.name || job)}</b><small>${l.length} report${l.length > 1 ? "s" : ""} \xB7 latest ${fmtDay(l[0].date, { weekday: "short", month: "short", day: "numeric" })}</small></span><i class="rgc" aria-hidden="true">${RIGHT}</i></summary>
+        <div class="card rpls">${l.map(rpItem).join("")}</div></details>`;
+    }).join("") : '<p class="empty">No daily reports yet. Crew send one from Today after they leave a job.</p>'}
+  </div></div>`);
+  }
   function rpSection(j) {
     let list = (S.data?.reports || []).filter((x) => x.job === j.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
     return list.length ? `<div class="sec">Daily reports</div><div class="card rpls">${list.map((x) => `<button class="rpi" data-rpview="${x.job}|${x.date}"><span class="d">${fmtDay(x.date, { weekday: "short", month: "short", day: "numeric" })}<small>${esc(first(x.by))}</small></span>
@@ -622,7 +646,7 @@
     $("#app").innerHTML = `<header class="band dlh">${TOPO("lab")}<div class="w"><div class="dtool">
       <div class="dmn"><button class="icb" data-act="lprev" aria-label="Previous ${R2.unit}">${L}</button><button class="icb" data-act="lnext" aria-label="Next ${R2.unit}"${thisMonth ? " disabled" : ""}>${RIGHT}</button>
         <h1>${R2.title}</h1>${thisMonth ? `<span class="mt">${R2.sub}</span>` : `<button class="jt" data-act="lnow">Back to this ${R2.unit}</button>`}</div>
-      <div class="dact">${lperSeg()}<button class="dbtn" data-act="lrates">${DOLLAR}Pay rates</button><button class="dbtn" data-act="hadd">${PLUS}Add hours</button><button class="dbtn pri" data-act="tsopen">${PENCIL}Timesheets</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></div></div></div></header>
+      <div class="dact">${lperSeg()}<button class="dbtn" data-act="rpall">${CLIP}Reports</button><button class="dbtn" data-act="lrates">${DOLLAR}Pay rates</button><button class="dbtn" data-act="hadd">${PLUS}Add hours</button><button class="dbtn pri" data-act="tsopen">${PENCIL}Timesheets</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></div></div></div></header>
   <main class="w dlab">
     <section class="dkpi"><div class="dk big"><span>Labor cost \xB7 ${mName}${thisMonth ? " so far" : ""}</span><b>${money(Ct)}</b>${H ? `<div class="cbar"><i style="flex:${t.Reg.c || 1e-3};background:${C_REG}"></i><i style="flex:${t.PW.c || 1e-3};background:${C_PW}"></i></div>` : ""}</div>
       ${kpi("Regular", money0(t.Reg.c), hrsL(t.Reg.h), C_REG)}${kpi("Prevailing wage", money0(t.PW.c), hrsL(t.PW.h), C_PW)}${kpi("Hours", hrs(H), Object.keys(ppl).length + " people")}${kpi("Overtime", hrs(ot), ot ? "over 40 hrs a week" : "none yet")}</section>
@@ -1389,7 +1413,7 @@
     <div class="m"><span>${esc([j.gc, city(j.address)].filter(Boolean).join(" \xB7 "))}${j.start && j.status !== "In Progress" && j.start >= today() ? " \xB7 starts " + fmtDay(j.start, { month: "short", day: "numeric", year: j.start.slice(0, 4) === today().slice(0, 4) ? void 0 : "numeric" }) : ""}</span>${canEdit() && jobTotal(j.id) ? `<b class="jt2" title="Labor and receipts">${money0(jobTotal(j.id))}</b>` : ""}</div></button>`, list = `${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join("")}` : ""}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join("")}` : ""}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ""}`;
     return listOnly ? list : `<header class="band">${TOPO("bar")}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <label class="search">${SEARCH}<input id="q" type="search" placeholder="Search jobs, GCs, cities" value="${esc(S.q)}" autocomplete="off"></label></div></header>
-  <main class="w">${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join("")}` : ""}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join("")}` : ""}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ""}</main>`;
+  <main class="w">${rpAllBtn()}${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join("")}` : ""}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join("")}` : ""}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ""}</main>`;
   }
   var JF = [["all", "All"], ["on", "Active"], ["up", "Upcoming"], ["done", "Done"]];
   function deskList() {
@@ -1402,7 +1426,7 @@
       return `<button class="jrow${j.id === S.job ? " sel" : ""}" data-job="${j.id}"><span class="jn1">${jdot(j.id)}<b>${esc(j.name)}</b><span class="jid">${esc(j.id)}</span>${pwPill(j)}</span>
       <span class="jn2"><span>${esc(meta)}</span>${canEdit() && jobTotal(j.id) ? `<em>${money(jobTotal(j.id))}</em>` : soon ? `<em>Starts ${soon}</em>` : ""}</span></button>`;
     }, sect = (k, label) => grp[k].length && (f === "all" || f === k) ? `<div class="jgh">${label}<span>${grp[k].length}</span></div>${grp[k].map(row).join("")}` : "", body = sect("on", "In progress") + sect("up", "Coming up") + sect("done", "Complete");
-    return `<div class="jfil" role="group" aria-label="Show">${JF.map(([k, l]) => `<button data-jf="${k}" aria-pressed="${f === k}">${l}</button>`).join("")}</div>
+    return `${rpAllBtn()}<div class="jfil" role="group" aria-label="Show">${JF.map(([k, l]) => `<button data-jf="${k}" aria-pressed="${f === k}">${l}</button>`).join("")}</div>
     <div class="jrows">${body || '<p class="empty" style="padding:24px 16px">No jobs match.</p>'}</div>`;
   }
   function deskPane(j) {
@@ -1488,7 +1512,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612092315".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612092320".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -2882,7 +2906,7 @@
     }
     if (d.rpview) {
       let [jb, dt] = d.rpview.split("|");
-      return rpView(jb, dt);
+      return S.rpBack = !!d.rpback, d.rpback && (S.rpOpen = jb), rpView(jb, dt);
     }
     if (S.rp && d.rpcrew) {
       S.rp.err = "";
@@ -2962,7 +2986,11 @@
       S.ed.del ? edSave(!0) : (S.ed.del = !0, drawEditor());
     else if (act === "settings") settings();
     else if (act === "search") searchOpen();
-    else if (act === "close") closeSheet();
+    else if (act === "close") {
+      if (S.rpBack && $("#sheet .sheet.rp")) return reportsAll();
+      S.rpBack = !1, closeSheet();
+    } else if (act === "rpall")
+      S.rpOpen = null, reportsAll();
     else if (act === "refresh")
       closeSheet(), load(!0);
     else if (act === "widgets") location.href = APP_HOME + "#widgets";

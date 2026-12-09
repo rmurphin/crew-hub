@@ -237,6 +237,16 @@ main.calx{padding-top:0}
 html:not(.desk) main.calw:not(.calx){padding-bottom:10px}
 html:not(.desk) main.wkb{padding-bottom:8px}
 .seg2.lper{margin:0 0 12px}.seg2.lper button{min-height:36px;font-size:14px}
+/* All daily reports, grouped by job */
+.rpab{margin-top:14px}
+html.desk .jl0 .rpab,html.desk .rpab{margin:0 0 10px;padding:12px 14px;border-radius:14px}
+.rpg{margin-top:10px;border-radius:16px;background:var(--card);box-shadow:var(--ring)}
+.rpg summary{list-style:none;display:flex;align-items:center;gap:10px;padding:14px 16px;cursor:pointer}
+.rpg summary::-webkit-details-marker{display:none}
+.rgn{flex:1;min-width:0}.rgn b{display:block;font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rgn small{display:block;font-size:13px;color:var(--mute);margin-top:1px}
+.rgc{color:var(--mute);transition:transform .2s}.rgc svg{width:18px;height:18px}
+.rpg[open] .rgc{transform:rotate(90deg)}
+.rpg .rpls{margin:0;border-radius:0 0 16px 16px;box-shadow:none;border-top:1px solid var(--line)}
 /* Section tabs on long pages (Overview, job page): tap to switch instead of scrolling */
 .ptabs{display:flex;gap:2px;margin:16px 0 4px;padding:3px;border-radius:14px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line);overflow-x:auto;scrollbar-width:none;position:sticky;top:calc(var(--sat) + 52px);z-index:4}
 .ptabs::-webkit-scrollbar{display:none}

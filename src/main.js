@@ -375,6 +375,29 @@ function rpBody(x, j) {
       ${x.need ? `<div class="rvk">Need tomorrow</div><div class="rvt">${esc(x.need)}</div>` : ''}
     </div>`;
 }
+// Every daily report in one place, grouped by job (Riley, 2026-12-09). Jobs with the newest report come first;
+// the first job is open, tap any other to see its reports. Opening a report and tapping Done comes back here.
+const rpItem = x => `<button class="rpi" data-rpview="${x.job}|${x.date}" data-rpback="1"><span class="d">${fmtDay(x.date, { weekday: 'short', month: 'short', day: 'numeric' })}<small>${esc(first(x.by))}</small></span>
+    <span class="s">${esc(x.notes || (x.progress || []).map(p => p.scope).join(', '))}</span>${x.issues?.length ? `<span class="tag tbd">${esc(x.issues[0])}${x.issues.length > 1 ? ' +' + (x.issues.length - 1) : ''}</span>` : ''}</button>`;
+function rpGroups() {
+  const by = {};
+  for (const x of S.data?.reports || []) (by[x.job] ||= []).push(x);
+  return Object.entries(by).map(([job, l]) => [job, l.sort((a, b) => b.date.localeCompare(a.date))]).sort((a, b) => b[1][0].date.localeCompare(a[1][0].date));
+}
+function rpAllBtn() {
+  const g = rpGroups(), n = g.reduce((t, x) => t + x[1].length, 0);
+  return `<button class="rbtn rpab" data-act="rpall">${CLIP}<span><b>Daily reports</b><small>${n ? `${n} report${n > 1 ? 's' : ''} on ${g.length} job${g.length > 1 ? 's' : ''} · latest ${fmtDay(g[0][1][0].date, { weekday: 'short', month: 'short', day: 'numeric' })}` : 'No reports yet'}</small></span></button>`;
+}
+function reportsAll() {
+  S.rpBack = false;
+  const g = rpGroups();
+  showSheet(`<div class="ov" data-act="close"><div class="sheet ed rpall" role="dialog" aria-modal="true" aria-labelledby="raH">
+    <div class="sh"><h2 id="raH">Daily reports</h2><button class="done" data-act="close">Done</button></div>
+    ${g.length ? g.map(([job, l], i) => { const j = jobById(job) || {};
+      return `<details class="rpg"${(S.rpOpen ? S.rpOpen === job : i === 0) ? ' open' : ''} data-rpg="${esc(job)}"><summary>${jdot(job)}<span class="rgn"><b>${esc(j.name || job)}</b><small>${l.length} report${l.length > 1 ? 's' : ''} · latest ${fmtDay(l[0].date, { weekday: 'short', month: 'short', day: 'numeric' })}</small></span><i class="rgc" aria-hidden="true">${RIGHT}</i></summary>
+        <div class="card rpls">${l.map(rpItem).join('')}</div></details>`; }).join('') : '<p class="empty">No daily reports yet. Crew send one from Today after they leave a job.</p>'}
+  </div></div>`);
+}
 function rpSection(j) {  // job page: recent reports, newest first
   const list = (S.data?.reports || []).filter(x => x.job === j.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
   if (!list.length) return '';
@@ -660,7 +683,7 @@ function laborDesk({ R, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, 
   $('#app').innerHTML = `<header class="band dlh">${TOPO('lab')}<div class="w"><div class="dtool">
       <div class="dmn"><button class="icb" data-act="lprev" aria-label="Previous ${R.unit}">${L}</button><button class="icb" data-act="lnext" aria-label="Next ${R.unit}"${thisMonth ? ' disabled' : ''}>${RIGHT}</button>
         <h1>${R.title}</h1>${thisMonth ? `<span class="mt">${R.sub}</span>` : `<button class="jt" data-act="lnow">Back to this ${R.unit}</button>`}</div>
-      <div class="dact">${lperSeg()}<button class="dbtn" data-act="lrates">${DOLLAR}Pay rates</button><button class="dbtn" data-act="hadd">${PLUS}Add hours</button><button class="dbtn pri" data-act="tsopen">${PENCIL}Timesheets</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></div></div></div></header>
+      <div class="dact">${lperSeg()}<button class="dbtn" data-act="rpall">${CLIP}Reports</button><button class="dbtn" data-act="lrates">${DOLLAR}Pay rates</button><button class="dbtn" data-act="hadd">${PLUS}Add hours</button><button class="dbtn pri" data-act="tsopen">${PENCIL}Timesheets</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></div></div></div></header>
   <main class="w dlab">
     <section class="dkpi"><div class="dk big"><span>Labor cost · ${mName}${thisMonth ? ' so far' : ''}</span><b>${money(Ct)}</b>${H ? `<div class="cbar"><i style="flex:${t.Reg.c || .001};background:${C_REG}"></i><i style="flex:${t.PW.c || .001};background:${C_PW}"></i></div>` : ''}</div>
       ${kpi('Regular', money0(t.Reg.c), hrsL(t.Reg.h), C_REG)}${kpi('Prevailing wage', money0(t.PW.c), hrsL(t.PW.h), C_PW)}${kpi('Hours', hrs(H), Object.keys(ppl).length + ' people')}${kpi('Overtime', hrs(ot), ot ? 'over 40 hrs a week' : 'none yet')}</section>
@@ -1387,7 +1410,7 @@ function jobsHTML(listOnly) {
   if (listOnly) return list;
   return `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <label class="search">${SEARCH}<input id="q" type="search" placeholder="Search jobs, GCs, cities" value="${esc(S.q)}" autocomplete="off"></label></div></header>
-  <main class="w">${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join('')}` : ''}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join('')}` : ''}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ''}</main>`;
+  <main class="w">${rpAllBtn()}${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join('')}` : ''}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join('')}` : ''}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ''}</main>`;
 }
 // Computer: a compact job list on the left and a job overview built for a wide screen on the right.
 const JF = [['all', 'All'], ['on', 'Active'], ['up', 'Upcoming'], ['done', 'Done']];
@@ -1401,7 +1424,7 @@ function deskList() {
       <span class="jn2"><span>${esc(meta)}</span>${canEdit() && jobTotal(j.id) ? `<em>${money(jobTotal(j.id))}</em>` : soon ? `<em>Starts ${soon}</em>` : ''}</span></button>`; };
   const sect = (k, label) => grp[k].length && (f === 'all' || f === k) ? `<div class="jgh">${label}<span>${grp[k].length}</span></div>${grp[k].map(row).join('')}` : '';
   const body = sect('on', 'In progress') + sect('up', 'Coming up') + sect('done', 'Complete');
-  return `<div class="jfil" role="group" aria-label="Show">${JF.map(([k, l]) => `<button data-jf="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>
+  return `${rpAllBtn()}<div class="jfil" role="group" aria-label="Show">${JF.map(([k, l]) => `<button data-jf="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>
     <div class="jrows">${body || '<p class="empty" style="padding:24px 16px">No jobs match.</p>'}</div>`;
 }
 function deskPane(j) {
@@ -2629,7 +2652,7 @@ document.addEventListener('click', e => {
   if (d.act === 'svcadd') return vehList().length ? svcForm({}) : vehSheet();
   if (d.rrow) return rcptForm((canEdit() ? S.data.receipts : S.data.myReceipts).find(r => r.row === +d.rrow));
   if (d.rpnew) { const [jb, dt] = d.rpnew.split('|'); return rpNew(jb, dt); }
-  if (d.rpview) { const [jb, dt] = d.rpview.split('|'); return rpView(jb, dt); }
+  if (d.rpview) { const [jb, dt] = d.rpview.split('|'); S.rpBack = !!d.rpback; if (d.rpback) S.rpOpen = jb; return rpView(jb, dt); }
   if (S.rp && d.rpcrew) { S.rp.err = ''; const c = S.rp.crew, n = d.rpcrew; S.rp.crew = c.includes(n) ? c.filter(x => x !== n) : [...c, n]; return drawRp(); }
   if (S.rp && d.rpst) { S.rp.err = ''; const [i, s] = d.rpst.split('|'); S.rp.scope[i] = s; if (!s) delete S.rp.scope[i]; return drawRp(); }
   if (S.rp && d.rpiss) { S.rp.err = ''; const c = S.rp.issues, n = d.rpiss; S.rp.issues = c.includes(n) ? c.filter(x => x !== n) : [...c, n]; return drawRp(); }
@@ -2672,7 +2695,8 @@ document.addEventListener('click', e => {
   else if (act === 'eddel') { if (S.ed.del) edSave(true); else { S.ed.del = true; drawEditor(); } }
   else if (act === 'settings') settings();
   else if (act === 'search') searchOpen();
-  else if (act === 'close') closeSheet();
+  else if (act === 'close') { if (S.rpBack && $('#sheet .sheet.rp')) return reportsAll(); S.rpBack = false; closeSheet(); }
+  else if (act === 'rpall') { S.rpOpen = null; reportsAll(); }
   else if (act === 'refresh') { closeSheet(); load(true); }
   else if (act === 'widgets') location.href = APP_HOME + '#widgets';
   else if (act === 'appupd') location.href = APK_URL;
