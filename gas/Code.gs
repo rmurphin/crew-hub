@@ -180,7 +180,8 @@ function saveReport_(b, data, me) {
   if (!job) return { ok: false, error: 'That job is not on the Jobs tab anymore.' };
   var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), week = Utilities.formatDate(new Date(Date.now() - 7 * 864e5), tz, 'yyyy-MM-dd');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(it.date || '') || it.date > today || it.date < week) return { ok: false, error: 'Reports can only be sent for the last week.' };
-  var onCrew = data.schedule.some(function (s) { return s.job === job.id && s.date === it.date && s.crew.indexOf(me) >= 0; });
+  var onCrew = data.schedule.some(function (s) { return s.job === job.id && s.date === it.date && s.crew.indexOf(me) >= 0; })
+    || (data.hours || []).some(function (h) { return h.job === job.id && h.date === it.date && h.who === me; });  // signed in there, even if not scheduled
   if (!onCrew && !editor) return { ok: false, error: 'Only the crew on this job that day can send its report.' };
   var names = data.crew.map(function (c) { return c.name; });
   var crew = (it.crew || []).filter(function (n) { return names.indexOf(n) >= 0; });
@@ -426,6 +427,7 @@ function onOpen() {
     .addItem('Make link codes for anyone missing one', 'makeLinkCodes')
     .addItem('Send changes to phones now', 'onEdit')
     .addItem('Turn on the auto sign-out (run once)', 'installLaborTriggers')
+    .addItem('Add past sign-ins to the calendar (last 60 days)', 'calendarFromSignIns60')
     .addToUi();
 }
 
@@ -928,6 +930,72 @@ function autoSignOut() {
     closeOut_(e, t, rules, data.hours); e.flag = 'auto'; sh.getRange(e.row, 1, 1, head.length).setValues([hoursRow_(e, head, 'Auto sign-out')]); n++;
   });
   if (n) onEdit();
+  } finally { lock.releaseLock(); }
+  // Once a day after the auto sign-out time: put where everyone actually signed in on the calendar.
+  var props = PropertiesService.getScriptProperties();
+  if (now >= rules.close && props.getProperty('calSync') !== today) {
+    props.setProperty('calSync', today);
+    try { calendarFromSignIns_(Utilities.formatDate(new Date(Date.now() - 6 * 864e5), tz, 'yyyy-MM-dd'), today); } catch (err) { console.error(err); }
+  }
+}
+function calendarFromSignIns60() {
+  var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone();
+  var n = calendarFromSignIns_(Utilities.formatDate(new Date(Date.now() - 59 * 864e5), tz, 'yyyy-MM-dd'), Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'));
+  ss.toast(n ? 'Added or updated ' + n + (n === 1 ? ' day' : ' days') + ' on the calendar from sign-ins.' : 'The calendar already matches the sign-ins.', 'Crew Hub', 6);
+}
+/* Calendar from sign-ins: for each day and job someone signed into (real jobs only, not Drive time, Shop or
+   Job not listed), make sure the Schedule shows it with everyone who signed in, as if it had been scheduled.
+   A job with no row that day gets a new row (start = first sign-in). People missing from a one-day row get ticked;
+   on a multi-day row they get their own one-day row so the other days don't change. Nobody is ever taken off.
+   Rows it adds or changes get a cell note "From sign-ins". Returns how many rows it added or changed. */
+function calendarFromSignIns_(from, to) {
+  var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone();
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(30000)) return 0;
+  try {
+    var data = build_(), sh = ss.getSheetByName('Schedule'); if (!sh) return 0;
+    var jobs = {}; data.jobs.concat(data.doneJobs || []).forEach(function (j) { jobs[j.id] = j; });
+    var groups = {};
+    (data.hours || []).forEach(function (h) {
+      if (h.date < from || h.date > to || !/^[A-Z]+-\d+$/.test(h.job) || !jobs[h.job]) return;
+      var g = groups[h.date + '|' + h.job] = groups[h.date + '|' + h.job] || { date: h.date, job: h.job, people: [], first: '23:59' };
+      if (g.people.indexOf(h.who) < 0) g.people.push(h.who);
+      if (h['in'] && h['in'] < g.first) g.first = h['in'];
+    });
+    var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (x) { return String(x).trim().toLowerCase(); });
+    var col = function (x) { return head.indexOf(x); };
+    var pcol = function (name) { var i = col(name.toLowerCase()); return i >= 0 ? i : col(name.split(' ')[0].toLowerCase()); };
+    var dateOf = function (k) { return new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10)); };
+    var adds = [], changed = 0, stamp = 'From sign-ins, ' + Utilities.formatDate(new Date(), tz, 'M/d');
+    Object.keys(groups).sort().forEach(function (k) {
+      var g = groups[k], on = data.schedule.filter(function (r) { return r.date === g.date && r.job === g.job; });
+      var have = []; on.forEach(function (r) { r.crew.forEach(function (n) { if (have.indexOf(n) < 0) have.push(n); }); });
+      var missing = g.people.filter(function (n) { return have.indexOf(n) < 0; });
+      if (!missing.length) return;
+      var single = on.filter(function (r) { return !r.thru; })[0];
+      if (single) {  // tick them on that day's own row
+        var vals = sh.getRange(single.row, 1, 1, head.length).getValues()[0];
+        missing.forEach(function (n) { var i = pcol(n); if (i >= 0) vals[i] = true; });
+        if (col('crew') >= 0) vals[col('crew')] = single.crew.concat(missing).join(', ');
+        sh.getRange(single.row, 1, 1, head.length).setValues([vals]);
+        if (col('date') >= 0) sh.getRange(single.row, col('date') + 1).setNote(stamp + ': added ' + missing.map(function (n) { return n.split(' ')[0]; }).join(', '));
+        changed++; return;
+      }
+      var row = head.map(function () { return ''; }), j = jobs[g.job];
+      data.crew.forEach(function (c) { var i = pcol(c.name); if (i >= 0) row[i] = missing.indexOf(c.name) >= 0; });
+      if (col('date') >= 0) row[col('date')] = dateOf(g.date);
+      if (col('job') >= 0) row[col('job')] = j.id + ' · ' + j.name;
+      if (col('start') >= 0 && g.first < '23:59') row[col('start')] = label12_(g.first);
+      if (col('crew') >= 0) row[col('crew')] = missing.join(', ');
+      adds.push(row);
+    });
+    if (adds.length) {
+      var at = sh.getLastRow() + 1;  // after everything, then sorted into place
+      if (at + adds.length - 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), at + adds.length - 1 - sh.getMaxRows());
+      sh.getRange(at, 1, adds.length, head.length).setValues(adds);
+      if (col('date') >= 0) sh.getRange(at, col('date') + 1, adds.length, 1).setNotes(adds.map(function () { return [stamp]; }));
+    }
+    if (adds.length || changed) sortSchedule();
+    return adds.length + changed;
   } finally { lock.releaseLock(); }
 }
 function installLaborTriggers() {
