@@ -1331,7 +1331,6 @@ function calScreen() {
     <div class="wk"><button data-act="mprev" aria-label="Previous month">${L}</button><b>${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}<br>${mm === today().slice(0, 7) ? '<span class="mt">This month</span>' : '<button class="jt" data-act="mnow">Back to this month</button>'}</b><button data-act="mnext" aria-label="Next month">${R}</button></div></div></header>
   <main class="w calw" style="--wk:${weeks}"><div class="cal"><div class="cw" aria-hidden="true">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<span>${x}</span>`).join('')}</div><div class="cg">${cells}</div>
     ${legend ? `<p class="mykey"><i></i>Days you're on the schedule</p>` : `<p class="empty" style="margin:12px 4px 2px">Nothing scheduled this month.</p>`}</div>
-    ${desk() ? daySection(S.sel, rowsFor(S.sel)) : ''}
     ${legend && desk() ? `<div class="sec">Jobs this month</div><div class="legend">${legend}</div>` : ''}</main>
   ${weekBoard()}
   ${legend && !desk() ? `<main class="w calw calx"><div class="sec">Jobs this month</div><div class="legend card lgc">${legend}</div></main>` : ''}`;
@@ -1345,7 +1344,7 @@ function weekBoard() {
     const rows = rowsOn(d), wkend = [0, 6].includes(fromKey(d).getDay());
     if (wkend && !rows.length) return '';
     const html = daySection(d, rows);
-    return d === S.sel && !desk() ? html.replace('<section class="day', '<section class="day pick') : html;
+    return d === S.sel ? html.replace('<section class="day', '<section class="day dpk') : html;
   }).join('')}</main>`;
 }
 function weekScreen() {

@@ -1347,7 +1347,6 @@
     <div class="wk"><button data-act="mprev" aria-label="Previous month">${L}</button><b>${first2.toLocaleDateString("en-US", { month: "long", year: "numeric" })}<br>${mm === today().slice(0, 7) ? '<span class="mt">This month</span>' : '<button class="jt" data-act="mnow">Back to this month</button>'}</b><button data-act="mnext" aria-label="Next month">${R}</button></div></div></header>
   <main class="w calw" style="--wk:${weeks}"><div class="cal"><div class="cw" aria-hidden="true">${["M", "T", "W", "T", "F", "S", "S"].map((x) => `<span>${x}</span>`).join("")}</div><div class="cg">${cells}</div>
     ${legend ? `<p class="mykey"><i></i>Days you're on the schedule</p>` : '<p class="empty" style="margin:12px 4px 2px">Nothing scheduled this month.</p>'}</div>
-    ${desk() ? daySection(S.sel, rowsFor(S.sel)) : ""}
     ${legend && desk() ? `<div class="sec">Jobs this month</div><div class="legend">${legend}</div>` : ""}</main>
   ${weekBoard()}
   ${legend && !desk() ? `<main class="w calw calx"><div class="sec">Jobs this month</div><div class="legend card lgc">${legend}</div></main>` : ""}`;
@@ -1359,7 +1358,7 @@
       let rows = rowsOn(d);
       if ([0, 6].includes(fromKey(d).getDay()) && !rows.length) return "";
       let html = daySection(d, rows);
-      return d === S.sel && !desk() ? html.replace('<section class="day', '<section class="day pick') : html;
+      return d === S.sel ? html.replace('<section class="day', '<section class="day dpk') : html;
     }).join("")}</main>`;
   }
   function weekScreen() {
@@ -1480,7 +1479,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612092042".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612092048".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
