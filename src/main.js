@@ -270,6 +270,31 @@ function assignCard(r, label, small) {
   </div>`;
 }
 
+// Scheduled on more than one job that day: one card that lists every stop in time order, each with its own
+// time, place, crew and directions. The clock and the report button sit once at the bottom.
+function dayCard(rows, label, small) {
+  if (rows.length < 2 || rows.some(r => !r.job)) return rows.map(r => assignCard(r, r.signed ? 'Signed in' : label, small)).join('');
+  rows = rows.slice().sort((a, b) => mins(a.start) - mins(b.start));
+  const d = rows[0].date, isToday = d === today(), open = isToday ? myOpen() : null;
+  const stop = r => { const j = jobById(r.job) || { id: r.job, name: r.job }, others = r.crew.filter(n => n !== S.me), on = open && open.job === r.job;
+    return `<div class="stop${on ? ' on' : ''}" style="--jc:${jobColor(j.id)}">
+      <div class="stt">${time12(r.start).replace(/ (AM|PM)$/, '<small>$1</small>')}</div>
+      <div class="stb"><button class="stj" data-job="${esc(j.id)}">${esc(r.title || j.name)}${pwPill(j)}</button>
+        ${on ? '<span class="ston"><i class="cdot"></i>Signed in</span>' : ''}
+        ${j.address ? `<div class="sta">${esc(cleanAddr(j.address))}</div>` : ''}
+        <div class="stm">${others.length ? `With ${esc(others.map(first).join(', '))}` : 'Just you'}${wxMini(j, d)}</div>
+        ${r.notes ? `<div class="stn">${esc(r.notes)}</div>` : ''}</div>
+      ${j.address && !NONJOB[j.id] && j.id !== 'NEW' ? `<a class="stgo" href="${mapsUrl(j.address)}" target="_blank" rel="noopener" aria-label="Directions to ${esc(j.name)}">${NAV}</a>` : ''}
+    </div>`; };
+  const lead = rows.find(r => r.job === S.leadJob) || rows[0];
+  return `<div class="card multi${small ? ' sm' : ' hero'}${!small && isToday ? ' live' : ''}${S.changed.has(d) ? ' chg' : ''}" data-date="${d}">
+    <div class="kick">${label}${S.changed.has(d) ? '<strong class="ctag">Updated</strong>' : ''}<span class="mjn">${rows.length} jobs</span></div>
+    <div class="stops">${rows.map(stop).join('')}</div>
+    ${isToday && rows.some(r => r.crew.includes(S.me)) ? clockRow(lead) : ''}
+    ${isToday && !S.rpTop ? rpDay(d) : ''}
+  </div>`;
+}
+
 /* ---------- daily report: sent after leaving a job, tied to that day's assignment ---------- */
 const CLIP = I('<path d="M9 4h6v3H9z"/><path d="M9 5.5H6.5v15h11v-15H15"/><path d="M9.5 12l2 2 3.5-4"/>', 18);
 const ISSUES = ['Weather', 'Waiting on GC', 'Other trades in the way', 'Site access', 'Short on material', 'Equipment', 'Injury or near miss'];
@@ -1282,15 +1307,15 @@ function todayScreen() {
   for (let i = 1; i <= 21 && !next; i++) { const d = addDays(k, i), m = mineOn(d); if (m.length) next = { d, r: m }; }
   const tmr = addDays(k, 1), tmrRows = mineOn(tmr), evening = new Date().getHours() >= 15 && tmrRows.length;
   S.rpTop = !!evening;
-  const todayBlock = mine.length ? mine.map(r => assignCard(r, r.signed ? 'Signed in' : 'Today', !!evening)).join('') : (evening ? '' : rpDay()) + `<div class="card calm${evening ? ' sm' : ' hero'}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || 'No work today') : 'Not scheduled today'}</div><div class="empty">${off ? '' : canEdit() ? 'Nothing on the schedule for you today.' : 'Nothing on the schedule for you. Check with Riley if that seems wrong.'}</div>${evening ? '' : clockRow(null)}</div>`;
+  const todayBlock = mine.length ? dayCard(mine, 'Today', !!evening) : (evening ? '' : rpDay()) + `<div class="card calm${evening ? ' sm' : ' hero'}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || 'No work today') : 'Not scheduled today'}</div><div class="empty">${off ? '' : canEdit() ? 'Nothing on the schedule for you today.' : 'Nothing on the schedule for you. Check with Riley if that seems wrong.'}</div>${evening ? '' : clockRow(null)}</div>`;
   const tmrLabel = fmtDay(tmr, { weekday: 'short', month: 'short', day: 'numeric' });
   $('#app').innerHTML = `<header class="band tall">${TOPO('today')}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="hi"><h1>Hi ${esc(first(S.me))}</h1><p>${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}</p>${DEMO ? '<span class="demo-pill">Demo · made-up company</span>' : updated()}</div></div></header>`;
   // After 3 PM the day flips to tomorrow, so today's report prompt moves to the top.
-  const colA = evening ? (myOpen() ? clockRow(null) : '') + rpDay() + tmrRows.map(r => assignCard(r, 'Tomorrow · ' + tmrLabel, false)).join('') : todayBlock;
+  const colA = evening ? (myOpen() ? clockRow(null) : '') + rpDay() + dayCard(tmrRows, 'Tomorrow · ' + tmrLabel, false) : todayBlock;
   const colB = (evening ? `<div class="sec">Earlier today</div>` + todayBlock
-      : tmrRows.length ? `<div class="sec">Tomorrow · ${tmrLabel}</div>` + tmrRows.map(r => assignCard(r, fmtDay(tmr, { weekday: 'long' }), true)).join('')
-      : next ? `<div class="sec">Next up · ${fmtDay(next.d, { weekday: 'short', month: 'short', day: 'numeric' })}</div>` + next.r.map(r => assignCard(r, fmtDay(next.d, { weekday: 'long' }), true)).join('') : '')
+      : tmrRows.length ? `<div class="sec">Tomorrow · ${tmrLabel}</div>` + dayCard(tmrRows, fmtDay(tmr, { weekday: 'long' }), true)
+      : next ? `<div class="sec">Next up · ${fmtDay(next.d, { weekday: 'short', month: 'short', day: 'numeric' })}</div>` + dayCard(next.r, fmtDay(next.d, { weekday: 'long' }), true) : '')
     + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>` + pushCard() + ptoCard();
   // Two columns on a computer; on a phone the columns just stack. Office people on a computer also see every crew's day.
   const board = desk() && canEdit() ? crewsToday(all) : '';
