@@ -253,17 +253,17 @@ function assignCard(r, label, small) {
   const others = r.crew.filter(n => n !== S.me);
   return `<div class="card${small ? ' sm' : ' hero'}${!small && r.date === today() ? ' live' : ''}${S.changed.has(r.date) ? ' chg' : ''}" data-date="${r.date}" data-vt="${j.id}">
     <div class="kick">${label}${S.changed.has(r.date) ? '<strong class="ctag">Updated</strong>' : ''}<span class="time">${time12(r.start).replace(/ (AM|PM)$/, '<small>$1</small>')}</span></div>
-    <div class="jn">${jdot(j.id)}${esc(j.name)}</div>
+    <div class="jn">${jdot(j.id)}${esc(r.title || j.name)}</div>
     <div class="meta">${esc(j.gc ? 'GC: ' + j.gc : '')}</div>
     ${j.address ? `<div class="addr">${PIN}<span>${esc(j.address)}</span></div>` : ''}
     ${wxLine(j, r.date)}
     ${pwStrip(j)}
-    ${small ? '' : `<div class="btns">${j.address ? `<a class="btn go" href="${mapsUrl(j.address)}" target="_blank" rel="noopener">${NAV}Navigate</a>` : '<span></span>'}<button class="btn" data-job="${j.id}">${INFO}Job info</button></div>`}
+    ${small || NONJOB[j.id] || j.id === 'NEW' ? '' : `<div class="btns">${j.address ? `<a class="btn go" href="${mapsUrl(j.address)}" target="_blank" rel="noopener">${NAV}Navigate</a>` : '<span></span>'}<button class="btn" data-job="${j.id}">${INFO}Job info</button></div>`}
     ${r.date === today() && r.crew.includes(S.me) ? clockRow(r) : ''}
     ${others.length ? `<div class="with">With ${crewChips(others)}</div>` : ''}
     ${r.notes ? `<div class="note">${WARN}<span>${esc(r.notes)}</span></div>` : ''}
     ${small ? `<div class="btns" style="grid-template-columns:1fr"><button class="btn" data-job="${j.id}">${INFO}Job info</button></div>` : ''}
-    ${r.date === today() && r.crew.includes(S.me) && !S.rpTop && mineOn(r.date)[0] === r ? rpDay(r.date) : ''}
+    ${r.date === today() && r.crew.includes(S.me) && !S.rpTop && r.job === (S.leadJob || mineOn(r.date)[0]?.job) ? rpDay(r.date) : ''}
   </div>`;
 }
 
@@ -476,8 +476,8 @@ const hmLeft = h => { const m = Math.max(0, Math.round(h * 60)); return (m >= 60
 // On today's job card (the first one, if there are several) and on the "not scheduled" card: the person's clock.
 // Signing in or switching jobs always goes through a confirm sheet where the job can be changed.
 function clockRow(r) {
-  const first = mineOn(today()).find(x => x.job);
-  if (r && first && first.job !== r.job) return '';
+  const lead = S.leadJob || mineOn(today()).find(x => x.job)?.job;  // the card on top of Today holds the clock
+  if (r && lead && lead !== r.job) return '';
   const def = r?.job || '', all = hoursAll().filter(e => e.who === S.me && e.date === today()), open = all.find(e => !e.out), done = all.filter(e => e.out);
   const capOn = !rules().ot, wkH = capOn ? weekSoFar(S.me) : 0, full = capOn && !open && wkH >= 39.99;
   if (open) { const here = !def || open.job === def, cap = capOn && capAt(open), past = cap && nowHM() >= cap;
@@ -1250,12 +1250,21 @@ function linkScreen() {
 }
 function todayScreen() {
   const pinBtn = canEdit() ? `<button class="icb${S.data?.pinned?.text ? ' on' : ''}" data-act="pinedit" aria-label="Pinned note for the crew" title="Pinned note for the crew">${PUSHPIN}</button>` : '';
-  const k = today(), mine = mineOn(k), all = rowsOn(k), off = all.find(r => !r.job);
+  const k = today(), all = rowsOn(k), off = all.find(r => !r.job), open = myOpen();
+  // Signed in: the top card is the job you're on. A scheduled job you're on moves to the top; a job that isn't on
+  // your schedule (switched, or signed in somewhere else) replaces the scheduled ones.
+  let mine = mineOn(k);
+  if (open && open.job) {
+    const at = mine.find(r => r.job === open.job);
+    mine = at ? [at, ...mine.filter(r => r !== at)]
+      : [{ date: k, job: open.job, start: open.in, crew: [S.me], notes: '', title: open.job === 'NEW' ? lineName(open) : '', signed: true }];
+  }
+  S.leadJob = mine.find(r => r.job)?.job || '';
   let next = null;
   for (let i = 1; i <= 21 && !next; i++) { const d = addDays(k, i), m = mineOn(d); if (m.length) next = { d, r: m }; }
   const tmr = addDays(k, 1), tmrRows = mineOn(tmr), evening = new Date().getHours() >= 15 && tmrRows.length;
   S.rpTop = !!evening;
-  const todayBlock = mine.length ? mine.map(r => assignCard(r, 'Today', !!evening)).join('') : (evening ? '' : rpDay()) + `<div class="card calm${evening ? ' sm' : ' hero'}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || 'No work today') : 'Not scheduled today'}</div><div class="empty">${off ? '' : canEdit() ? 'Nothing on the schedule for you today.' : 'Nothing on the schedule for you. Check with Riley if that seems wrong.'}</div>${evening ? '' : clockRow(null)}</div>`;
+  const todayBlock = mine.length ? mine.map(r => assignCard(r, r.signed ? 'Signed in' : 'Today', !!evening)).join('') : (evening ? '' : rpDay()) + `<div class="card calm${evening ? ' sm' : ' hero'}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || 'No work today') : 'Not scheduled today'}</div><div class="empty">${off ? '' : canEdit() ? 'Nothing on the schedule for you today.' : 'Nothing on the schedule for you. Check with Riley if that seems wrong.'}</div>${evening ? '' : clockRow(null)}</div>`;
   const tmrLabel = fmtDay(tmr, { weekday: 'short', month: 'short', day: 'numeric' });
   $('#app').innerHTML = `<header class="band tall">${TOPO('today')}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="hi"><h1>Hi ${esc(first(S.me))}</h1><p>${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}</p>${DEMO ? '<span class="demo-pill">Demo · made-up company</span>' : updated()}</div></div></header>`;
