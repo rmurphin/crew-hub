@@ -119,7 +119,7 @@
       let s = m.main ? 5.5 : 4.2, col = m.main ? G : W, op = m.main ? 0.9 : 0.55, side = m.side === "adams" ? adams : "r", tri = `<path d="M${px} ${py - s * 1.2}L${px + s} ${py + s * 0.6}L${px - s} ${py + s * 0.6}Z" fill="${m.main ? col : "none"}" stroke="${col}" stroke-width="1.3" opacity="${op}"/>`, [nx, ny, fy, end] = side === "r" ? [px + s + 5, py + 1, py + 11, !1] : side === "a" ? [px + s, py - s - 15, py - s - 6, !0] : [px + s, py + s + 12, py + s + 21, !0];
       return tri + t(nx, ny, m.n, m.main ? 10.5 : 9, m.main ? 800 : 750, col, op, end) + t(nx, fy, m.f, m.main ? 8.5 : 8, 600, col, op * 0.8, end);
     }).join("");
-    return `<svg class="topo${wide ? " wide" : ""}" aria-hidden="true" focusable="false"><svg x="${x}" y="${y}" overflow="visible"><g transform="scale(${k})"><use href="#${wide ? "topo-desk" : "topo-map"}"/></g>${marks}</svg></svg>`;
+    return `<svg class="topo${wide ? " wide" : ""}" aria-hidden="true" focusable="false"><g class="tsh"><svg x="${x}" y="${y}" overflow="visible"><g transform="scale(${k})"><use href="#${wide ? "topo-desk" : "topo-map"}"/></g>${marks}</svg></g></svg>`;
   }, LOGO = '<div class="logo">MP<i>NW</i><small>CREW HUB</small></div>', urlKey = DEMO ? "demo" : new URLSearchParams(location.search).get("u");
   urlKey && urlKey !== store.get("key") && (store.set("key", urlKey), store.set("me", null), store.set("data", null));
   var S = { key: urlKey || store.get("key"), bad: !1, data: store.get("data"), me: store.get("me"), tab: "today", week: mondayOf(today()), month: today().slice(0, 8) + "01", sel: today(), mine: !0, q: "", job: null, offline: !1, changed: new Set(Object.keys(store.get("changed") || {})), glowDone: /* @__PURE__ */ new Set() }, NONJOB = {
@@ -254,6 +254,28 @@
     ${r.notes ? `<div class="note">${WARN}<span>${esc(r.notes)}</span></div>` : ""}
     ${small ? `<div class="btns" style="grid-template-columns:1fr"><button class="btn" data-job="${j.id}">${INFO}Job info</button></div>` : ""}
     ${r.date === today() && r.crew.includes(S.me) && !S.rpTop && r.job === (S.leadJob || mineOn(r.date)[0]?.job) ? rpDay(r.date) : ""}
+  </div>`;
+  }
+  function dayCard(rows, label, small) {
+    if (rows.length < 2 || rows.some((r) => !r.job)) return rows.map((r) => assignCard(r, r.signed ? "Signed in" : label, small)).join("");
+    rows = rows.slice().sort((a, b) => mins(a.start) - mins(b.start));
+    let d = rows[0].date, isToday = d === today(), open2 = isToday ? myOpen() : null, stop = (r) => {
+      let j = jobById(r.job) || { id: r.job, name: r.job }, others = r.crew.filter((n) => n !== S.me), on = open2 && open2.job === r.job;
+      return `<div class="stop${on ? " on" : ""}" style="--jc:${jobColor(j.id)}">
+      <div class="stt">${time12(r.start).replace(/ (AM|PM)$/, "<small>$1</small>")}</div>
+      <div class="stb"><button class="stj" data-job="${esc(j.id)}">${esc(r.title || j.name)}${pwPill(j)}</button>
+        ${on ? '<span class="ston"><i class="cdot"></i>Signed in</span>' : ""}
+        ${j.address ? `<div class="sta">${esc(cleanAddr(j.address))}</div>` : ""}
+        <div class="stm">${others.length ? `With ${esc(others.map(first).join(", "))}` : "Just you"}${wxMini(j, d)}</div>
+        ${r.notes ? `<div class="stn">${esc(r.notes)}</div>` : ""}</div>
+      ${j.address && !NONJOB[j.id] && j.id !== "NEW" ? `<a class="stgo" href="${mapsUrl(j.address)}" target="_blank" rel="noopener" aria-label="Directions to ${esc(j.name)}">${NAV}</a>` : ""}
+    </div>`;
+    }, lead = rows.find((r) => r.job === S.leadJob) || rows[0];
+    return `<div class="card multi${small ? " sm" : " hero"}${!small && isToday ? " live" : ""}${S.changed.has(d) ? " chg" : ""}" data-date="${d}">
+    <div class="kick">${label}${S.changed.has(d) ? '<strong class="ctag">Updated</strong>' : ""}<span class="mjn">${rows.length} jobs</span></div>
+    <div class="stops">${rows.map(stop).join("")}</div>
+    ${isToday && rows.some((r) => r.crew.includes(S.me)) ? clockRow(lead) : ""}
+    ${isToday && !S.rpTop ? rpDay(d) : ""}
   </div>`;
   }
   var CLIP = I('<path d="M9 4h6v3H9z"/><path d="M9 5.5H6.5v15h11v-15H15"/><path d="M9.5 12l2 2 3.5-4"/>', 18), ISSUES = ["Weather", "Waiting on GC", "Other trades in the way", "Site access", "Short on material", "Equipment", "Injury or near miss"], rpFor = (job, date) => (S.data?.reports || []).find((x) => x.job === job && x.date === date);
@@ -1342,10 +1364,10 @@
     }
     let tmr = addDays(k, 1), tmrRows = mineOn(tmr), evening = (/* @__PURE__ */ new Date()).getHours() >= 15 && tmrRows.length;
     S.rpTop = !!evening;
-    let todayBlock = mine.length ? mine.map((r) => assignCard(r, r.signed ? "Signed in" : "Today", !!evening)).join("") : (evening ? "" : rpDay()) + `<div class="card calm${evening ? " sm" : " hero"}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || "No work today") : "Not scheduled today"}</div><div class="empty">${off ? "" : canEdit() ? "Nothing on the schedule for you today." : "Nothing on the schedule for you. Check with Riley if that seems wrong."}</div>${evening ? "" : clockRow(null)}</div>`, tmrLabel = fmtDay(tmr, { weekday: "short", month: "short", day: "numeric" });
+    let todayBlock = mine.length ? dayCard(mine, "Today", !!evening) : (evening ? "" : rpDay()) + `<div class="card calm${evening ? " sm" : " hero"}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || "No work today") : "Not scheduled today"}</div><div class="empty">${off ? "" : canEdit() ? "Nothing on the schedule for you today." : "Nothing on the schedule for you. Check with Riley if that seems wrong."}</div>${evening ? "" : clockRow(null)}</div>`, tmrLabel = fmtDay(tmr, { weekday: "short", month: "short", day: "numeric" });
     $("#app").innerHTML = `<header class="band tall">${TOPO("today")}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="hi"><h1>Hi ${esc(first(S.me))}</h1><p>${fmtDay(k, { weekday: "long", month: "long", day: "numeric" })}</p>${DEMO ? '<span class="demo-pill">Demo \xB7 made-up company</span>' : updated()}</div></div></header>`;
-    let colA = evening ? (myOpen() ? clockRow(null) : "") + rpDay() + tmrRows.map((r) => assignCard(r, "Tomorrow \xB7 " + tmrLabel, !1)).join("") : todayBlock, colB = (evening ? '<div class="sec">Earlier today</div>' + todayBlock : tmrRows.length ? `<div class="sec">Tomorrow \xB7 ${tmrLabel}</div>` + tmrRows.map((r) => assignCard(r, fmtDay(tmr, { weekday: "long" }), !0)).join("") : next ? `<div class="sec">Next up \xB7 ${fmtDay(next.d, { weekday: "short", month: "short", day: "numeric" })}</div>` + next.r.map((r) => assignCard(r, fmtDay(next.d, { weekday: "long" }), !0)).join("") : "") + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>` + pushCard() + ptoCard(), board = desk() && canEdit() ? crewsToday(all) : "";
+    let colA = evening ? (myOpen() ? clockRow(null) : "") + rpDay() + dayCard(tmrRows, "Tomorrow \xB7 " + tmrLabel, !1) : todayBlock, colB = (evening ? '<div class="sec">Earlier today</div>' + todayBlock : tmrRows.length ? `<div class="sec">Tomorrow \xB7 ${tmrLabel}</div>` + dayCard(tmrRows, fmtDay(tmr, { weekday: "long" }), !0) : next ? `<div class="sec">Next up \xB7 ${fmtDay(next.d, { weekday: "short", month: "short", day: "numeric" })}</div>` + dayCard(next.r, fmtDay(next.d, { weekday: "long" }), !0) : "") + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>` + pushCard() + ptoCard(), board = desk() && canEdit() ? crewsToday(all) : "";
     $("#app").innerHTML += `<main class="w lift tcols">${pinCard()}<div class="col">${colA}</div><div class="col">${board}${colB}</div></main>`, S.rpTop = !1;
   }
   function crewsToday(all) {
@@ -1512,7 +1534,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612092320".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612092324".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',

@@ -36,7 +36,9 @@ a{color:inherit}
 /* header */
 .band{background:var(--band);color:#edf3ee;padding:calc(var(--sat) + 10px) 0 18px}
 .band,.who{position:relative;overflow:hidden;isolation:isolate}
-.topo{-webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent);position:absolute;left:0;top:var(--sat);width:100%;height:calc(100% - var(--sat));overflow:visible;z-index:-1;pointer-events:none;font-family:inherit}
+.topo{-webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent);position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;z-index:-1;pointer-events:none;font-family:inherit}
+.topo .tsh{transform:translateY(var(--sat))}  /* lines run up behind the status bar; the map itself stays put */
+#splash .topo .tsh{transform:none}
 .band.tall{padding-bottom:64px}
 .top{display:flex;align-items:center;gap:10px;min-height:44px}
 .logo{font-weight:900;font-size:21px;letter-spacing:-.01em;line-height:1}
@@ -199,8 +201,8 @@ main{position:relative;z-index:1}
 .cd.chg{box-shadow:inset 0 0 0 2px var(--amberline)}
 .cd.sel.chg{box-shadow:inset 0 0 0 2px var(--green2)}
 .day.chg:not(.now){border-color:var(--amberline)}
-#ptr{position:fixed;left:50%;top:calc(var(--sat) + 8px);z-index:25;transform:translate3d(-50%,-70px,0);transition:transform .35s cubic-bezier(.2,.8,.2,1);pointer-events:none}
-#ptr.drag{transition:none}
+#ptr{position:fixed;left:50%;top:calc(var(--sat) + 8px);z-index:25;transform:translate3d(-50%,-70px,0);transition:transform .35s cubic-bezier(.2,.8,.2,1),opacity .25s;pointer-events:none;opacity:0}
+#ptr.drag{transition:opacity .15s;opacity:1}#ptr.spin{opacity:1}  /* hidden until you pull */
 #ptr .pi{position:relative;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--mute);border:1px solid var(--line);box-shadow:0 6px 18px rgba(0,0,0,.18)}
 #ptr.ready .pi,#ptr.spin .pi{color:var(--green2)}
 #ptr .arc{position:absolute;inset:4px;border-radius:50%;border:2.5px solid transparent;border-top-color:currentColor;border-right-color:currentColor}
@@ -1047,6 +1049,27 @@ html.desk.slim .nbd{position:absolute;top:6px;left:auto;right:6px;margin:0}
 .tsr .tsadd{background:var(--card);border-color:var(--line);color:var(--green2)}.tsr .tson{color:var(--green2)}.tsr small.wn,.tgw small.wn{color:var(--amberink)}
 .tsp button svg{margin-left:6px}
 .tgs{grid-template-columns:repeat(3,1fr) !important}html.desk .tgs{grid-template-columns:repeat(6,1fr) !important}.tsr .prst.tgs div:last-child{grid-column:auto}
+/* Today: one card for a day with more than one job */
+.card.multi .kick .mjn{margin-left:auto;font-size:12px;font-weight:800;letter-spacing:.06em;color:var(--mute)}
+.stops{margin:6px 0 2px}
+.stop{position:relative;display:grid;grid-template-columns:64px 1fr auto;column-gap:12px;align-items:start;padding:14px 0;border-top:1px solid var(--line)}
+.stop:first-child{border-top:0;padding-top:8px}
+.stop::before{content:"";position:absolute;left:-12px;top:14px;bottom:14px;width:4px;border-radius:4px;background:var(--jc)}
+.stop:first-child::before{top:8px}
+.stt{font-size:22px;font-weight:850;letter-spacing:-.02em;line-height:1.05;font-variant-numeric:tabular-nums}
+.stt small{display:block;font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--mute);margin-top:2px}
+.stb{min-width:0}
+.stj{all:unset;cursor:pointer;display:block;font-size:19px;font-weight:850;letter-spacing:-.015em;line-height:1.2;color:var(--ink)}
+.stj .pill{margin-left:6px;vertical-align:2px}
+.ston{display:inline-flex;align-items:center;gap:5px;margin-top:5px;font-size:12px;font-weight:800;color:var(--green2)}.ston .cdot{width:7px;height:7px}
+.sta{margin-top:4px;font-size:14px;color:var(--mute);line-height:1.35}
+.stm{margin-top:4px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:13.5px;font-weight:650;color:var(--ink)}
+.stm .wxs{display:inline-flex;align-items:center;gap:4px;color:var(--mute);font-weight:600}
+.stn{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--soft);font-size:13.5px;line-height:1.35}
+.stgo{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:var(--btn);color:#fff;box-shadow:var(--hl)}
+.stgo svg{width:20px;height:20px}
+.stop.on .stt{color:var(--green2)}
+.card.sm .stt{font-size:18px}.card.sm .stj{font-size:16.5px}.card.sm .stgo{width:38px;height:38px;border-radius:12px}
 /* Timesheets, everyone: plain numbers in fixed columns, second line reserved so rows line up */
 .tg{margin-top:6px}
 .tghd,.tgrow{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr)) 58px;column-gap:2px;align-items:start}
