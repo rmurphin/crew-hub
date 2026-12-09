@@ -299,6 +299,8 @@ function saveReceipt_(b, data, me) {
     if (op === 'add') { put('entered by', me); put('entered at', new Date()); row = firstEmpty_(sh, ['date', 'job', 'amount']); }
     else if (cur[col('entered by')] !== me) sh.getRange(row, col('date') + 1).setNote('Changed in the app by ' + me.split(' ')[0] + ', ' + Utilities.formatDate(new Date(), tz, 'M/d h:mm a'));
     sh.getRange(row, 1, 1, head.length).setValues([vals]);
+    // Keep miles and gallons showing as numbers (a new column can pick up the date format next to it).
+    if (veh) { sh.getRange(row, col('odometer') + 1).setNumberFormat('#,##0'); sh.getRange(row, col('gallons') + 1).setNumberFormat('0.0##'); }
     onEdit();
     return { ok: true };
   } finally { lock.releaseLock(); }
@@ -1112,7 +1114,14 @@ function savePto_(b, data, me) {
 }
 
 /* ---------- vehicles ---------- */
-function num_(v) { var n = Number(String(v === undefined || v === null ? '' : v).replace(/[$,\s]/g, '')); return n > 0 ? n : 0; }
+// A number from a cell. A number cell that got a date format comes back as a date, so turn it back into the number.
+function num_(v) {
+  if (v instanceof Date) {
+    var z = Utilities.formatDate(v, SpreadsheetApp.getActive().getSpreadsheetTimeZone(), 'Z'), off = (z[0] === '-' ? -1 : 1) * (Number(z.slice(1, 3)) * 60 + Number(z.slice(3, 5)));
+    return Math.round(((v.getTime() / 60000 + off) / 1440 + 25569) * 1000) / 1000;
+  }
+  var n = Number(String(v === undefined || v === null ? '' : v).replace(/[$,\s]/g, '')); return n > 0 ? n : 0;
+}
 // Adds any missing headers at the end of row 1 and returns the (lowercase) header list.
 function needCols_(sh, head, names) {
   var add = names.filter(function (n) { return head.indexOf(n.toLowerCase()) < 0; });
@@ -1213,6 +1222,7 @@ function saveService_(b, data, me) {
     put('type', clip(it.type, 40) || 'Other'); put('cost', cost); put('shop', clip(it.shop, 120)); put('note', clip(it.notes, 300));
     if (op === 'add') { put('entered by', me); put('entered at', new Date()); row = firstEmpty_(sh, ['date', 'vehicle']); }
     sh.getRange(row, 1, 1, head.length).setValues([vals]);
+    if (col('odometer') >= 0) sh.getRange(row, col('odometer') + 1).setNumberFormat('#,##0');
     onEdit();
     return { ok: true };
   } finally { lock.releaseLock(); }
