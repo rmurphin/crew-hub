@@ -1026,6 +1026,41 @@ html.desk.slim .nbd{position:absolute;top:6px;left:auto;right:6px;margin:0}
 .tsr .tsadd{background:var(--card);border-color:var(--line);color:var(--green2)}.tsr .tson{color:var(--green2)}.tsr small.wn,.tgw small.wn{color:var(--amberink)}
 .tsp button svg{margin-left:6px}
 .tgs{grid-template-columns:repeat(3,1fr) !important}html.desk .tgs{grid-template-columns:repeat(6,1fr) !important}.tsr .prst.tgs div:last-child{grid-column:auto}
+/* Timesheets, everyone: plain numbers in fixed columns, second line reserved so rows line up */
+.tg{margin-top:6px}
+.tghd,.tgrow{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr)) 58px;column-gap:2px;align-items:start}
+.tghd{position:sticky;top:0;z-index:1;background:var(--card);padding:6px 0 8px;border-bottom:1px solid var(--line)}
+.tghd .tgp{display:none}
+.tghd b{display:block;font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+.tghd small{display:block;font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
+.tghd .td b,.tghd .td small{color:var(--green2)}
+.tgrow{width:100%;border:0;background:none;padding:12px 0 10px;border-bottom:1px solid var(--line);text-align:left;color:var(--ink);font:inherit;cursor:pointer}
+.tgrow:active{background:var(--soft)}
+.tgrow .tgp{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin:0 0 8px;min-width:0}
+.tgp .av{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:800;font-style:normal;flex:none}
+.tgp .tgf{font-size:15.5px;font-weight:800;color:var(--ink)}.tgp .tgfl{display:none}
+.tgst{margin-left:auto;font-size:12px;font-weight:700;color:var(--mute);display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.tgst.ok{color:var(--green2)}.tgst.ok svg{width:13px;height:13px}.tgst.wn{color:#b45309}
+.tgd,.tgw{text-align:center;min-width:0}
+.tgrow .tgd b,.tgrow .tgw b{display:block;height:22px;line-height:22px;font-size:15.5px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.tgrow .tgd small,.tgrow .tgw small{display:block;height:15px;line-height:15px;font-size:11px;color:var(--mute);white-space:nowrap}
+.tgrow .tgw{text-align:right;padding-right:4px}.tghd .tgw{text-align:right;padding-right:4px}
+.tgrow .tgw b{font-weight:850}
+.tgd.td{background:color-mix(in srgb,var(--green2) 8%,transparent);border-radius:8px}
+.tgrow .tgd.none b{color:var(--mute);font-weight:500}
+.tgrow .tgd.live b{color:var(--green2)}.tgrow .tgd.live .cdot{display:inline-block;width:6px;height:6px;margin:0 3px 2px 0;vertical-align:middle}
+.tgrow .tgd.bad b,.tgrow .tgd.bad small{color:#b45309;font-weight:800}
+@media(prefers-color-scheme:dark){.tgst.wn,.tgrow .tgd.bad b,.tgrow .tgd.bad small{color:#f3b35a}}
+.tsr .prst span{text-transform:none;letter-spacing:0;font-size:12.5px;font-weight:650}
+html.desk .tghd,html.desk .tgrow{grid-template-columns:230px repeat(var(--n),minmax(0,1fr)) 96px;column-gap:6px;align-items:center}
+html.desk .tghd .tgp{display:block;text-align:left;font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);padding-left:4px}
+html.desk .tgrow{padding:10px 0}
+html.desk .tgrow:hover{background:var(--soft)}
+html.desk .tgrow .tgp{grid-column:auto;margin:0;padding-left:4px;display:grid;grid-template-columns:30px 1fr;column-gap:10px;align-items:center}
+html.desk .tgp .av{width:30px;height:30px;grid-row:span 2}
+html.desk .tgp .tgf{display:none}html.desk .tgp .tgfl{display:block;color:var(--ink);font-size:14.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.desk .tgst{margin:0;justify-self:start}
+html.desk .tgrow .tgd small:empty,html.desk .tgrow .tgw small:empty{visibility:hidden}
 .tgt0{min-width:0}.tgt0 th{text-align:center !important}.tgt0 th small{display:block;font-weight:600;text-transform:none;letter-spacing:0}.tgt0 th.td{color:var(--green2)}
 .tgt0 th:first-child{text-align:left !important}.tgt0 th:last-child,.tgt0 td.tgt{text-align:right !important}
 .tgr{cursor:pointer}.tgr:hover td{background:var(--soft)}

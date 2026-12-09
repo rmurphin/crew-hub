@@ -1234,12 +1234,14 @@ function tsWeek() {
   for (const e of rows) { if (!e.out) continue; const s = split.get(e); t.reg += s.reg; t.ot += s.ot; t.brk += (+e.lunch || 0) / 60; t.gross += (s.reg + s.ot * 1.5) * (+e.rate || 0); if (e.type === 'PW') t.pw += s.reg + s.ot; }
   const look = rows.filter(needsLook).length;
   const range = `${fmtDay(wk, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+  // One clean grid: plain hours in fixed columns, with a reserved second line ("2 jobs", "Fix") so every row lines up.
   const cell = (n, d) => { const rs = rows.filter(e => e.who === n && e.date === d), h = rs.reduce((a, e) => a + worked(e), 0), live = rs.some(e => !e.out && e.date === today()), bad = rs.some(needsLook);
-    if (!rs.length) return `<td class="tgc${d > today() ? ' fut' : ''}">${d > today() ? '' : '–'}</td>`;
-    const lv = h >= 8.5 ? 4 : h >= 7.5 ? 3 : h >= 5 ? 2 : 1;
-    return `<td class="tgc"><span class="tgh l${live ? 'v' : lv}${bad ? ' bad' : ''}">${live ? `<i class="cdot"></i>${h ? hm(h) : 'In'}` : hm(h)}${bad ? WARN : ''}</span>${rs.length > 1 ? `<small>${rs.length} jobs</small>` : ''}</td>`; };
+    const cls = ['tgd', d === today() && 'td', d > today() && 'fut', !rs.length && 'none', live && 'live', bad && 'bad'].filter(Boolean).join(' ');
+    if (!rs.length) return `<span class="${cls}"><b>${d > today() ? '' : '–'}</b><small></small></span>`;
+    return `<span class="${cls}"><b>${live ? `<i class="cdot"></i>${h ? hm(h) : 'In'}` : hm(h)}</b><small>${bad ? 'Fix' : rs.length > 1 ? `${rs.length} jobs` : ''}</small></span>`; };
   const body = ppl.map(n => { const mine = rows.filter(e => e.who === n), tot = mine.reduce((a, e) => a + worked(e), 0), ot = mine.reduce((a, e) => a + (split.get(e)?.ot || 0), 0), iss = mine.filter(needsLook).length;
-    return `<tr class="tgr" data-tsw="${esc(n)}"><td class="tgn"><button data-tsw="${esc(n)}"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><em class="tgf">${esc(first(n))}</em><span>${esc(n)}${reviewed(wk, n) ? `<small class="pqk">${CHECK}Reviewed</small>` : mine.length ? '<small class="pqn">To review</small>' : ''}${iss ? `<small class="wn">${iss} to fix</small>` : ''}</span></button></td>${days.map(d => cell(n, d)).join('')}<td class="tgt"><b>${tot ? hm(tot) : '–'}</b>${ot ? `<small>${hm(ot)} OT</small>` : ''}</td></tr>`; }).join('');
+    const st = iss ? `<small class="tgst wn">${iss} to fix</small>` : reviewed(wk, n) ? `<small class="tgst ok">${CHECK}Reviewed</small>` : mine.length ? '<small class="tgst">To review</small>' : '';
+    return `<button class="tgrow" data-tsw="${esc(n)}"><span class="tgp"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><b class="tgf">${esc(first(n))}</b><b class="tgfl">${esc(n)}</b>${st}</span>${days.map(d => cell(n, d)).join('')}<span class="tgw"><b>${tot ? hm(tot) : '–'}</b><small>${ot ? `${hm(ot)} OT` : ''}</small></span></button>`; }).join('');
   const stat = [[hm(t.reg), 'Regular'], [hm(t.ot), 'Overtime'], [hm(t.reg + t.ot), 'Total paid'], [hm(t.brk), 'Unpaid breaks'], [hm(t.pw), 'Prevailing wage'], [money0(t.gross), 'Gross est.']];
   showSheet(`<div class="ov" data-act="tsclose"><div class="sheet ed lpop payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
     <div class="sh"><h2 id="tH">Timesheets</h2><button class="done" data-act="tsclose">Done</button></div>
@@ -1248,8 +1250,8 @@ function tsWeek() {
     ${revBar(wk)}
     ${look ? `<p class="hint warnh">${WARN}<span>${look} line${look > 1 ? 's need' : ' needs'} a real sign-out time before payroll. Tap the person to fix.</span></p>` : ''}
     <div class="payrep tsr tgw"><div class="prst tgs">${stat.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
-      <div class="prw"><table class="prt tgt0"><thead><tr><th>Person</th>${days.map(d => `<th class="${d === today() ? 'td' : ''}">${fmtDay(d, { weekday: 'short' })}<small>${+d.slice(5, 7)}/${+d.slice(8)}</small></th>`).join('')}<th>Week</th></tr></thead><tbody>${body}</tbody></table></div></div>
-    <p class="tsn">Each box is that day's paid hours, after lunch. Tap a person to see every line and fix anything.</p>
+      <div class="tg" style="--n:${days.length}"><div class="tghd"><span class="tgp">Person</span>${days.map(d => `<span class="tgd${d === today() ? ' td' : ''}"><b>${fmtDay(d, { weekday: 'short' })}</b><small>${+d.slice(5, 7)}/${+d.slice(8)}</small></span>`).join('')}<span class="tgw"><b>Week</b><small>paid</small></span></div>${body}</div></div>
+    <p class="tsn">Hours are paid time, after lunch. Tap a person to see every line and fix anything.</p>
   </div></div>`);
 }
 const backTo = b => !b ? closeSheet() : b.startsWith('ts|') ? timesheet() : laborList(...b.split('|'));
