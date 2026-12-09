@@ -547,7 +547,13 @@
     let a = S.lmonth || (S.lmonth = today().slice(0, 8) + "01"), f = fromKey(a), b = keyOf(new Date(f.getFullYear(), f.getMonth() + 1, 0)), cur = a.slice(0, 7) === today().slice(0, 7);
     return { a, b, cur, unit: "month", title: f.toLocaleDateString("en-US", { month: "long", year: "numeric" }), sub: cur ? "This month" : "", name: f.toLocaleDateString("en-US", { month: "long" }) };
   }
-  var inL = (d, R2) => d >= R2.a && d <= R2.b, lperSeg = () => `<div class="seg2 lper" role="group" aria-label="Show a week or a month">${[["week", "Week"], ["month", "Month"]].map(([v, l]) => `<button data-lper="${v}" aria-pressed="${lper() === v}">${l}</button>`).join("")}</div>`;
+  var inL = (d, R2) => d >= R2.a && d <= R2.b, lperSeg = () => `<div class="seg2 lper" role="group" aria-label="Show a week or a month">${[["week", "Week"], ["month", "Month"]].map(([v, l]) => `<button data-lper="${v}" aria-pressed="${lper() === v}">${l}</button>`).join("")}</div>`, PTAB = {};
+  function ptabs(key, tabs) {
+    if (tabs = tabs.filter((t) => t && String(t[2] || "").trim()), !tabs.length) return "";
+    let cur = tabs.some((t) => t[0] === PTAB[key]) ? PTAB[key] : tabs[0][0];
+    return `<div class="ptabs" role="tablist">${tabs.map(([id, l, , n]) => `<button role="tab" data-ptab="${key}|${id}" aria-selected="${id === cur}">${l}${n ? `<span class="ptn">${n}</span>` : ""}</button>`).join("")}</div>
+  ${tabs.map(([id, , h]) => `<div class="ptp" role="tabpanel" data-ptp="${key}|${id}"${id === cur ? "" : " hidden"}>${h}</div>`).join("")}`;
+  }
   function laborScreen() {
     var _a, _b;
     let R2 = lRange(), all = S.data.hours || [], split = otSplit(all), list = all.filter((e) => inL(e.date, R2)), t = { Reg: { h: 0, c: 0 }, PW: { h: 0, c: 0 } }, jobs = {}, ppl = {}, ot = 0;
@@ -583,20 +589,23 @@
       ${H ? `<div class="cbar"><i style="flex:${t.Reg.c || 1e-3};background:${C_REG}"></i><i style="flex:${t.PW.c || 1e-3};background:${C_PW}"></i></div>` : ""}
       <div class="lsp"><div><i style="background:${C_REG}"></i><span>Regular</span><b>${money0(t.Reg.c)}</b><small>${hrsL(t.Reg.h)}</small></div><div><i style="background:${C_PW}"></i><span>Prevailing wage</span><b>${money0(t.PW.c)}</b><small>${hrsL(t.PW.h)}</small></div></div>
       ${rules().burden ? `<p class="lnote">Includes a ${rules().burden}% markup for payroll taxes and insurance.</p>` : ""}</div>
-    ${nlLabor()}
+    ${(() => {
+      let todoN = notListed().length + fix.length + (near.length ? 1 : 0), ptoN = ptoGroups(ptoPending()).length, todo = `    ${nlLabor()}
     ${fix.length ? `<div class="sec">Needs a look</div><div class="card lfix">${fix.map((e) => `<button class="lr warn" data-tsfix="${esc(e.who)}|${e.date}"><span class="ln">${WARN}<span>${esc(first(e.who))} \xB7 ${fmtDay(e.date, { weekday: "short", month: "short", day: "numeric" })}<small>${e.flag === "auto" ? `Forgot to sign out. Closed at ${time12(e.out)}.` : "Still signed in from an earlier day."} ${esc(jobById(e.job)?.name || e.job)}</small></span></span><em>Fix</em></button>`).join("")}</div>` : ""}
     ${near.length ? `<div class="sec">Close to 40 hrs this week${rules().ot ? "" : " \xB7 overtime off"}</div><div class="card lnear">${near.map(([n, h]) => `<button class="lr${h >= 40 ? " warn" : ""}" data-tsfix="${esc(n)}|${today()}"><span class="ln"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(first(n))}<small>${hm(h)} this week${h >= 40 && !rules().ot ? " \xB7 signed out at 40" : ""}</small></span></span><em>${nearTxt(h)}</em></button>`).join("")}</div>` : ""}
-    ${thisMonth && live.length ? `<div class="sec">On the clock now</div><div class="card">${live.map((e) => `<button class="lr" data-tsfix="${esc(e.who)}|${e.date}"><span class="ln"><i class="av" style="background:${avColor(e.who)}">${esc(e.who[0])}</i><span>${esc(first(e.who))}<small>${jdot(e.job)}${esc(jobById(e.job)?.name || e.job)} \xB7 since ${time12(e.in)}</small></span></span><span class="lh live"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span></button>`).join("")}</div>` : ""}
-    <button class="btn lrb tsb" data-act="tsopen">${PENCIL}Edit timesheets</button>
-    ${ptoLabor()}
-    ${vehLabor()}
-    <div class="sec">Payroll reports</div>${payList}
-    <button class="btn lrb" data-act="lrates">${DOLLAR}Pay rates and rules</button></div><div class="col">
-    <div class="sec">By job</div><div class="card">${Object.keys(jobs).length ? Object.entries(jobs).sort((a, b) => b[1].c - a[1].c).map(([id, v]) => {
-      let j = jobById(id);
-      return row(`data-lsheet="job|${id}"`, jdot(id).replace('class="sw"', 'class="sw big"'), esc(j?.name || id), j?.pw ? `<span class="pwt">PW ${usd(j.pw.rate)}/hr</span>` : id === "NEW" ? "Needs matching" : j?.nonjob ? "Not a job" : "Regular", v.h, v.c, jobColor(id));
-    }).join("") : `<div class="empty">No hours yet this ${R2.unit}.</div>`}</div>
-    <div class="sec">By person</div><div class="card">${Object.keys(ppl).length ? Object.entries(ppl).sort((a, b) => b[1].h - a[1].h).map(([n, v]) => row(`data-tsp="${esc(n)}"`, `<i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>`, esc(n), [(S.data.pay || {})[n] ? usd(S.data.pay[n]) + "/hr" : "No pay rate yet", v.ot ? `<span class="ott">${hrs(v.ot)} OT</span>` : v.pw && hrs(v.pw) + " PW"].filter(Boolean).join(" \xB7 "), v.h, v.c, avColor(n))).join("") : `<div class="empty">No hours yet this ${R2.unit}.</div>`}</div>
+    ${thisMonth && live.length ? `<div class="sec">On the clock now</div><div class="card">${live.map((e) => `<button class="lr" data-tsfix="${esc(e.who)}|${e.date}"><span class="ln"><i class="av" style="background:${avColor(e.who)}">${esc(e.who[0])}</i><span>${esc(first(e.who))}<small>${jdot(e.job)}${esc(jobById(e.job)?.name || e.job)} \xB7 since ${time12(e.in)}</small></span></span><span class="lh live"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span></button>`).join("")}</div>` : ""}`;
+      return ptabs("ov", [
+        ["todo", "To do", todo.trim() || '<div class="card calm"><div class="empty" style="margin:0">Nothing needs you right now.</div></div>', todoN],
+        ["jobs", "Jobs", `<div class="card">${Object.keys(jobs).length ? Object.entries(jobs).sort((a, b) => b[1].c - a[1].c).map(([id, v]) => {
+          let j = jobById(id);
+          return row(`data-lsheet="job|${id}"`, jdot(id).replace('class="sw"', 'class="sw big"'), esc(j?.name || id), j?.pw ? `<span class="pwt">PW ${usd(j.pw.rate)}/hr</span>` : id === "NEW" ? "Needs matching" : j?.nonjob ? "Not a job" : "Regular", v.h, v.c, jobColor(id));
+        }).join("") : `<div class="empty">No hours yet this ${R2.unit}.</div>`}</div>`],
+        ["people", "People", `<div class="card">${Object.keys(ppl).length ? Object.entries(ppl).sort((a, b) => b[1].h - a[1].h).map(([n, v]) => row(`data-tsp="${esc(n)}"`, `<i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>`, esc(n), [(S.data.pay || {})[n] ? usd(S.data.pay[n]) + "/hr" : "No pay rate yet", v.ot ? `<span class="ott">${hrs(v.ot)} OT</span>` : v.pw && hrs(v.pw) + " PW"].filter(Boolean).join(" \xB7 "), v.h, v.c, avColor(n))).join("") : `<div class="empty">No hours yet this ${R2.unit}.</div>`}</div>
+    ${ptoLabor()}`, ptoN],
+        ["pay", "Payroll", `<button class="btn lrb tsb" data-act="tsopen">${PENCIL}Edit timesheets</button><div class="sec">Payroll reports</div>${payList}<button class="btn lrb" data-act="lrates">${DOLLAR}Pay rates and rules</button>`],
+        ["veh", "Vehicles", vehLabor() || '<div class="card"><div class="empty">No vehicles yet.</div></div>']
+      ]);
+    })()}
   </div></main>`;
   }
   function laborDesk({ R: R2, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, ppl, near, nearTxt, nearSub }) {
@@ -1451,11 +1460,13 @@
       return w ? `<div class="wd"><b>${n ? fmtDay(d, { weekday: "short" }) : "Today"}</b>${wxIcon(w.code, 24)}<span>${w.hi}\xB0 <i>${w.lo}\xB0</i></span><small>${w.pop}%</small></div>` : "";
     }).join("")}</div>` : ""}
     </div><div class="col">
-    <div class="sech"><div class="sec">Scope &amp; products</div>${canEdit() ? '<button class="addl" data-act="sadd">+ Add line</button>' : ""}</div><div class="card">${groups.length ? groups.map(spec).join("") : `<div class="empty">Scope hasn't been entered yet. Check with Riley before starting.</div>`}</div>
-    ${rpSection(j)}
-    ${rcptSection(j)}
-    <div class="sech"><div class="sec">Site &amp; contacts</div>${canEdit() ? '<button class="addl" data-act="jedit">Edit</button>' : ""}</div><div class="card">${Object.keys(site).length ? `<dl class="kv">${[["Contact", site.contact], ["Phone", site.phone], ["Email", site.email], ["Access", site.access]].filter((x) => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${linkify(v)}</dd>`).join("")}</dl>` : '<div class="empty">No site contact entered yet.</div>'}</div>
-    ${wk.length ? `<div class="sec">On the schedule</div><div class="card">${wk.map((r) => `<div class="sr"><div class="sd">${fmtDay(r.date, { weekday: "short", month: "short", day: "numeric" })}<span>${time12(r.start)}</span></div><div class="c">${crewChips(r.crew)}</div></div>`).join("")}</div>` : ""}
+    ${ptabs("job", [
+      ["scope", "Scope", `<div class="sech"><div class="sec">Scope &amp; products</div>${canEdit() ? '<button class="addl" data-act="sadd">+ Add line</button>' : ""}</div><div class="card">${groups.length ? groups.map(spec).join("") : `<div class="empty">Scope hasn't been entered yet. Check with Riley before starting.</div>`}</div>`],
+      ["sched", "Schedule", wk.length ? `<div class="card">${wk.map((r) => `<div class="sr"><div class="sd">${fmtDay(r.date, { weekday: "short", month: "short", day: "numeric" })}<span>${time12(r.start)}</span></div><div class="c">${crewChips(r.crew)}</div></div>`).join("")}</div>` : '<div class="card"><div class="empty">Nothing on the schedule.</div></div>'],
+      ["site", "Site", `<div class="sech"><div class="sec">Site &amp; contacts</div>${canEdit() ? '<button class="addl" data-act="jedit">Edit</button>' : ""}</div><div class="card">${Object.keys(site).length ? `<dl class="kv">${[["Contact", site.contact], ["Phone", site.phone], ["Email", site.email], ["Access", site.access]].filter((x) => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${linkify(v)}</dd>`).join("")}</dl>` : '<div class="empty">No site contact entered yet.</div>'}</div>`],
+      ["rp", "Reports", rpSection(j)],
+      ["cost", "Costs", rcptSection(j)]
+    ])}
   </div></main>`;
   }
   function settings() {
@@ -1477,7 +1488,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612092103".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612092315".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -2646,6 +2657,13 @@
     if (b.classList.contains("ov") && e.target !== b) return;
     if (d.act === "sclose") {
       closeSheet(), S.sAll = null;
+      return;
+    }
+    if (d.ptab) {
+      let k = d.ptab.split("|")[0];
+      PTAB[k] = d.ptab.split("|")[1], buzz(), document.querySelectorAll(`[data-ptab^="${k}|"]`).forEach((x) => x.setAttribute("aria-selected", x === b)), document.querySelectorAll(`[data-ptp^="${k}|"]`).forEach((x) => {
+        x.hidden = x.dataset.ptp !== d.ptab, x.hidden || x.querySelectorAll(".rv").forEach((e2) => e2.classList.remove("rv"));
+      });
       return;
     }
     if (d.jf) {
