@@ -59,6 +59,7 @@ function doGet(e) {
       // Vehicles: everything for editors; the crew get the names and last odometer reading (for the receipt form).
       out.vehicles = data.editors[me] ? (data.vehicles || []) : (data.vehicles || []).filter(function (v) { return v.active; }).map(function (v) { return { name: v.name, last: v.last, lastDate: v.lastDate, active: true }; });
       if (data.editors[me]) out.service = data.service || [];
+      out.pushPub = PropertiesService.getScriptProperties().getProperty('pushPub') || '';  // sign-out reminder: the sender's public push key
       // Hours and pay: everything for editors, only their own last three weeks for everyone else. Nobody else's pay rate.
       if (data.editors[me]) { out.hours = data.hours; out.pay = data.pay; out.reviews = reviews_(); out.pto = data.pto;
         out.ptoBal = {}; data.crew.forEach(function (c) { out.ptoBal[c.name] = ptoBal_(data.hours, data.pto, c.name, data.laborRules); }); }
@@ -1233,8 +1234,8 @@ function saveService_(b, data, me) {
 
 /* ---------- sign-out reminder (iPhone web app) ----------
    A phone that turns the reminder on saves its push address in the Push tab. Around 5 PM a scheduled job
-   (GitHub Actions in the private app repo) asks pushDue_ who is still signed in and sends those phones
-   "Don't forget to sign out". Phones that are gone are dropped. */
+   (GitHub Actions in the private app repo, signed in with an editor's code) asks pushDue_ who is still signed in
+   and sends those phones "Don't forget to sign out". Phones that are gone are dropped. */
 var PUSH_H = ['Who', 'Endpoint', 'Keys', 'Device', 'Added'];
 function savePush_(b, me) {
   var ss = SpreadsheetApp.getActive(), sub = b.sub || {}, ep = String(sub.endpoint || '').trim();
@@ -1255,12 +1256,18 @@ function savePush_(b, me) {
 }
 function pushDue_(b) {
   var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
-  var sh = ss.getSheetByName('Push'); if (!sh || sh.getLastRow() < 2) return { ok: true, due: [] };
+  // The sender makes its push keys from this random seed (kept here, never in the repo) and sends back the public half,
+  // which the hub gives every phone so it can turn the reminder on.
+  var props = PropertiesService.getScriptProperties(), seed = props.getProperty('pushSeed');
+  if (!seed) { seed = Utilities.getUuid() + Utilities.getUuid(); props.setProperty('pushSeed', seed); }
+  if (/^[A-Za-z0-9_-]{80,100}$/.test(String(b.setPub || ''))) props.setProperty('pushPub', String(b.setPub));
+  var keyInfo = { seed: seed, pub: props.getProperty('pushPub') || '' };
+  var sh = ss.getSheetByName('Push'); if (!sh || sh.getLastRow() < 2) return { ok: true, due: [], seed: keyInfo.seed, pub: keyInfo.pub };
   var gone = (b.gone || []).map(String);
   if (gone.length) {
     var v = sh.getRange(2, 2, sh.getLastRow() - 1, 1).getValues();
     for (var i = v.length - 1; i >= 0; i--) if (gone.indexOf(String(v[i][0])) >= 0) sh.deleteRow(i + 2);
-    if (sh.getLastRow() < 2) return { ok: true, due: [] };
+    if (sh.getLastRow() < 2) return { ok: true, due: [], seed: keyInfo.seed, pub: keyInfo.pub };
   }
   var names = {}; rows_(ss, 'Jobs').forEach(function (r) { var id = txt_(r, 'job id').toUpperCase(); if (id) names[id] = txt_(r, 'job name') || txt_(r, 'name') || id; });
   names.DRIVE = 'Drive time'; names.SHOP = 'the shop'; names.NEW = 'your job';
@@ -1271,6 +1278,6 @@ function pushDue_(b) {
     var keys = {}; try { keys = JSON.parse(r[2]); } catch (e) { return; }
     due.push({ who: who, endpoint: String(r[1]), keys: keys, job: names[h.job] || h.job, since: h['in'] });
   });
-  return { ok: true, due: due };
+  return { ok: true, due: due, seed: keyInfo.seed, pub: keyInfo.pub };
 }
 

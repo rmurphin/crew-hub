@@ -371,7 +371,7 @@
     return list.length ? `<div class="sec">Daily reports</div><div class="card rpls">${list.map((x) => `<button class="rpi" data-rpview="${x.job}|${x.date}"><span class="d">${fmtDay(x.date, { weekday: "short", month: "short", day: "numeric" })}<small>${esc(first(x.by))}</small></span>
     <span class="s">${esc(x.notes || (x.progress || []).map((p) => p.scope).join(", "))}</span>${x.issues?.length ? `<span class="tag tbd">${esc(x.issues[0])}${x.issues.length > 1 ? " +" + (x.issues.length - 1) : ""}</span>` : ""}</button>`).join("")}</div>` : "";
   }
-  var CLOCK = I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 18), BELL = I('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>', 18), VAPID = "BJoXQBhKDOvTGQjXq2oCWmXNo45Lreqq58UgME4nLxe2DXrNL1VTR3TdXtWJnMF92pwdwKuEnoY7CR1Zn3woR_U", pushOK = () => !APP && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window, pushOnNow = () => !!store.get("push") && pushOK() && Notification.permission === "granted", pushAsk = () => !APP && !desk() && !DEMO && (isIOS || ANDROID) && !pushOnNow(), b64u = (s) => {
+  var CLOCK = I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 18), BELL = I('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>', 18), VAPID = () => S.data?.pushPub || "", pushOK = () => !APP && !!VAPID() && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window, pushOnNow = () => !!store.get("push") && pushOK() && Notification.permission === "granted", pushAsk = () => !APP && !desk() && !DEMO && !!VAPID() && (isIOS || ANDROID) && !pushOnNow(), b64u = (s) => {
     let b = atob((s + "=".repeat((4 - s.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
     return Uint8Array.from(b, (c) => c.charCodeAt(0));
   };
@@ -382,7 +382,7 @@
         let reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
         if (on) {
           if (await Notification.requestPermission() !== "granted") throw new Error(isIOS ? "Notifications are off for MPNW Crew. Turn them on in iPhone Settings, Notifications, MPNW Crew." : "Notifications are blocked for the hub. Allow them in your browser settings.");
-          sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: !0, applicationServerKey: b64u(VAPID) });
+          sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: !0, applicationServerKey: b64u(VAPID()) });
         }
         if (sub) {
           let res = await fetch(DATA_URL, { method: "POST", body: JSON.stringify({ u: S.key, action: "push", op: on ? "on" : "off", sub: sub.toJSON(), device: isIOS ? "iPhone" : ANDROID ? "Android" : "Computer" }) }).then((r) => r.json());
@@ -401,7 +401,7 @@
     return pushAsk() ? `<button class="rbtn" data-act="pushask">${BELL}<span><b>Sign-out reminder</b><small>Get a nudge at 5 PM if you're still signed in.</small></span></button>` : "";
   }
   function pushSection() {
-    if (APP || DEMO) return "";
+    if (APP || DEMO || !VAPID()) return "";
     let head = '<div class="sec">Sign-out reminder</div>';
     if (!(pushOK() && (!isIOS || installed()))) return isIOS ? head + `<p class="empty" style="margin:0 0 4px;font-size:14px">Get a nudge at 5 PM if you're still signed in. On iPhone this works once the hub is on your home screen: follow the steps below, open MPNW Crew from the new icon, then turn it on here.</p>` : "";
     let on = pushOnNow(), blocked = Notification.permission === "denied";
@@ -1448,7 +1448,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612091715".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612091736".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
