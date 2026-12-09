@@ -119,7 +119,7 @@
       let s = m.main ? 5.5 : 4.2, col = m.main ? G : W, op = m.main ? 0.9 : 0.55, side = m.side === "adams" ? adams : "r", tri = `<path d="M${px} ${py - s * 1.2}L${px + s} ${py + s * 0.6}L${px - s} ${py + s * 0.6}Z" fill="${m.main ? col : "none"}" stroke="${col}" stroke-width="1.3" opacity="${op}"/>`, [nx, ny, fy, end] = side === "r" ? [px + s + 5, py + 1, py + 11, !1] : side === "a" ? [px + s, py - s - 15, py - s - 6, !0] : [px + s, py + s + 12, py + s + 21, !0];
       return tri + t(nx, ny, m.n, m.main ? 10.5 : 9, m.main ? 800 : 750, col, op, end) + t(nx, fy, m.f, m.main ? 8.5 : 8, 600, col, op * 0.8, end);
     }).join("");
-    return `<svg class="topo${wide ? " wide" : ""}" aria-hidden="true" focusable="false"><svg x="${x}" y="${y}" overflow="visible"><g transform="scale(${k})"><use href="#${wide ? "topo-desk" : "topo-map"}"/></g>${marks}</svg></svg>`;
+    return `<svg class="topo${wide ? " wide" : ""}" aria-hidden="true" focusable="false"><g class="tsh"><svg x="${x}" y="${y}" overflow="visible"><g transform="scale(${k})"><use href="#${wide ? "topo-desk" : "topo-map"}"/></g>${marks}</svg></g></svg>`;
   }, LOGO = '<div class="logo">MP<i>NW</i><small>CREW HUB</small></div>', urlKey = DEMO ? "demo" : new URLSearchParams(location.search).get("u");
   urlKey && urlKey !== store.get("key") && (store.set("key", urlKey), store.set("me", null), store.set("data", null));
   var S = { key: urlKey || store.get("key"), bad: !1, data: store.get("data"), me: store.get("me"), tab: "today", week: mondayOf(today()), month: today().slice(0, 8) + "01", sel: today(), mine: !0, q: "", job: null, offline: !1, changed: new Set(Object.keys(store.get("changed") || {})), glowDone: /* @__PURE__ */ new Set() }, NONJOB = {
@@ -1477,7 +1477,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612092103".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612092304".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',

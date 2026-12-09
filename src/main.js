@@ -126,7 +126,7 @@ const TOPO = spot => {
     const [nx, ny, fy, end] = side === 'r' ? [px + s + 5, py + 1, py + 11, false] : side === 'a' ? [px + s, py - s - 15, py - s - 6, true] : [px + s, py + s + 12, py + s + 21, true];
     return tri + t(nx, ny, m.n, m.main ? 10.5 : 9, m.main ? 800 : 750, col, op, end) + t(nx, fy, m.f, m.main ? 8.5 : 8, 600, col, op * .8, end);
   }).join('');
-  return `<svg class="topo${wide ? ' wide' : ''}" aria-hidden="true" focusable="false"><svg x="${x}" y="${y}" overflow="visible"><g transform="scale(${k})"><use href="#${wide ? 'topo-desk' : 'topo-map'}"/></g>${marks}</svg></svg>`;
+  return `<svg class="topo${wide ? ' wide' : ''}" aria-hidden="true" focusable="false"><g class="tsh"><svg x="${x}" y="${y}" overflow="visible"><g transform="scale(${k})"><use href="#${wide ? 'topo-desk' : 'topo-map'}"/></g>${marks}</svg></g></svg>`;
 };
 const LOGO = '<div class="logo">MP<i>NW</i><small>CREW HUB</small></div>';
 
