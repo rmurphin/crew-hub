@@ -9,8 +9,8 @@
  *   Receipts  Date | Job | Amount | Card | Category | Where | Note | Entered by | Entered at
  *             Anyone can add receipts from the app. Crew members only ever get their own receipts back;
  *             job totals and everyone's receipts only go to people with Can edit.
- *             Vehicle | Odometer | Gallons are added by the app (every new receipt needs the vehicle and its miles;
- *             fuel receipts also need gallons, for MPG). The columns are added automatically the first time.
+ *             Vehicle | Odometer | Gallons are added by the app (only fuel receipts need the vehicle, its miles
+ *             and gallons, for MPG). The columns are added automatically the first time.
  *   Vehicles  Vehicle | Plate | Year, make, model | Oil change every (mi) | Registration due | Insurance due | Starting miles | Active | Notes
  *   Service   Date | Vehicle | Odometer | Type | Cost | Shop | Note | Entered by | Entered at
  *             Both tabs are made and filled from the app (Labor > Vehicles) by people with Can edit.
@@ -276,9 +276,9 @@ function saveReceipt_(b, data, me) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(it.date || '') || it.date > today) return { ok: false, error: 'Pick the date on the receipt.' };
     var card = ['Gas card', 'General card'].indexOf(it.card) >= 0 ? it.card : 'General card';
     var cat = ['Fuel', 'Materials', 'Food', 'Lodging', 'Equipment', 'Other'].indexOf(it.cat) >= 0 ? it.cat : 'Other';
-    // Vehicle and odometer: needed on every new receipt once vehicles are set up; gallons on fuel.
+    // Vehicle, odometer and gallons: only on Fuel receipts (needed on new ones once vehicles are set up).
     var vlist = (data.vehicles || []).filter(function (v) { return v.active; }), veh = null, mi = '', gal = '';
-    if ((op === 'add' && vlist.length) || it.vehicle) {
+    if (cat === 'Fuel' && ((op === 'add' && vlist.length) || it.vehicle)) {
       veh = (data.vehicles || []).filter(function (v) { return v.name === it.vehicle; })[0];
       if (!veh) return { ok: false, error: 'Pick the vehicle.' };
       mi = Math.round(Number(String(it.miles || '').replace(/[,\s]/g, '')));
@@ -296,6 +296,7 @@ function saveReceipt_(b, data, me) {
     put('job', job.id + ' · ' + job.name); put('amount', Math.round(amt * 100) / 100); put('card', card); put('category', cat);
     put('where', clip(it.vendor, 120)); put('note', clip(it.notes, 300));
     if (veh) { put('vehicle', veh.name); put('odometer', mi); put('gallons', gal); }
+    else if (cat !== 'Fuel') { put('vehicle', ''); put('odometer', ''); put('gallons', ''); }  // changed away from Fuel: no miles
     if (op === 'add') { put('entered by', me); put('entered at', new Date()); row = firstEmpty_(sh, ['date', 'job', 'amount']); }
     else if (cur[col('entered by')] !== me) sh.getRange(row, col('date') + 1).setNote('Changed in the app by ' + me.split(' ')[0] + ', ' + Utilities.formatDate(new Date(), tz, 'M/d h:mm a'));
     sh.getRange(row, 1, 1, head.length).setValues([vals]);
