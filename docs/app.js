@@ -1479,7 +1479,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612092053".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612092055".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -2364,7 +2364,7 @@
       return;
     }
     render2();
-    let fab = canEdit() && S.me && (!S.job || desk() && S.tab === "jobs") && ["today", "week", "cal", "jobs", "labor"].includes(S.tab) && !!S.data && !(desk() && S.tab === "labor");
+    let fab = canEdit() && S.me && (!S.job || desk() && S.tab === "jobs") && ["today", "week", "cal", "jobs", "labor"].includes(S.tab) && !!S.data && desk() && S.tab !== "labor";
     fab && $("#app").insertAdjacentHTML("beforeend", `<button class="fab" data-act="addmenu" aria-haspopup="dialog">${PLUS}Add</button>`);
     let a = $("#app");
     a.className = "", fab && a.classList.add("has-fab"), nav && motionOK.matches && (a.offsetWidth, a.classList.add("nv-" + nav), clearTimeout(navT), navT = setTimeout(() => {
@@ -2381,7 +2381,9 @@
   });
   function sideBar() {
     let nav = $("#tabs");
-    nav.querySelector(".slg") || (nav.insertAdjacentHTML("afterbegin", `<div class="slg" aria-hidden="true">${LOGO}</div>`), nav.insertAdjacentHTML("beforeend", '<div class="sfoot"></div>')), nav.querySelector(".sfoot").innerHTML = `<span class="av" style="background:${avColor(S.me)}">${esc(S.me[0])}</span><span><b>${esc(first(S.me))}</b><small>${DEMO ? "Demo" : canEdit() ? "Can edit" : "Crew"}</small></span>`, nav.querySelector(".scol") || nav.querySelector(".slg").insertAdjacentHTML("afterend", `<button class="scol" data-act="slim" aria-label="Collapse the sidebar" title="Collapse the sidebar">${I('<path d="M15 6l-6 6 6 6"/>', 18)}</button>`), canEdit() && !nav.querySelector("[data-tab=labor]") && nav.querySelector("[data-tab=jobs]").insertAdjacentHTML("afterend", `<button data-tab="labor">${I('<path d="M4 20V4M4 20h16"/><path d="M8.5 16v-4M13 16V8M17.5 16v-6"/>', 24)}${OFFICE}</button>`), canEdit() || nav.querySelector("[data-tab=labor]")?.remove(), nav.style.setProperty("--tn", nav.querySelectorAll("button[data-tab]").length), nav.querySelectorAll("button[data-tab]").forEach((b) => {
+    nav.querySelector(".slg") || (nav.insertAdjacentHTML("afterbegin", `<div class="slg" aria-hidden="true">${LOGO}</div>`), nav.insertAdjacentHTML("beforeend", '<div class="sfoot"></div>')), nav.querySelector(".sfoot").innerHTML = `<span class="av" style="background:${avColor(S.me)}">${esc(S.me[0])}</span><span><b>${esc(first(S.me))}</b><small>${DEMO ? "Demo" : canEdit() ? "Can edit" : "Crew"}</small></span>`, nav.querySelector(".scol") || nav.querySelector(".slg").insertAdjacentHTML("afterend", `<button class="scol" data-act="slim" aria-label="Collapse the sidebar" title="Collapse the sidebar">${I('<path d="M15 6l-6 6 6 6"/>', 18)}</button>`), canEdit() && !nav.querySelector("[data-tab=labor]") && nav.querySelector("[data-tab=jobs]").insertAdjacentHTML("afterend", `<button data-tab="labor">${I('<path d="M4 20V4M4 20h16"/><path d="M8.5 16v-4M13 16V8M17.5 16v-6"/>', 24)}${OFFICE}</button>`), canEdit() || nav.querySelector("[data-tab=labor]")?.remove();
+    let tp = canEdit() && !desk(), pb = nav.querySelector(".tplus");
+    tp && !pb ? nav.querySelector("[data-tab=cal]").insertAdjacentHTML("afterend", `<button class="tplus" data-act="addmenu" aria-label="Add" aria-haspopup="dialog">${PLUS}</button>`) : tp || pb?.remove(), nav.classList.toggle("tp", tp), nav.style.setProperty("--tn", nav.querySelectorAll("button[data-tab]").length), nav.querySelectorAll("button[data-tab]").forEach((b) => {
       b.title = b.textContent.trim();
     });
     let lb = nav.querySelector("[data-tab=labor]");
@@ -2636,7 +2638,7 @@
     if ($("#tabs").hidden = !1, sideBar(), desk() && S.tab === "jobs")
       return document.querySelectorAll("#tabs button").forEach((b) => b.toggleAttribute("aria-current", b.dataset.tab === "jobs")), deskJobs();
     document.querySelectorAll("#tabs button[data-tab]").forEach((b, i) => {
-      b.toggleAttribute("aria-current", !1), b.dataset.tab === S.tab && (b.setAttribute("aria-current", "page"), $("#tabs").style.setProperty("--ti", i));
+      b.toggleAttribute("aria-current", !1), b.dataset.tab === S.tab && (b.setAttribute("aria-current", "page"), $("#tabs").style.setProperty("--ti", i), $("#tabs").style.setProperty("--tg", i >= 2 && $("#tabs.tp") ? "70px" : "0px"));
     }), S.job ? jobScreen() : S.tab === "week" ? weekScreen() : S.tab === "jobs" ? jobsScreen() : S.tab === "cal" ? calScreen() : S.tab === "labor" && canEdit() ? laborScreen() : todayScreen();
   }
   document.addEventListener("click", (e) => {
