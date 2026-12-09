@@ -388,10 +388,10 @@ const BELL = I('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.
 /* ---------- sign-out reminder (phones using the website, mainly iPhones) ----------
    Turned on per phone. Around 5 PM the office's reminder job pushes "Don't forget to sign out" to phones whose
    person is still signed in. iPhones only allow this once the hub is on the home screen and opened from there. */
-const VAPID = 'BJoXQBhKDOvTGQjXq2oCWmXNo45Lreqq58UgME4nLxe2DXrNL1VTR3TdXtWJnMF92pwdwKuEnoY7CR1Zn3woR_U';
-const pushOK = () => !APP && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const VAPID = () => S.data?.pushPub || '';  // set up by the office's reminder job; empty until then
+const pushOK = () => !APP && !!VAPID() && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const pushOnNow = () => !!store.get('push') && pushOK() && Notification.permission === 'granted';
-const pushAsk = () => !APP && !desk() && !DEMO && (isIOS || ANDROID) && !pushOnNow();
+const pushAsk = () => !APP && !desk() && !DEMO && !!VAPID() && (isIOS || ANDROID) && !pushOnNow();
 const b64u = s => { const b = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
 async function pushSet(on) {
   if (S.pushBusy) return; S.pushBusy = true; if ($('.sheet')) settings();
@@ -401,7 +401,7 @@ async function pushSet(on) {
     if (on) {
       const perm = await Notification.requestPermission();
       if (perm !== 'granted') throw new Error(isIOS ? 'Notifications are off for MPNW Crew. Turn them on in iPhone Settings, Notifications, MPNW Crew.' : 'Notifications are blocked for the hub. Allow them in your browser settings.');
-      sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID) });
+      sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID()) });
     }
     if (sub) {
       const res = await fetch(DATA_URL, { method: 'POST', body: JSON.stringify({ u: S.key, action: 'push', op: on ? 'on' : 'off', sub: sub.toJSON(), device: isIOS ? 'iPhone' : ANDROID ? 'Android' : 'Computer' }) }).then(r => r.json());
@@ -418,7 +418,7 @@ function pushCard() {
   return `<button class="rbtn" data-act="pushask">${BELL}<span><b>Sign-out reminder</b><small>Get a nudge at 5 PM if you're still signed in.</small></span></button>`;
 }
 function pushSection() {
-  if (APP || DEMO) return '';
+  if (APP || DEMO || !VAPID()) return '';
   const head = '<div class="sec">Sign-out reminder</div>', can = pushOK() && (!isIOS || installed());
   if (!can) return isIOS ? head + `<p class="empty" style="margin:0 0 4px;font-size:14px">Get a nudge at 5 PM if you're still signed in. On iPhone this works once the hub is on your home screen: follow the steps below, open MPNW Crew from the new icon, then turn it on here.</p>` : '';
   const on = pushOnNow(), blocked = Notification.permission === 'denied';
