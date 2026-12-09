@@ -239,6 +239,27 @@ main.calx{padding-top:0}
 html:not(.desk) main.calw:not(.calx){padding-bottom:10px}
 html:not(.desk) main.wkb{padding-bottom:8px}
 .seg2.lper{margin:0 0 12px}.seg2.lper button{min-height:36px;font-size:14px}
+/* All daily reports, grouped by job */
+.rpab{margin-top:14px}
+html.desk .jl0 .rpab,html.desk .rpab{margin:0 0 10px;padding:12px 14px;border-radius:14px}
+.rpg{margin-top:10px;border-radius:16px;background:var(--card);box-shadow:var(--ring)}
+.rpg summary{list-style:none;display:flex;align-items:center;gap:10px;padding:14px 16px;cursor:pointer}
+.rpg summary::-webkit-details-marker{display:none}
+.rgn{flex:1;min-width:0}.rgn b{display:block;font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rgn small{display:block;font-size:13px;color:var(--mute);margin-top:1px}
+.rgc{color:var(--mute);transition:transform .2s}.rgc svg{width:18px;height:18px}
+.rpg[open] .rgc{transform:rotate(90deg)}
+.rpg .rpls{margin:0;border-radius:0 0 16px 16px;box-shadow:none;border-top:1px solid var(--line)}
+/* Section tabs on long pages (Overview, job page): tap to switch instead of scrolling */
+.ptabs{display:flex;gap:2px;margin:16px 0 4px;padding:3px;border-radius:14px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--line);overflow-x:auto;scrollbar-width:none;position:sticky;top:calc(var(--sat) + 52px);z-index:4}
+.ptabs::-webkit-scrollbar{display:none}
+.ptabs button{flex:1 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:40px;padding:0 10px;border:0;border-radius:11px;background:none;font:inherit;font-size:14px;font-weight:750;color:var(--mute);white-space:nowrap}
+.ptabs button[aria-selected=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08),0 2px 8px -2px rgba(0,0,0,.12)}
+.ptabs .ptn{display:inline-block;position:static;min-width:18px;height:18px;line-height:18px;text-align:center;padding:0 5px;margin:0;border-radius:9px;background:#d9443a;color:#fff;font-size:11px;font-weight:800;font-style:normal}
+.ptp{animation:ptIn .22s ease}
+.ptp>.sec:first-child,.ptp>.sech:first-child{margin-top:12px}
+.ptp>.card:first-child,.ptp>.btn:first-child{margin-top:12px}
+@keyframes ptIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.ptp{animation:none}}
 html.desk .dact .seg2.lper{margin:0 6px 0 0;width:170px;align-self:center;flex:none}
 html.desk .wkhd,html.desk main.wkb{width:min(1800px,calc(100% - 48px))}
 .f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
