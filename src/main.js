@@ -383,6 +383,48 @@ function rpSection(j) {  // job page: recent reports, newest first
 // Each sign-in is one row on the sheet's Hours tab. The rate is saved on the row when it's made (the job's prevailing
 // wage, or the person's own pay rate), so changing a rate later never rewrites past months.
 const CLOCK = I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 18);
+const BELL = I('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>', 18);
+
+/* ---------- sign-out reminder (phones using the website, mainly iPhones) ----------
+   Turned on per phone. Around 5 PM the office's reminder job pushes "Don't forget to sign out" to phones whose
+   person is still signed in. iPhones only allow this once the hub is on the home screen and opened from there. */
+const VAPID = 'BJoXQBhKDOvTGQjXq2oCWmXNo45Lreqq58UgME4nLxe2DXrNL1VTR3TdXtWJnMF92pwdwKuEnoY7CR1Zn3woR_U';
+const pushOK = () => !APP && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const pushOnNow = () => !!store.get('push') && pushOK() && Notification.permission === 'granted';
+const pushAsk = () => !APP && !desk() && !DEMO && (isIOS || ANDROID) && !pushOnNow();
+const b64u = s => { const b = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function pushSet(on) {
+  if (S.pushBusy) return; S.pushBusy = true; if ($('.sheet')) settings();
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (on) {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') throw new Error(isIOS ? 'Notifications are off for MPNW Crew. Turn them on in iPhone Settings, Notifications, MPNW Crew.' : 'Notifications are blocked for the hub. Allow them in your browser settings.');
+      sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID) });
+    }
+    if (sub) {
+      const res = await fetch(DATA_URL, { method: 'POST', body: JSON.stringify({ u: S.key, action: 'push', op: on ? 'on' : 'off', sub: sub.toJSON(), device: isIOS ? 'iPhone' : ANDROID ? 'Android' : 'Computer' }) }).then(r => r.json());
+      if (!res.ok) throw new Error(res.error || 'Could not save. Try again.');
+      if (!on) await sub.unsubscribe().catch(() => {});
+    }
+    store.set('push', on ? sub.endpoint : null); buzz();
+    toast(on ? "Reminder on. If you're still signed in at 5 PM, you'll get a nudge." : 'Reminder off.');
+  } catch (e) { toast(e.message || 'Could not turn on the reminder.'); }
+  S.pushBusy = false; if ($('.sheet')) settings(); else render();
+}
+function pushCard() {
+  if (!pushAsk()) return '';
+  return `<button class="rbtn" data-act="pushask">${BELL}<span><b>Sign-out reminder</b><small>Get a nudge at 5 PM if you're still signed in.</small></span></button>`;
+}
+function pushSection() {
+  if (APP || DEMO) return '';
+  const head = '<div class="sec">Sign-out reminder</div>', can = pushOK() && (!isIOS || installed());
+  if (!can) return isIOS ? head + `<p class="empty" style="margin:0 0 4px;font-size:14px">Get a nudge at 5 PM if you're still signed in. On iPhone this works once the hub is on your home screen: follow the steps below, open MPNW Crew from the new icon, then turn it on here.</p>` : '';
+  const on = pushOnNow(), blocked = Notification.permission === 'denied';
+  return head + `<p class="empty" style="margin:0 0 4px;font-size:14px">${on ? "On. If you're still signed in at 5 PM, this phone gets a nudge." : blocked ? (isIOS ? 'Notifications are off for MPNW Crew. Turn them on in iPhone Settings, Notifications, MPNW Crew, then come back here.' : 'Notifications are blocked for the hub in this browser. Allow them, then come back here.') : "Get a nudge at 5 PM if you're still signed in. Nothing comes if you've already signed out."}</p>
+    <button class="btn${on ? '' : ' go'}" data-act="${on ? 'pushoff' : 'pushon'}"${S.pushBusy ? ' disabled' : ''}>${S.pushBusy ? 'One moment…' : on ? 'Turn off' : 'Turn on the reminder'}</button>`;
+}
 const RULES0 = { ot: true, lunch: 30, lunchOver: 5, close: '19:00', burden: 0, shopSubs: ['Shop work', 'Office work', 'Social media'], ptoCarry: 40 };
 const rules = () => ({ ...RULES0, ...(S.data?.laborRules || {}) });
 const hoursAll = () => canEdit() ? (S.data?.hours || []) : (S.data?.myHours || []);
@@ -1222,7 +1264,7 @@ function todayScreen() {
   const colB = (evening ? `<div class="sec">Earlier today</div>` + todayBlock
       : tmrRows.length ? `<div class="sec">Tomorrow · ${tmrLabel}</div>` + tmrRows.map(r => assignCard(r, fmtDay(tmr, { weekday: 'long' }), true)).join('')
       : next ? `<div class="sec">Next up · ${fmtDay(next.d, { weekday: 'short', month: 'short', day: 'numeric' })}</div>` + next.r.map(r => assignCard(r, fmtDay(next.d, { weekday: 'long' }), true)).join('') : '')
-    + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>` + ptoCard();
+    + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>` + pushCard() + ptoCard();
   // Two columns on a computer; on a phone the columns just stack. Office people on a computer also see every crew's day.
   const board = desk() && canEdit() ? crewsToday(all) : '';
   $('#app').innerHTML += `<main class="w lift tcols">${pinCard()}<div class="col">${colA}</div><div class="col">${board}${colB}</div></main>`;
@@ -1380,6 +1422,7 @@ function settings() {
     <p class="empty" style="margin:0">Signed in as <b style="color:var(--ink)">${esc(S.me)}</b></p>
     <p class="empty" style="margin:4px 0 0;font-size:14px">Not you, or got a new phone? Ask Paul for your link.</p>
     <button class="btn go" data-act="refresh">Refresh schedule</button>
+    ${pushSection()}
     <div class="sec">Appearance</div>
     <div class="seg2 seg3" role="group" aria-label="Appearance">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button data-theme-set="${v}" aria-pressed="${(store.get('theme') || 'auto') === v}">${l}</button>`).join('')}</div>
     <div class="seg2" role="group" aria-label="App color" style="margin-top:8px">${Object.entries(ACCENTS).map(([v, l]) => `<button data-accent-set="${v}" aria-pressed="${accentOf() === v}"><i class="accsw" style="background:${v === 'green' ? '#31693c' : hueHex('#3b5e4a', ACC_HUE[v])}"></i>${l}</button>`).join('')}</div>
@@ -2388,6 +2431,7 @@ let GO = new URLSearchParams(location.search).get('go'), DAYQ = new URLSearchPar
 // The Android app calls this when a widget day is tapped while the hub is already open.
 window.crewOpenDay = d => { DAYQ = d; goShortcut(); };
 window.crewGo = g => { GO = g; goShortcut(); };
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.go === 'clock') window.crewGo('clock'); });
 function goShortcut() {
   if (DAYQ && S.data && S.me && !S.splashHold) {  // a tap on a home screen widget day
     const d = DAYQ; DAYQ = null; history.replaceState(null, '', location.pathname + (S.key && !DEMO ? '?u=' + encodeURIComponent(S.key) : ''));
@@ -2548,6 +2592,9 @@ document.addEventListener('click', e => {
   else if (act === 'jnew') jobForm(null);
   else if (act === 'sadd') scopeForm(jobById(S.job), -1);
   else if (act === 'radd') rcptForm({ job: S.job || '' });
+  else if (act === 'pushon') pushSet(true);
+  else if (act === 'pushoff') pushSet(false);
+  else if (act === 'pushask') { if (pushOK() && (!isIOS || installed())) pushSet(true); else settings(); }
   else if (act === 'slim') { const on = !document.documentElement.classList.contains('slim'); store.set('slim', on); setSlim(on); }
   else if (act === 'toastfn') { const f = toast.fn; toast.fn = null; $('#toast')?.classList.remove('show'); f?.(); }
   else if (act === 'rall') { S.allRcpt = S.job; render(); }
