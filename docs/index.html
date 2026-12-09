@@ -122,7 +122,7 @@ a{color:inherit}
 /* tab bar */
 /* calendar */
 .cal{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px 8px 12px}
-.cw,.cg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.cw,.cg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,var(--sa,1fr)) minmax(0,var(--su,1fr));gap:3px}
 .cw span{text-align:center;font-size:12px;font-weight:800;color:var(--mute);padding:2px 0 6px}
 .cd{position:relative;min-height:58px;border:0;border-radius:11px;background:none;padding:6px 3px 5px;display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--ink)}
 .cd b{font-size:15px;font-weight:750;line-height:26px;min-width:26px;height:26px;border-radius:50%;font-variant-numeric:tabular-nums}
@@ -557,7 +557,7 @@ html.desk .calw>.day .dh{position:static}
 html.desk .calw>.legend{grid-column:1/-1;grid-row:1;display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0;min-width:0}
 html.desk .calw>.legend .lg{margin:0}
 html.desk .calw .cal{margin-top:12px;display:flex;flex-direction:column;height:calc(100vh - 240px);padding:8px 10px 6px}
-html.desk .cw,html.desk .cg{grid-template-columns:repeat(5,minmax(0,1fr)) repeat(2,minmax(0,.6fr))}
+html.desk .cw,html.desk .cg{grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,var(--sa,.6fr)) minmax(0,var(--su,.6fr))}
 html.desk .cw{padding:4px 0 8px}
 html.desk .cw span{text-align:left;padding-left:8px}
 html.desk .cg{flex:1;min-height:0;grid-template-rows:repeat(var(--wk),minmax(0,1fr));gap:6px}

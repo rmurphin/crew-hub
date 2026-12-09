@@ -86,7 +86,7 @@ const GEAR = I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .
 const WARN = I('<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/>', 18);
 const L = I('<path d="M15 5l-7 7 7 7"/>'), R = I('<path d="M9 5l7 7-7 7"/>');
 const RIGHT = R;  // the right arrow, for screens that use R for something else
-const OFFICE = 'Office';  // the editors-only tab: labor, payroll, time off, vehicles, pay rates
+const OFFICE = 'Overview';  // the editors-only tab: labor, payroll, time off, vehicles, pay rates
 const SEARCH = I('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>');
 const LINK = I('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', 18);
 // Header map (Cascade volcanoes + Columbia River), drawn once and reused by every dark header.
@@ -1325,11 +1325,13 @@ function calScreen() {
     return `<button class="${cls}" data-day="${d}" aria-label="${label}"${d === S.sel ? ' aria-pressed="true"' : ''}><b>${+d.slice(8)}</b>${off ? '<span class="ofl">Off</span>' : `<span class="bars">${jobs.slice(0, 3).map(r => `<i style="background:${jobColor(r.job)}"></i>`).join('')}${jobs.length > 3 ? `<span class="more">+${jobs.length - 3}</span>` : ''}</span><span class="cn">${jobs.map(r => `<i data-cj="${r.job}" style="--c:${jobColor(r.job)}"><b>${esc(jobById(r.job)?.name || r.job)}</b><s>${esc(r.crew.map(n => String(n).split(' ')[0]).join(', '))}</s></i>`).join('')}</span>`}</button>`;
   }).join('');
   const seen = [...new Set((S.data?.schedule || []).filter(r => r.job && r.date.startsWith(mm)).map(r => r.job))];
+  // Weekends are rare: a Sat or Sun column shrinks unless something is scheduled on it this month.
+  const weWork = k => [...Array(weeks)].some((_, w) => rowsFor(addDays(start, w * 7 + k)).some(r => r.job)), weW = on => on ? (desk() ? '.6fr' : '1fr') : (desk() ? '.32fr' : '.5fr');
   const dayN = id => new Set((S.data?.schedule || []).filter(r => r.job === id && r.date.startsWith(mm)).map(r => r.date)).size;
   const legend = seen.map(id => `<button class="lg" data-job="${id}"><i style="background:${jobColor(id)}"></i><span class="lgt">${esc(jobById(id)?.name || id)}</span><small class="lgn">${(n => n + (n > 1 ? ' days' : ' day'))(dayN(id))}</small></button>`).join('');
   $('#app').innerHTML = `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="wk"><button data-act="mprev" aria-label="Previous month">${L}</button><b>${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}<br>${mm === today().slice(0, 7) ? '<span class="mt">This month</span>' : '<button class="jt" data-act="mnow">Back to this month</button>'}</b><button data-act="mnext" aria-label="Next month">${R}</button></div></div></header>
-  <main class="w calw" style="--wk:${weeks}"><div class="cal"><div class="cw" aria-hidden="true">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<span>${x}</span>`).join('')}</div><div class="cg">${cells}</div>
+  <main class="w calw" style="--wk:${weeks};--sa:${weW(weWork(5))};--su:${weW(weWork(6))}"><div class="cal"><div class="cw" aria-hidden="true">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<span>${x}</span>`).join('')}</div><div class="cg">${cells}</div>
     ${legend ? `<p class="mykey"><i></i>Days you're on the schedule</p>` : `<p class="empty" style="margin:12px 4px 2px">Nothing scheduled this month.</p>`}</div>
     ${legend && desk() ? `<div class="sec">Jobs this month</div><div class="legend">${legend}</div>` : ''}</main>
   ${weekBoard()}
@@ -2303,7 +2305,7 @@ function sideBar() {
   const nav = $('#tabs'); if (!nav.querySelector('.slg')) { nav.insertAdjacentHTML('afterbegin', `<div class="slg" aria-hidden="true">${LOGO}</div>`); nav.insertAdjacentHTML('beforeend', '<div class="sfoot"></div>'); }
   nav.querySelector('.sfoot').innerHTML = `<span class="av" style="background:${avColor(S.me)}">${esc(S.me[0])}</span><span><b>${esc(first(S.me))}</b><small>${DEMO ? 'Demo' : canEdit() ? 'Can edit' : 'Crew'}</small></span>`;
   if (!nav.querySelector('.scol')) nav.querySelector('.slg').insertAdjacentHTML('afterend', `<button class="scol" data-act="slim" aria-label="Collapse the sidebar" title="Collapse the sidebar">${I('<path d="M15 6l-6 6 6 6"/>', 18)}</button>`);
-  if (canEdit() && !nav.querySelector('[data-tab=labor]')) nav.querySelector('[data-tab=jobs]').insertAdjacentHTML('afterend', `<button data-tab="labor">${I('<path d="M4 21V5.5A1.5 1.5 0 0 1 5.5 4h8A1.5 1.5 0 0 1 15 5.5V21M15 10h3.5a1.5 1.5 0 0 1 1.5 1.5V21M3 21h18M8 8h3M8 12h3M8 16h3"/>', 24)}${OFFICE}</button>`);
+  if (canEdit() && !nav.querySelector('[data-tab=labor]')) nav.querySelector('[data-tab=jobs]').insertAdjacentHTML('afterend', `<button data-tab="labor">${I('<path d="M4 20V4M4 20h16"/><path d="M8.5 16v-4M13 16V8M17.5 16v-6"/>', 24)}${OFFICE}</button>`);
   if (!canEdit()) nav.querySelector('[data-tab=labor]')?.remove();
   nav.style.setProperty('--tn', nav.querySelectorAll('button[data-tab]').length);
   nav.querySelectorAll('button[data-tab]').forEach(b => { b.title = b.textContent.trim(); });
