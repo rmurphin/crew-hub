@@ -1534,7 +1534,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612100324".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612100334".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -2281,8 +2281,30 @@
       }, 200)) : (a.style.transform = "", a.style.opacity = "");
       return;
     }
-    S.job || !["week", "cal"].includes(S.tab) || !quick || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || e.target.closest(".band, .tabbar, .fab, input, select, textarea") || $(`#app [data-act=${S.tab === "week" ? "w" : "m"}${dx < 0 ? "next" : "prev"}]`)?.click();
+    if (!(!quick || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || e.target.closest(".tabbar, .fab, input, select, textarea") || sideScroller(e.target))) {
+      if (S.job || !["week", "cal"].includes(S.tab)) return swipeTabs(dx < 0 ? 1 : -1);
+      e.target.closest(".band") || $(`#app [data-act=${S.tab === "week" ? "w" : "m"}${dx < 0 ? "next" : "prev"}]`)?.click();
+    }
   }, { passive: !0 });
+  function sideScroller(el) {
+    for (; el && el !== document.body; el = el.parentElement)
+      if (el.scrollWidth > el.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return !0;
+    return !1;
+  }
+  function swipeTabs(dir) {
+    let pt = [...document.querySelectorAll("#app .ptabs [data-ptab]")], i = pt.findIndex((b) => b.getAttribute("aria-selected") === "true");
+    if (pt.length && pt[i + dir]) {
+      pt[i + dir].click(), chipInView(pt[i + dir].parentElement);
+      let k = pt[i + dir].dataset.ptab, panel = document.querySelector(`[data-ptp="${k}"]`);
+      panel && motionOK.matches && (panel.classList.remove("ptin", "ptinl"), panel.offsetWidth, panel.classList.add(dir > 0 ? "ptin" : "ptinl"));
+      let bar = pt[0].parentElement;
+      bar.getBoundingClientRect().top < 0 && scrollTo({ top: scrollY + bar.getBoundingClientRect().top - 8, behavior: "auto" });
+      return;
+    }
+    if (S.job) return;
+    let tabs = [...document.querySelectorAll("#tabs button[data-tab]")].map((b) => b.dataset.tab), j = tabs.indexOf(S.tab), nx = tabs[j + dir];
+    j < 0 || !nx || (buzz(), S.tab = nx, scrollTo(0, 0), render(dir > 0 ? "next" : "prev"));
+  }
   var sd = null;
   function onSheetMove(e) {
     if (!sd) return;
@@ -2291,7 +2313,7 @@
   }
   document.addEventListener("touchstart", (e) => {
     let sheet = e.target.closest(".sheet");
-    if (!sheet || e.touches.length !== 1) return;
+    if (!sheet || sheet.classList.contains("pg") || e.touches.length !== 1) return;
     let top = e.target.closest(".sh, .sbar") || e.touches[0].clientY - sheet.getBoundingClientRect().top < 34, inScroll = e.target.closest("#sres"), field = e.target.closest("input, textarea, select");
     !top && (field || inScroll || sheet.scrollTop > 0) || (sd = { y: e.touches[0].clientY, t: Date.now(), sheet, ov: sheet.parentElement, dy: 0, on: !1 }, sd.ov.classList.remove("anim"), sheet.style.animation = "none", document.addEventListener("touchmove", onSheetMove, { passive: !1 }));
   }, { passive: !0 });
@@ -2351,13 +2373,23 @@
     let box = $("#sheet"), keep = $("#pgkeep"), was = box.querySelector(".ov:not(.out)"), t = document.createElement("template");
     t.innerHTML = html;
     let ovN = t.content.querySelector(".ov"), page = !!ovN?.querySelector(".sheet.pg"), fresh = !box.firstChild || !!box.querySelector(".ov.out");
-    page ? (ovN.classList.add("pg"), (keep.firstChild || was?.classList.contains("pg")) && (fresh = !1), keep.innerHTML = "") : was?.classList.contains("pg") && (was.classList.remove("anim"), was.inert = !0, keep.replaceChildren(was), fresh = !0), box.replaceChildren(t.content), page && pageHead(box.querySelector(".ov")), document.documentElement.classList.add("locked");
+    page ? (ovN.classList.add("pg"), (keep.firstChild || was?.classList.contains("pg")) && (fresh = !1), keep.innerHTML = "") : was?.classList.contains("pg") && (was.classList.remove("anim"), was.inert = !0, keep.replaceChildren(was), fresh = !0);
+    let keepX = [...box.querySelectorAll(".tsp, .ptabs")].map((e) => e.scrollLeft);
+    box.replaceChildren(t.content), page && pageHead(box.querySelector(".ov")), box.querySelectorAll(".tsp, .ptabs").forEach((e, i) => {
+      e.scrollLeft = keepX[i] || 0, chipInView(e);
+    }), document.documentElement.classList.add("locked");
     let sh = box.querySelector(".sheet");
     if (sh) {
       let bar = sh.querySelector(":scope>.sh");
       bar && sh.style.setProperty("--shh", bar.offsetHeight + "px"), sh.addEventListener("scroll", () => sh.classList.toggle("scrolled", sh.scrollTop > 4), { passive: !0 });
     }
     fresh && motionOK.matches && box.querySelector(".ov").classList.add("anim");
+  }
+  function chipInView(row) {
+    let c = row.querySelector("[aria-selected=true]");
+    if (!c || row.scrollWidth <= row.clientWidth) return;
+    let l = c.offsetLeft - row.offsetLeft, pad2 = 24;
+    l - pad2 < row.scrollLeft ? row.scrollLeft = Math.max(0, l - pad2) : l + c.offsetWidth + pad2 > row.scrollLeft + row.clientWidth && (row.scrollLeft = l + c.offsetWidth + pad2 - row.clientWidth);
   }
   function closeSheet(now) {
     let box = $("#sheet"), keep = $("#pgkeep"), ov = box.querySelector(".ov");

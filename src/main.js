@@ -2216,11 +2216,31 @@ document.addEventListener('touchend', e => {
     else { a.style.transform = ''; a.style.opacity = ''; }
     return;
   }
+  if (!quick || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || e.target.closest('.tabbar, .fab, input, select, textarea') || sideScroller(e.target)) return;
+  if (S.job || !['week', 'cal'].includes(S.tab)) return swipeTabs(dx < 0 ? 1 : -1);
   // left/right swipe on Week or Calendar changes the week or month
-  if (S.job || !['week', 'cal'].includes(S.tab) || !quick || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
-  if (e.target.closest('.band, .tabbar, .fab, input, select, textarea')) return;
+  if (e.target.closest('.band')) return;
   $(`#app [data-act=${S.tab === 'week' ? 'w' : 'm'}${dx < 0 ? 'next' : 'prev'}]`)?.click();
 }, { passive: true });
+// Swiping sideways moves to the next page tab (To do, Jobs, People… or Scope, Schedule…), then on to the next bottom tab (Riley, 2026-12-09).
+function sideScroller(el) {
+  for (; el && el !== document.body; el = el.parentElement) { if (el.scrollWidth > el.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true; }
+  return false;
+}
+function swipeTabs(dir) {
+  const pt = [...document.querySelectorAll('#app .ptabs [data-ptab]')], i = pt.findIndex(b => b.getAttribute('aria-selected') === 'true');
+  if (pt.length && pt[i + dir]) {
+    pt[i + dir].click(); chipInView(pt[i + dir].parentElement);
+    const k = pt[i + dir].dataset.ptab, panel = document.querySelector(`[data-ptp="${k}"]`);
+    if (panel && motionOK.matches) { panel.classList.remove('ptin', 'ptinl'); void panel.offsetWidth; panel.classList.add(dir > 0 ? 'ptin' : 'ptinl'); }
+    const bar = pt[0].parentElement; if (bar.getBoundingClientRect().top < 0) scrollTo({ top: scrollY + bar.getBoundingClientRect().top - 8, behavior: 'auto' });
+    return;
+  }
+  if (S.job) return;
+  const tabs = [...document.querySelectorAll('#tabs button[data-tab]')].map(b => b.dataset.tab), j = tabs.indexOf(S.tab), nx = tabs[j + dir];
+  if (j < 0 || !nx) return;
+  buzz(); S.tab = nx; scrollTo(0, 0); render(dir > 0 ? 'next' : 'prev');
+}
 // Pull a pop-up down to close it (from its top bar, or anywhere once it's scrolled to the top).
 let sd = null;
 function onSheetMove(e) {
@@ -2231,7 +2251,7 @@ function onSheetMove(e) {
   sd.ov.style.backgroundColor = `rgba(8,12,10,${(.42 * (1 - Math.min(1, sd.dy / 500))).toFixed(3)})`;
 }
 document.addEventListener('touchstart', e => {
-  const sheet = e.target.closest('.sheet'); if (!sheet || e.touches.length !== 1) return;
+  const sheet = e.target.closest('.sheet'); if (!sheet || sheet.classList.contains('pg') || e.touches.length !== 1) return;
   const top = e.target.closest('.sh, .sbar') || e.touches[0].clientY - sheet.getBoundingClientRect().top < 34;
   const inScroll = e.target.closest('#sres'), field = e.target.closest('input, textarea, select');
   if (!top && (field || inScroll || sheet.scrollTop > 0)) return;
@@ -2307,9 +2327,18 @@ function showSheet(html) {
   let fresh = !box.firstChild || !!box.querySelector('.ov.out');
   if (page) { ovN.classList.add('pg'); if (keep.firstChild || was?.classList.contains('pg')) fresh = false; keep.innerHTML = ''; }
   else if (was?.classList.contains('pg')) { was.classList.remove('anim'); was.inert = true; keep.replaceChildren(was); fresh = true; }
-  box.replaceChildren(t.content); if (page) pageHead(box.querySelector('.ov')); document.documentElement.classList.add('locked');
+  const keepX = [...box.querySelectorAll('.tsp, .ptabs')].map(e => e.scrollLeft);
+  box.replaceChildren(t.content); if (page) pageHead(box.querySelector('.ov'));
+  box.querySelectorAll('.tsp, .ptabs').forEach((e, i) => { e.scrollLeft = keepX[i] || 0; chipInView(e); }); document.documentElement.classList.add('locked');
   const sh = box.querySelector('.sheet'); if (sh) { const bar = sh.querySelector(':scope>.sh'); if (bar) sh.style.setProperty('--shh', bar.offsetHeight + 'px'); sh.addEventListener('scroll', () => sh.classList.toggle('scrolled', sh.scrollTop > 4), { passive: true }); }
   if (fresh && motionOK.matches) box.querySelector('.ov').classList.add('anim');
+}
+// A sideways chip row (people on Timesheets, page tabs) keeps the picked chip fully on screen.
+function chipInView(row) {
+  const c = row.querySelector('[aria-selected=true]'); if (!c || row.scrollWidth <= row.clientWidth) return;
+  const l = c.offsetLeft - row.offsetLeft, pad = 24;
+  if (l - pad < row.scrollLeft) row.scrollLeft = Math.max(0, l - pad);
+  else if (l + c.offsetWidth + pad > row.scrollLeft + row.clientWidth) row.scrollLeft = l + c.offsetWidth + pad - row.clientWidth;
 }
 function closeSheet(now) {
   const box = $('#sheet'), keep = $('#pgkeep'), ov = box.querySelector('.ov'); document.documentElement.classList.remove('locked');
