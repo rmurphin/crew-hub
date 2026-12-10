@@ -231,6 +231,10 @@
       render(), manual && toast("Demo: nothing to refresh. Your changes stay until you close it.");
       return;
     }
+    if (CQ().length && (await flushClock(), CQ().length)) {
+      S.offline = !0, render(), manual && toast("No signal. Your sign-in is saved on your phone and sends when you have service.");
+      return;
+    }
     let fresh = [];
     try {
       let r = await fetch(DEMO ? "demo.json" : PREVIEW ? DATA_URL : DATA_URL + "?u=" + encodeURIComponent(S.key), { cache: "no-store" });
@@ -428,7 +432,7 @@
     return list.length ? `<div class="sec">Daily reports</div><div class="card rpls">${list.map((x) => `<button class="rpi" data-rpview="${x.job}|${x.date}"><span class="d">${fmtDay(x.date, { weekday: "short", month: "short", day: "numeric" })}<small>${esc(first(x.by))}</small></span>
     <span class="s">${esc(x.notes || (x.progress || []).map((p) => p.scope).join(", "))}</span>${x.issues?.length ? `<span class="tag tbd">${esc(x.issues[0])}${x.issues.length > 1 ? " +" + (x.issues.length - 1) : ""}</span>` : ""}</button>`).join("")}</div>` : "";
   }
-  var CLOCK = I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 18), BELL = I('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>', 18), VAPID = () => S.data?.pushPub || "", pushOK = () => !APP && !!VAPID() && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window, pushOnNow = () => !!store.get("push") && pushOK() && Notification.permission === "granted", pushAsk = () => !APP && !desk() && !DEMO && !!VAPID() && (isIOS || ANDROID) && !pushOnNow(), b64u = (s) => {
+  var CLOCK = I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 18), CLOUD_OFF = I('<path d="M2 2l20 20M5.8 8.2A5 5 0 0 0 6.5 18H17M21.5 15.4A4 4 0 0 0 18 10h-.6A7 7 0 0 0 9.6 5.4"/>', 15), BELL = I('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>', 18), VAPID = () => S.data?.pushPub || "", pushOK = () => !APP && !!VAPID() && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window, pushOnNow = () => !!store.get("push") && pushOK() && Notification.permission === "granted", pushAsk = () => !APP && !desk() && !DEMO && !!VAPID() && (isIOS || ANDROID) && !pushOnNow(), b64u = (s) => {
     let b = atob((s + "=".repeat((4 - s.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
     return Uint8Array.from(b, (c) => c.charCodeAt(0));
   };
@@ -515,12 +519,12 @@
     if (open2) {
       let here = !def || open2.job === def, cap = capOn && capAt(open2), past = cap && nowHM() >= cap, capw = cap && mins(cap) - mins(nowHM()) <= 240 ? `<p class="capw">${WARN}<span>${past ? `<b>You've reached 40 hrs this week.</b> Overtime is off. You're signed out at ${time12(cap)}.` : `Overtime is off. At 40 hrs this week you'll be signed out automatically, at <b>${time12(cap)}</b>.`}</span></p>` : "";
       return `<div class="clk on"><i class="cdot" aria-hidden="true"></i><span><b>On the clock${here && !open2.sub ? "" : " at " + esc(here ? open2.sub : lineName(open2))}</b><small>Since ${time12(open2.in)} \xB7 <span data-tick="${open2.in}">${dur(spanM(open2))}</span></small></span>
-      ${capw}${all.length > 1 ? dayRecap(all) : ""}<span class="cbtns"><button class="cbtn ghost" data-act="cswitch">Switch job</button><button class="cbtn${S.outArm ? " arm" : ""}" data-clock="out|${open2.job}">${S.outArm ? "Tap to confirm" : "Sign out"}</button></span></div>`;
+      ${capw}${qTag()}${all.length > 1 ? dayRecap(all) : ""}<span class="cbtns"><button class="cbtn ghost" data-act="cswitch">Switch job</button><button class="cbtn${S.outArm ? " arm" : ""}" data-clock="out|${open2.job}">${S.outArm ? "Tap to confirm" : "Sign out"}</button></span></div>`;
     }
     if (done.length) {
       let h = done.reduce((t, e) => t + worked(e), 0), l = done.reduce((t, e) => t + (+e.lunch || 0), 0);
       return `<div class="clk done">${CLOCK}<span><b>Signed out \xB7 ${hrsL(h)}</b><small>${time12(done[0].in)} \u2013 ${time12(done[done.length - 1].out)}${l ? ` \xB7 ${l}m lunch` : ""}</small></span>
-      ${full ? "" : `<button class="cbtn ghost" data-csign="${esc(def)}">Sign in again</button>`}${full ? capFull() : ""}${dayRecap(done)}</div>`;
+      ${full ? "" : `<button class="cbtn ghost" data-csign="${esc(def)}">Sign in again</button>`}${full ? capFull() : ""}${qTag()}${dayRecap(done)}</div>`;
     }
     return full ? `<div class="clk cap">${WARN}<span><b>40 hrs reached this week</b><small>Overtime is off, so you can't sign in again until Monday. Talk to the office if you need more hours.</small></span></div>` : `<button class="clk go" data-csign="${esc(def)}">${CLOCK}<span><b>Sign in</b><small>${capOn && wkH >= 32 ? `${hmLeft(40 - wkH)} left this week before 40 hrs` : def ? "Tap to start your clock" : "Pick the job you are at"}</small></span><em>${time12(nowHM())}</em></button>`;
   }
@@ -567,18 +571,72 @@
         S.outArm = null, render();
       }, 3500), buzz(), render();
     S.outArm = null, S.clockBusy = !0;
-    let body = { u: S.key, action: "clock", op, job, sub: sub || "", wt: wt || "", st: st || "", date: today(), time: at || nowHM(), at: at || "", note: note || "" };
+    let tap = nowHM(), body = { u: S.key, action: "clock", op, job, sub: sub || "", wt: wt || "", st: st || "", date: today(), time: at || tap, at: at || "", note: note || "" };
     try {
-      let res = DEMO ? previewClock(body) : await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
+      let live = !DEMO;
+      if (live && (!navigator.onLine || CQ().length)) {
+        queueClock(body, tap);
+        return;
+      }
+      let res;
+      try {
+        res = live ? await postT(body) : previewClock(body);
+      } catch (e2) {
+        if (live) {
+          queueClock(body, tap);
+          return;
+        }
+        throw e2;
+      }
       if (!res.ok) throw new Error(res.error || "Could not save.");
       DEMO || (res.today ? applyClock(res) : await load()), render(), soonLoad(2e4), buzz();
       let e = res.entry;
       S.sf = null, $("#sheet .sgn") && closeSheet(), toast(res.removed && op === "out" ? "Signed out right away, so that sign-in was removed." : e?.flag === "cap40" ? `Signed out at 40 hrs, ${time12(e.out)}. Overtime is off.` : op === "in" ? `${sw2 ? "Switched to " + lineName({ job, sub }) : "Signed in"} at ${time12(body.time)}.` : `Signed out. ${hrsL(e ? worked(e) : 0)} today${e?.lunch ? ` after a ${e.lunch} min lunch` : ""}.`);
     } catch (err) {
-      toast(navigator.onLine ? err.message : "No signal. You are not signed " + op + " yet. Try again when you have service.");
+      toast(err.message);
+    } finally {
+      S.clockBusy = !1;
     }
-    S.clockBusy = !1;
   }
+  var CQ = () => store.get("clockQ") || [], OFFLINE = new Error("offline");
+  async function postT(body, ms = 12e3) {
+    let ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+    try {
+      return await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body), signal: ac.signal }).then((r) => r.json());
+    } catch {
+      throw OFFLINE;
+    } finally {
+      clearTimeout(t);
+    }
+  }
+  function queueClock(body, tap) {
+    let res = previewClock(body);
+    if (!res.ok) return toast(res.error);
+    res.entry && (res.entry.q = 1, body.op === "in" && (res.entry.row = -Date.now())), store.set("clockQ", [...CQ(), { ...body, q: 1, tap, at: body.at || (body.op === "in" ? body.time : "") }]), store.set("data", S.data), buzz(), S.sf = null, $("#sheet .sgn") && closeSheet(), render();
+    let what = body.op === "in" ? myOpen() && myOpen() !== res.entry ? "Switched" : "Signed in" : "Signed out";
+    toast(navigator.onLine && !S.offline ? `${what} at ${time12(body.time)}. Saved on your phone, sending now.` : `No signal. ${what} at ${time12(body.time)}, saved on your phone. It sends when you have service.`), navigator.onLine && setTimeout(() => load(), 300);
+  }
+  async function flushClock() {
+    if (S.qBusy || DEMO || !CQ().length) return;
+    S.qBusy = !0;
+    let sent = 0, bad = 0, lastOp = "";
+    try {
+      for (; CQ().length; ) {
+        let it = CQ()[0], res;
+        try {
+          res = await postT(it);
+        } catch {
+          break;
+        }
+        if (!res.ok && res.busy) break;
+        res.ok || (bad++, toast(`Your ${it.op === "in" ? "sign-in" : "sign-out"} from ${time12(it.time)} didn't save: ${res.error}`)), store.set("clockQ", CQ().slice(1)), sent++, lastOp = it.op;
+      }
+    } finally {
+      S.qBusy = !1;
+    }
+    return sent && !bad && !CQ().length && toast(sent > 1 ? "Signal is back. Your saved sign-ins and sign-outs were sent." : `Signal is back. Your saved ${lastOp === "in" ? "sign-in" : "sign-out"} was sent.`), sent;
+  }
+  var qTag = () => CQ().length ? `<p class="qtag">${CLOUD_OFF}<span>Saved on your phone. It sends when you have signal.</span></p>` : "";
   function previewClock(b) {
     var _a, _b;
     let list = (_a = S.data)[_b = canEdit() ? "hours" : "myHours"] || (_a[_b] = []), r = rules(), close = (e2, t) => {
@@ -1547,7 +1605,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612100449".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612100649".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -3142,6 +3200,12 @@
       q.focus(), q.setSelectionRange(pos, pos);
     }
   });
+  addEventListener("online", () => {
+    CQ().length && load();
+  });
+  setInterval(() => {
+    CQ().length && !document.hidden && navigator.onLine && load();
+  }, 3e4);
   document.addEventListener("visibilitychange", () => {
     document.hidden || (S.badge = 0, navigator.clearAppBadge?.().catch(() => {
     }), load());
