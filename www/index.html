@@ -1421,6 +1421,30 @@ html:not(.desk) .tabbar.tp .tbi{background:rgba(20,28,22,.07);box-shadow:none}
 .rptabs button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rptabs button[aria-selected=true]{background:var(--tint);box-shadow:inset 0 0 0 1.5px var(--green2)}
 .rpok{flex:none;display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--green2);color:var(--card);font-style:normal;font-size:11px;font-weight:900}
+
+/* Full pages (timesheets, reports, payroll, time off, vehicles): same green header as the other pages, tab bar stays on top. */
+#pgkeep .ov,#sheet .ov.pg{z-index:9;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:0;background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}
+#pgkeep .ov{position:fixed;inset:0}
+:is(#sheet,#pgkeep) .ov.pg>.pgh{flex:none;padding-bottom:16px}
+:is(#sheet,#pgkeep) .ov.pg>.pgh .jtop{min-height:44px}
+:is(#sheet,#pgkeep) .ov.pg>.pgh h1{display:flex;align-items:center;gap:0}
+:is(#sheet,#pgkeep) .ov.pg>.pgh h1 .jdot,:is(#sheet,#pgkeep) .ov.pg>.pgh h1 .sw{margin-right:10px}
+:is(#sheet,#pgkeep) .ov.pg .sheet{flex:1 1 auto;min-height:0;width:100% !important;max-width:none !important;height:auto !important;max-height:none !important;margin:0 !important;border-radius:0 !important;box-shadow:none !important;background:var(--bg);animation:none !important;
+  padding:14px max(14px,calc((100% - 640px)/2)) calc(104px + var(--sab)) !important}
+:is(#sheet,#pgkeep) .ov.pg .sheet>.sh{display:none}
+html.desk :is(#sheet,#pgkeep) .ov.pg{left:var(--side)}
+html.desk :is(#sheet,#pgkeep) .ov.pg .sheet{padding:24px max(32px,calc((100% - 760px)/2)) 40px !important}
+html.desk :is(#sheet,#pgkeep) .ov.pg .sheet.payw{padding:24px max(32px,calc((100% - 1400px)/2)) 40px !important}
+html.desk :is(#sheet,#pgkeep) .ov.pg>.pgh .w{width:min(1400px,calc(100% - 64px))}
+html.desk :is(#sheet,#pgkeep) .ov.pg:not(:has(.payw))>.pgh .w{width:min(760px,calc(100% - 64px))}
+@media(prefers-reduced-motion:no-preference){
+  #sheet .ov.pg.anim{animation:pgIn .26s cubic-bezier(.2,.85,.25,1) both}
+  #sheet .ov.pg.out{animation:pgOut .2s ease-in both}}
+@keyframes pgIn{from{transform:translate3d(28%,0,0);opacity:0}}@keyframes pgOut{to{transform:translate3d(18%,0,0);opacity:0}}
+:is(#sheet,#pgkeep) .ov.pg .sheet::before{display:none}
+:is(#sheet,#pgkeep) .ov.pg .sheet>.btns{position:static !important;margin:16px 0 0 !important;padding:0 !important;background:none !important;box-shadow:none !important}
+html.desk :is(#sheet,#pgkeep) .ov.pg>.pgh{padding:calc(var(--sat) + 18px) 0 20px}
+@media print{.pgh{display:none !important}#sheet .ov.pg .sheet{padding:0 !important}}
 </style>
 </head>
 <body>
@@ -1433,7 +1457,7 @@ html:not(.desk) .tabbar.tp .tbi{background:rgba(20,28,22,.07);box-shadow:none}
   <button data-tab="cal"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/></svg>Calendar</button>
   <button data-tab="jobs"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h16v11H4z"/><path d="M9 8.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v2.5M4 13h16"/></svg>Jobs</button>
 </nav>
-<div id="sheet"></div>
+<div id="pgkeep"></div><div id="sheet"></div>
 <script src="app.js"></script>
 </body>
 </html>
