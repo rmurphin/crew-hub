@@ -406,34 +406,64 @@ function rpBody(x, j) {
       ${x.need ? `<div class="rvk">Need tomorrow</div><div class="rvt">${esc(x.need)}</div>` : ''}
     </div>`;
 }
-// Every daily report in one place, grouped by job (Riley, 2026-12-09). Jobs with the newest report come first;
-// the first job is open, tap any other to see its reports. Opening a report and tapping Done comes back here.
-const rpItem = x => `<button class="rpi" data-rpview="${x.job}|${x.date}" data-rpback="1"><span class="d">${fmtDay(x.date, { weekday: 'short', month: 'short', day: 'numeric' })}<small>${esc(first(x.by))}</small></span>
-    <span class="s">${esc(x.notes || (x.progress || []).map(p => p.scope).join(', '))}</span>${x.issues?.length ? `<span class="tag tbd">${esc(x.issues[0])}${x.issues.length > 1 ? ' +' + (x.issues.length - 1) : ''}</span>` : ''}</button>`;
-function rpGroups() {
+// Every daily report in one place (Riley, 2026-12-09), in tabs (2026-12-10): this week and this month (each can step
+// back in time), by job and by person. Opening a report and tapping Done comes back to the same tab.
+const rpNote = x => esc(x.notes || (x.progress || []).map(p => p.scope).join(', '));
+const rpTag = x => x.issues?.length ? `<span class="tag tbd">${esc(x.issues[0])}${x.issues.length > 1 ? ' +' + (x.issues.length - 1) : ''}</span>` : '';
+const rpJob = x => `<b class="rpjn">${jdot(x.job)}${esc(jobById(x.job)?.name || x.job)}</b>`;
+// show: 'date' (by job), 'job' (by week or month: job name, who sent it), 'jobdate' (by person: job name and date)
+function rpItem(x, show = 'date') {
+  const day = fmtDay(x.date, { weekday: 'short', month: 'short', day: 'numeric' });
+  const left = show === 'job' ? `<span class="d rpw">${esc(first(x.by))}<small>${fmtDay(x.date, { weekday: 'short' })}</small></span>` : `<span class="d">${day}<small>${esc(show === 'jobdate' ? '' : first(x.by))}</small></span>`;
+  return `<button class="rpi" data-rpview="${x.job}|${x.date}" data-rpback="1"${show === 'jobdate' ? ` data-rpby="${esc(x.by)}"` : ''}>${left}
+    <span class="s">${show === 'date' ? rpNote(x) : rpJob(x) + `<span class="rpnt">${rpNote(x)}</span>`}</span>${rpTag(x)}</button>`;
+}
+const rpNewest = l => l.sort((a, b) => b.date.localeCompare(a.date) || String(a.by).localeCompare(String(b.by)));
+function rpGroups(key = 'job') {
   const by = {};
-  for (const x of S.data?.reports || []) (by[x.job] ||= []).push(x);
-  return Object.entries(by).map(([job, l]) => [job, l.sort((a, b) => b.date.localeCompare(a.date))]).sort((a, b) => b[1][0].date.localeCompare(a[1][0].date));
+  for (const x of S.data?.reports || []) (by[x[key]] ||= []).push(x);
+  return Object.entries(by).map(([k, l]) => [k, rpNewest(l)]).sort((a, b) => b[1][0].date.localeCompare(a[1][0].date));
 }
 function rpAllBtn() {
   const g = rpGroups(), n = g.reduce((t, x) => t + x[1].length, 0);
   return `<button class="rbtn rpab" data-act="rpall">${CLIP}<span><b>Daily reports</b><small>${n ? `${n} report${n > 1 ? 's' : ''} on ${g.length} job${g.length > 1 ? 's' : ''} · latest ${fmtDay(g[0][1][0].date, { weekday: 'short', month: 'short', day: 'numeric' })}` : 'No reports yet'}</small></span></button>`;
 }
+const shortDay = k => fmtDay(k, { month: 'short', day: 'numeric' });
+function rpWeekTab(all) {
+  const a = S.rpW ||= sundayOf(today()), b = addDays(a, 6), cur = a === sundayOf(today());
+  const list = all.filter(x => x.date >= a && x.date <= b), days = [...new Set(list.map(x => x.date))].sort().reverse();
+  const range = `${shortDay(a)} – ${a.slice(5, 7) === b.slice(5, 7) ? fromKey(b).getDate() : shortDay(b)}`;
+  return `<div class="rpnav"><button class="icb" data-rpnav="w|-1" aria-label="Previous week">${L}</button><b>${cur ? 'This week' : a === addDays(sundayOf(today()), -7) ? 'Last week' : 'Week of ' + shortDay(a)}<small>${range} · ${list.length || 'no'} report${list.length === 1 ? '' : 's'}</small></b><button class="icb" data-rpnav="w|1" aria-label="Next week"${cur ? ' disabled' : ''}>${RIGHT}</button></div>
+    ${days.length ? days.map(d => `<div class="sec">${fmtDay(d, { weekday: 'long', month: 'short', day: 'numeric' })}${d === today() ? ' · Today' : ''}</div><div class="card rpls">${list.filter(x => x.date === d).map(x => rpItem(x, 'job')).join('')}</div>`).join('')
+      : `<p class="empty">No reports ${cur ? 'yet this week' : 'that week'}.</p>`}`;
+}
+function rpMonthTab(all) {
+  const m = S.rpM ||= today().slice(0, 8) + '01', cur = m === today().slice(0, 8) + '01';
+  const list = all.filter(x => x.date.slice(0, 7) === m.slice(0, 7)), wks = [...new Set(list.map(x => sundayOf(x.date)))].sort().reverse();
+  return `<div class="rpnav"><button class="icb" data-rpnav="m|-1" aria-label="Previous month">${L}</button><b>${fmtDay(m, { month: 'long', year: 'numeric' })}<small>${cur ? 'This month · ' : ''}${list.length || 'no'} report${list.length === 1 ? '' : 's'}</small></b><button class="icb" data-rpnav="m|1" aria-label="Next month"${cur ? ' disabled' : ''}>${RIGHT}</button></div>
+    ${wks.length ? wks.map(w => { const l = list.filter(x => sundayOf(x.date) === w);
+      return `<div class="sec">${w === sundayOf(today()) ? 'This week' : 'Week of ' + shortDay(w)} · ${l.length}</div><div class="card rpls">${l.map(x => rpItem(x, 'jobdate')).join('')}</div>`; }).join('')
+      : `<p class="empty">No reports ${cur ? 'yet this month' : 'that month'}.</p>`}`;
+}
+function rpGroupTab(key) {
+  const g = rpGroups(key), open = key === 'job' ? S.rpOpen : S.rpOpenBy;
+  return g.map(([k, l], i) => { const head = key === 'job' ? `${jdot(k)}<span class="rgn"><b>${esc(jobById(k)?.name || k)}</b>` : `<i class="av" style="background:${avColor(k)}">${esc(k[0] || '')}</i><span class="rgn"><b>${esc(k)}</b>`;
+    return `<details class="rpg"${(open ? open === k : i === 0) ? ' open' : ''}><summary>${head}<small>${l.length} report${l.length > 1 ? 's' : ''} · latest ${fmtDay(l[0].date, { weekday: 'short', month: 'short', day: 'numeric' })}</small></span><i class="rgc" aria-hidden="true">${RIGHT}</i></summary>
+      <div class="card rpls">${l.map(x => rpItem(x, key === 'job' ? 'date' : 'jobdate')).join('')}</div></details>`; }).join('');
+}
 function reportsAll() {
   S.rpBack = false;
-  const g = rpGroups();
+  const all = rpNewest([...(S.data?.reports || [])]);
   showSheet(`<div class="ov" data-act="close"><div class="sheet pg ed rpall" role="dialog" aria-modal="true" aria-labelledby="raH">
     <div class="sh"><h2 id="raH">Daily reports</h2><button class="done" data-act="close">Done</button></div>
-    ${g.length ? g.map(([job, l], i) => { const j = jobById(job) || {};
-      return `<details class="rpg"${(S.rpOpen ? S.rpOpen === job : i === 0) ? ' open' : ''} data-rpg="${esc(job)}"><summary>${jdot(job)}<span class="rgn"><b>${esc(j.name || job)}</b><small>${l.length} report${l.length > 1 ? 's' : ''} · latest ${fmtDay(l[0].date, { weekday: 'short', month: 'short', day: 'numeric' })}</small></span><i class="rgc" aria-hidden="true">${RIGHT}</i></summary>
-        <div class="card rpls">${l.map(rpItem).join('')}</div></details>`; }).join('') : '<p class="empty">No daily reports yet. Crew send one from Today after they leave a job.</p>'}
+    ${all.length ? ptabs('rpa', [['week', 'Week', rpWeekTab(all)], ['month', 'Month', rpMonthTab(all)], ['job', 'By job', rpGroupTab('job')], ['by', 'By person', rpGroupTab('by')]])
+      : '<p class="empty">No daily reports yet. Crew send one from Today after they leave a job.</p>'}
   </div></div>`);
 }
 function rpSection(j) {  // job page: recent reports, newest first
-  const list = (S.data?.reports || []).filter(x => x.job === j.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+  const list = rpNewest((S.data?.reports || []).filter(x => x.job === j.id)).slice(0, 6);
   if (!list.length) return '';
-  return `<div class="sec">Daily reports</div><div class="card rpls">${list.map(x => `<button class="rpi" data-rpview="${x.job}|${x.date}"><span class="d">${fmtDay(x.date, { weekday: 'short', month: 'short', day: 'numeric' })}<small>${esc(first(x.by))}</small></span>
-    <span class="s">${esc(x.notes || (x.progress || []).map(p => p.scope).join(', '))}</span>${x.issues?.length ? `<span class="tag tbd">${esc(x.issues[0])}${x.issues.length > 1 ? ' +' + (x.issues.length - 1) : ''}</span>` : ''}</button>`).join('')}</div>`;
+  return `<div class="sec">Daily reports</div><div class="card rpls">${list.map(x => rpItem(x).replace(' data-rpback="1"', '')).join('')}</div>`;
 }
 
 /* ---------- hours: crew sign in and out of today's job; editors see labor cost and fix anything in the app ---------- */
@@ -2799,7 +2829,11 @@ document.addEventListener('click', e => {
   if (d.act === 'svcadd') return vehList().length ? svcForm({}) : vehSheet();
   if (d.rrow) return rcptForm((canEdit() ? S.data.receipts : S.data.myReceipts).find(r => r.row === +d.rrow));
   if (d.rpnew) { const [jb, dt] = d.rpnew.split('|'); return rpNew(jb, dt); }
-  if (d.rpview) { const [jb, dt] = d.rpview.split('|'); S.rpBack = !!d.rpback; if (d.rpback) S.rpOpen = jb; return rpView(jb, dt); }
+  if (d.rpview) { const [jb, dt] = d.rpview.split('|'); S.rpBack = !!d.rpback; if (d.rpback) { S.rpOpen = jb; if (d.rpby) S.rpOpenBy = d.rpby; } return rpView(jb, dt); }
+  if (d.rpnav) { const [k, n] = d.rpnav.split('|'); buzz();
+    if (k === 'w') S.rpW = addDays(S.rpW || sundayOf(today()), 7 * n);
+    else { const f = fromKey(S.rpM || today().slice(0, 8) + '01'); f.setMonth(f.getMonth() + +n); S.rpM = keyOf(f).slice(0, 8) + '01'; }
+    return reportsAll(); }
   if (S.rp && d.rpcrew) { S.rp.err = ''; const c = S.rp.crew, n = d.rpcrew; S.rp.crew = c.includes(n) ? c.filter(x => x !== n) : [...c, n]; return drawRp(); }
   if (S.rp && d.rpst) { S.rp.err = ''; const [i, s] = d.rpst.split('|'); S.rp.scope[i] = s; if (!s) delete S.rp.scope[i]; return drawRp(); }
   if (S.rp && d.rpiss) { S.rp.err = ''; const c = S.rp.issues, n = d.rpiss; S.rp.issues = c.includes(n) ? c.filter(x => x !== n) : [...c, n]; return drawRp(); }
@@ -2843,7 +2877,7 @@ document.addEventListener('click', e => {
   else if (act === 'settings') settings();
   else if (act === 'search') searchOpen();
   else if (act === 'close') { if (S.rpBack && $('#sheet .sheet.rp')) return reportsAll(); S.rpBack = false; closeSheet(); }
-  else if (act === 'rpall') { S.rpOpen = null; reportsAll(); }
+  else if (act === 'rpall') { S.rpOpen = S.rpOpenBy = S.rpW = S.rpM = null; reportsAll(); }
   else if (act === 'refresh') { closeSheet(); load(true); }
   else if (act === 'widgets') location.href = APP_HOME + '#widgets';
   else if (act === 'appupd') location.href = APK_URL;
