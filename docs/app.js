@@ -62,7 +62,7 @@
     orange: ["Orange", 20],
     gold: ["Gold", 40],
     graphite: ["Graphite", 212, 0.16]
-  }, ACCENTS = Object.fromEntries(Object.entries(ACC).map(([k, v]) => [k, v[0]])), ACC_HUE = Object.fromEntries(Object.entries(ACC).filter(([, v]) => v[1] != null).map(([k, v]) => [k, v[1]])), accHex = (hex, a) => hueHex(hex, ACC[a][1], ACC[a][2]), BRAND = new Map("101811:111714 edf3ee:eef2ee 3cb554:3fb27a 90d09d:9cc4a8 43c15d:4fb576 31693c:3b5e4a 64cb78:5fd08e 2e8b41:2f8a57 245f30:2f5442 0d130e:0e1210 f1f6f2:f3f5f2 ecf3ed:edf2ee e8f0e9:e9efea e3ece5:e4ebe6 dde9e0:dfe7e1 cee3d2:d2dfd6 aad9b4:b3d0bd 9ad4a6:a5c9b1 317c40:3f6e57 2d733b:3a6651 277436:2f6b45 265530:2f4c3c 245c2f:2e5141 21562c:2b4c3c 273f2b:2b3a30 287938:277a4c 1b3520:20302a 17271a:1a241e 162319:18211b 142217:16201b 0e150f:0f1412 3a904b:4a8066 1d4726:253f33 3d9c50:4f8a6c".split(" ").map((p) => p.split(":"))), ACC_SEEN = [], accNow = "green", accentOf = () => ACCENTS[store.get("accent")] ? store.get("accent") : ACCENT_DEF[S.me] || "green";
+  }, ACCENTS = Object.fromEntries(Object.entries(ACC).map(([k, v]) => [k, v[0]])), ACC_HUE = Object.fromEntries(Object.entries(ACC).filter(([, v]) => v[1] != null).map(([k, v]) => [k, v[1]])), accHex = (hex, a) => hueHex(hex, ACC[a][1], ACC[a][2]), BRAND = new Map("101811:111714 edf3ee:eef2ee 3cb554:3fb27a 90d09d:9cc4a8 43c15d:4fb576 31693c:3b5e4a 64cb78:5fd08e 2e8b41:2f8a57 245f30:2f5442 0d130e:0e1210 f1f6f2:f3f5f2 ecf3ed:edf2ee e8f0e9:e9efea e3ece5:e4ebe6 dde9e0:dfe7e1 cee3d2:d2dfd6 aad9b4:b3d0bd 9ad4a6:a5c9b1 317c40:3f6e57 2d733b:3a6651 277436:2f6b45 265530:2f4c3c 245c2f:2e5141 21562c:2b4c3c 273f2b:2b3a30 287938:277a4c 1b3520:20302a 17271a:1a241e 162319:18211b 142217:16201b 0e150f:0f1412 3a904b:4a8066 1d4726:253f33 3d9c50:4f8a6c".split(" ").map((p) => p.split(":"))), TRAIL = [], navIgnore = 0, ACC_SEEN = [], accNow = "green", accentOf = () => ACCENTS[store.get("accent")] ? store.get("accent") : ACCENT_DEF[S.me] || "green";
   function hueHex(hex, hue, sm = 1) {
     let n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn, s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
     s = (l < 0.12 || l > 0.86 ? Math.min(0.3, s * 1.4) : Math.min(0.72, s * 2.1)) * sm;
@@ -1547,7 +1547,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612100419".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612100449".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -2228,7 +2228,7 @@
   function openJobFrom(id, src) {
     if (!vtOK() || !src || desk()) return openJob(id);
     clearVT(), nameSource(src), document.startViewTransition(() => {
-      S.listY = scrollY, S.job = id, history.pushState({ job: id }, ""), scrollTo(0, 0), clearVT(), render("vt"), nameJobPage();
+      S.listY = scrollY, S.job = id, navPush("job"), scrollTo(0, 0), clearVT(), render("vt"), nameJobPage();
     }).finished.finally(() => {
       clearVT(), countUp();
     });
@@ -2316,7 +2316,7 @@
     }
     if (S.job) return;
     let tabs = [...document.querySelectorAll("#tabs button[data-tab]")].map((b) => b.dataset.tab), j = tabs.indexOf(S.tab), nx = tabs[j + dir];
-    j < 0 || !nx || (buzz(), S.tab = nx, scrollTo(0, 0), render(dir > 0 ? "next" : "prev"));
+    j < 0 || !nx || (buzz(), navTab(nx), S.tab = nx, scrollTo(0, 0), render(dir > 0 ? "next" : "prev"));
   }
   var sd = null;
   function onSheetMove(e) {
@@ -2386,7 +2386,7 @@
     let box = $("#sheet"), keep = $("#pgkeep"), was = box.querySelector(".ov:not(.out)"), t = document.createElement("template");
     t.innerHTML = html;
     let ovN = t.content.querySelector(".ov"), page = !!ovN?.querySelector(".sheet.pg"), fresh = !box.firstChild || !!box.querySelector(".ov.out");
-    page ? (ovN.classList.add("pg"), (keep.firstChild || was?.classList.contains("pg")) && (fresh = !1), keep.innerHTML = "") : was?.classList.contains("pg") && (was.classList.remove("anim"), was.inert = !0, keep.replaceChildren(was), fresh = !0);
+    !was && !keep.firstChild && TRAIL[TRAIL.length - 1] !== "sheet" && navPush("sheet"), page ? (ovN.classList.add("pg"), (keep.firstChild || was?.classList.contains("pg")) && (fresh = !1), keep.innerHTML = "") : was?.classList.contains("pg") && (was.classList.remove("anim"), was.inert = !0, keep.replaceChildren(was), fresh = !0);
     let keepX = [...box.querySelectorAll(".tsp, .ptabs")].map((e) => e.scrollLeft);
     box.replaceChildren(t.content), page && pageHead(box.querySelector(".ov")), box.querySelectorAll(".tsp, .ptabs").forEach((e, i) => {
       e.scrollLeft = keepX[i] || 0, chipInView(e);
@@ -2406,13 +2406,17 @@
   }
   function closeSheet(now) {
     let box = $("#sheet"), keep = $("#pgkeep"), ov = box.querySelector(".ov");
-    if (document.documentElement.classList.remove("locked"), !ov || !motionOK.matches || now) {
-      box.innerHTML = "", keep.innerHTML = "";
-      return;
-    }
+    if (document.documentElement.classList.remove("locked"), !ov || !motionOK.matches || now)
+      return box.innerHTML = "", keep.innerHTML = "", navSettle();
     ov.classList.remove("anim"), ov.classList.add("out"), clearTimeout(sheetT), sheetT = setTimeout(() => {
       box.innerHTML = "", keep.innerHTML = "";
-    }, 220);
+    }, 220), navSettle();
+  }
+  var navST = 0;
+  function navSettle() {
+    clearTimeout(navST), navST = setTimeout(() => {
+      !openTop() && !$("#pgkeep .ov") && navDrop("sheet");
+    }, 320);
   }
   function leavePages() {
     return $("#sheet .ov.pg, #pgkeep .ov") ? (Object.assign(S, { lsheet: null, ts: null, pt: null, ptBack: !1, vw: null, vAll: !1, rpBack: !1, fromTs: !1 }), closeSheet(!0), !0) : !1;
@@ -2731,18 +2735,49 @@
   }
   function openJob(id) {
     if (desk()) return deskOpen(id);
-    S.listY = scrollY, S.job = id, history.pushState({ job: id }, ""), scrollTo(0, 0), render("push");
+    S.listY = scrollY, S.job = id, navPush("job"), scrollTo(0, 0), render("push");
   }
   function closeJob() {
     S.job = null, render("pop"), scrollTo(0, S.listY || 0), parallax();
   }
+  function navPush(k) {
+    TRAIL.push(k), history.pushState({ cn: TRAIL.length }, "");
+  }
+  function navHome() {
+    if (!TRAIL.length) return;
+    let n = TRAIL.length;
+    TRAIL.length = 0, navIgnore = 1, history.go(-n);
+  }
+  function navDrop(k) {
+    TRAIL[TRAIL.length - 1] === k && (TRAIL.pop(), navIgnore = 1, history.back());
+  }
+  function openTop() {
+    return $("#sheet .ov:not(.out)");
+  }
   addEventListener("popstate", () => {
-    if (S.skipPop) {
-      S.skipPop = !1;
+    if (navIgnore) {
+      navIgnore = 0;
       return;
     }
-    S.job && closeJobAnimated();
+    if (!TRAIL.length) {
+      S.job ? closeJobAnimated() : openTop() && closeSheet();
+      return;
+    }
+    let k = TRAIL.pop(), skip = () => TRAIL.length && history.back();
+    if (k === "sheet") {
+      if (!openTop()) return skip();
+      ($("#sheet .ov:not(.out) .pgh .back") || $("#sheet .ov:not(.out) .sh .done") || $("#sheet .ov:not(.out) [data-act=sclose]") || { click: () => closeSheet() }).click(), openTop() && navPush("sheet");
+      return;
+    }
+    if (openTop() && (leavePages(), openTop() && closeSheet(!0)), k === "job") return S.job ? closeJobAnimated() : skip();
+    if (Array.isArray(k)) {
+      if (k[1] === S.tab && !S.job) return skip();
+      S.tab = k[1], S.job = null, scrollTo(0, 0), render("tab");
+    }
   });
+  function navTab(to) {
+    to === "today" ? navHome() : (to !== S.tab || S.job) && navPush(["tab", S.tab]);
+  }
   function render2() {
     if (S.tab === "week" && (S.tab = "cal", S.sel = S.week === mondayOf(today()) ? today() : S.week, S.month = S.sel.slice(0, 8) + "01"), S.key && !S.bad && !S.offline && !S.data) return skeletonScreen();
     if (!S.key || S.bad || !S.me || !S.data) return linkScreen();
@@ -3027,14 +3062,14 @@
     if (d.tab) {
       buzz();
       let left = leavePages();
-      return d.tab === S.tab && !S.job ? left ? void 0 : scrollTo({ top: 0, behavior: motionOK.matches ? "smooth" : "auto" }) : (S.tab = d.tab, S.job = null, scrollTo(0, 0), render("tab"));
+      return d.tab === S.tab && !S.job ? left ? void 0 : scrollTo({ top: 0, behavior: motionOK.matches ? "smooth" : "auto" }) : (navTab(d.tab), S.tab = d.tab, S.job = null, scrollTo(0, 0), render("tab"));
     }
     if (d.job) return openJobFrom(d.job, b.closest("[data-vt], .jl, .as, .card"));
     if (d.day)
       return S.sel = d.day, d.day.slice(0, 7) !== S.month.slice(0, 7) && (S.month = d.day.slice(0, 8) + "01"), render();
     let act = d.act;
     if (act === "back")
-      history.state?.job && (S.skipPop = !0, history.back()), closeJobAnimated();
+      navDrop("job"), closeJobAnimated();
     else if (act === "wprev" || act === "wnext")
       S.sel = addDays(S.sel, act === "wprev" ? -7 : 7), S.week = mondayOf(S.sel), S.month = S.sel.slice(0, 8) + "01", render();
     else if (act === "mprev" || act === "mnext" || act === "mnow") {

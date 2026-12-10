@@ -45,6 +45,7 @@ const ACCENTS = Object.fromEntries(Object.entries(ACC).map(([k, v]) => [k, v[0]]
 const accHex = (hex, a) => hueHex(hex, ACC[a][1], ACC[a][2]);
 // Brand greens in the styles (forest green) and the original shade each came from; other colors are made from the original so they keep their look.
 const BRAND = new Map(('101811:111714 edf3ee:eef2ee 3cb554:3fb27a 90d09d:9cc4a8 43c15d:4fb576 31693c:3b5e4a 64cb78:5fd08e 2e8b41:2f8a57 245f30:2f5442 0d130e:0e1210 f1f6f2:f3f5f2 ecf3ed:edf2ee e8f0e9:e9efea e3ece5:e4ebe6 dde9e0:dfe7e1 cee3d2:d2dfd6 aad9b4:b3d0bd 9ad4a6:a5c9b1 317c40:3f6e57 2d733b:3a6651 277436:2f6b45 265530:2f4c3c 245c2f:2e5141 21562c:2b4c3c 273f2b:2b3a30 287938:277a4c 1b3520:20302a 17271a:1a241e 162319:18211b 142217:16201b 0e150f:0f1412 3a904b:4a8066 1d4726:253f33 3d9c50:4f8a6c').split(' ').map(p => p.split(':')));
+const TRAIL = []; let navIgnore = 0;  // Android back trail, see navPush
 const ACC_SEEN = []; let accNow = 'green';
 const accentOf = () => (ACCENTS[store.get('accent')] ? store.get('accent') : ACCENT_DEF[S.me] || 'green');
 function hueHex(hex, hue, sm = 1) {  // same lightness, new hue, a bit more color so it reads as red rather than brown
@@ -2170,7 +2171,7 @@ function deskOpen(id) {
 function openJobFrom(id, src) {
   if (!vtOK() || !src || desk()) return openJob(id);
   clearVT(); nameSource(src);
-  const t = document.startViewTransition(() => { S.listY = scrollY; S.job = id; history.pushState({ job: id }, ''); scrollTo(0, 0); clearVT(); render('vt'); nameJobPage(); });
+  const t = document.startViewTransition(() => { S.listY = scrollY; S.job = id; navPush('job'); scrollTo(0, 0); clearVT(); render('vt'); nameJobPage(); });
   t.finished.finally(() => { clearVT(); countUp(); });
 }
 function closeJobAnimated() {
@@ -2246,7 +2247,7 @@ function swipeTabs(dir) {
   if (S.job) return;
   const tabs = [...document.querySelectorAll('#tabs button[data-tab]')].map(b => b.dataset.tab), j = tabs.indexOf(S.tab), nx = tabs[j + dir];
   if (j < 0 || !nx) return;
-  buzz(); S.tab = nx; scrollTo(0, 0); render(dir > 0 ? 'next' : 'prev');
+  buzz(); navTab(nx); S.tab = nx; scrollTo(0, 0); render(dir > 0 ? 'next' : 'prev');
 }
 // Pull a pop-up down to close it (from its top bar, or anywhere once it's scrolled to the top).
 let sd = null;
@@ -2332,6 +2333,7 @@ function showSheet(html) {
   clearTimeout(sheetT); const box = $('#sheet'), keep = $('#pgkeep'), was = box.querySelector('.ov:not(.out)');
   const t = document.createElement('template'); t.innerHTML = html; const ovN = t.content.querySelector('.ov'), page = !!ovN?.querySelector('.sheet.pg');
   let fresh = !box.firstChild || !!box.querySelector('.ov.out');
+  if (!was && !keep.firstChild && TRAIL[TRAIL.length - 1] !== 'sheet') navPush('sheet');
   if (page) { ovN.classList.add('pg'); if (keep.firstChild || was?.classList.contains('pg')) fresh = false; keep.innerHTML = ''; }
   else if (was?.classList.contains('pg')) { was.classList.remove('anim'); was.inert = true; keep.replaceChildren(was); fresh = true; }
   const keepX = [...box.querySelectorAll('.tsp, .ptabs')].map(e => e.scrollLeft);
@@ -2349,9 +2351,12 @@ function chipInView(row) {
 }
 function closeSheet(now) {
   const box = $('#sheet'), keep = $('#pgkeep'), ov = box.querySelector('.ov'); document.documentElement.classList.remove('locked');
-  if (!ov || !motionOK.matches || now) { box.innerHTML = ''; keep.innerHTML = ''; return; }
+  if (!ov || !motionOK.matches || now) { box.innerHTML = ''; keep.innerHTML = ''; return navSettle(); }
   ov.classList.remove('anim'); ov.classList.add('out'); clearTimeout(sheetT); sheetT = setTimeout(() => { box.innerHTML = ''; keep.innerHTML = ''; }, 220);
+  navSettle();
 }
+// Once a pop-up is closed with its own button (and nothing reopened), its back-button entry is taken off.
+let navST = 0; function navSettle() { clearTimeout(navST); navST = setTimeout(() => { if (!openTop() && !$('#pgkeep .ov')) navDrop('sheet'); }, 320); }
 // Tapping a tab leaves any open page.
 function leavePages() { if (!$('#sheet .ov.pg, #pgkeep .ov')) return false; Object.assign(S, { lsheet: null, ts: null, pt: null, ptBack: false, vw: null, vAll: false, rpBack: false, fromTs: false }); closeSheet(true); return true; }
 /* Press feedback: buttons sink a moment after the finger lands, and not at all if the finger is starting a scroll. */
@@ -2609,9 +2614,31 @@ function goShortcut() {
   if (['week', 'cal', 'jobs', 'today'].includes(g) || g === 'newjob') { S.tab = g === 'newjob' ? 'jobs' : g; S.job = null; render('tab'); }
 }
 // Opening a job adds a history step, so the phone's own back button or swipe closes it.
-function openJob(id) { if (desk()) return deskOpen(id); S.listY = scrollY; S.job = id; history.pushState({ job: id }, ''); scrollTo(0, 0); render('push'); }
+function openJob(id) { if (desk()) return deskOpen(id); S.listY = scrollY; S.job = id; navPush('job'); scrollTo(0, 0); render('push'); }
 function closeJob() { S.job = null; render('pop'); scrollTo(0, S.listY || 0); parallax(); }
-addEventListener('popstate', () => { if (S.skipPop) { S.skipPop = false; return; } if (S.job) closeJobAnimated(); });
+/* Android back button (Riley, 2026-12-09). The app's WebView steps back through browser history, so tab changes, job pages and pop-ups each add
+   an entry and TRAIL remembers what each one undoes. Back closes the top pop-up or page (one level at a time), then the job, then returns to the
+   tab before. Tapping Today clears the trail, so on Today with nothing open, back leaves the app as before. Entries left over from things
+   closed with their own buttons are skipped. */
+function navPush(k) { TRAIL.push(k); history.pushState({ cn: TRAIL.length }, ''); }
+function navHome() { if (!TRAIL.length) return; const n = TRAIL.length; TRAIL.length = 0; navIgnore = 1; history.go(-n); }
+function navDrop(k) { if (TRAIL[TRAIL.length - 1] !== k) return; TRAIL.pop(); navIgnore = 1; history.back(); }
+function openTop() { return $('#sheet .ov:not(.out)'); }
+addEventListener('popstate', () => {
+  if (navIgnore) { navIgnore = 0; return; }
+  if (!TRAIL.length) { if (S.job) closeJobAnimated(); else if (openTop()) closeSheet(); return; }
+  const k = TRAIL.pop(), skip = () => TRAIL.length && history.back();
+  if (k === 'sheet') {
+    if (!openTop()) return skip();
+    ($('#sheet .ov:not(.out) .pgh .back') || $('#sheet .ov:not(.out) .sh .done') || $('#sheet .ov:not(.out) [data-act=sclose]') || { click: () => closeSheet() }).click();
+    if (openTop()) navPush('sheet');  // stepped back to the page underneath
+    return;
+  }
+  if (openTop()) { leavePages(); if (openTop()) closeSheet(true); }
+  if (k === 'job') return S.job ? closeJobAnimated() : skip();
+  if (Array.isArray(k)) { if (k[1] === S.tab && !S.job) return skip(); S.tab = k[1]; S.job = null; scrollTo(0, 0); render('tab'); }
+});
+function navTab(to) { if (to === 'today') navHome(); else if (to !== S.tab || S.job) navPush(['tab', S.tab]); }
 function render2() {
   // The Week tab is now part of Calendar (the week shows under the month): old links and shortcuts land there.
   if (S.tab === 'week') { S.tab = 'cal'; S.sel = S.week === mondayOf(today()) ? today() : S.week; S.month = S.sel.slice(0, 8) + '01'; }
@@ -2742,11 +2769,11 @@ document.addEventListener('click', e => {
   if (d.edrow) return editor(JSON.parse(d.edrow));
   if (d.edmode) { S.ed.off = d.edmode === 'off'; S.ed.err = ''; return drawEditor(); }
   if (d.crew && S.ed) { const c = S.ed.crew, i = c.indexOf(d.crew); i < 0 ? c.push(d.crew) : c.splice(i, 1); b.setAttribute('aria-pressed', i < 0); return; }
-  if (d.tab) { buzz(); const left = leavePages(); if (d.tab === S.tab && !S.job) return left ? undefined : scrollTo({ top: 0, behavior: motionOK.matches ? 'smooth' : 'auto' }); S.tab = d.tab; S.job = null; scrollTo(0, 0); return render('tab'); }
+  if (d.tab) { buzz(); const left = leavePages(); if (d.tab === S.tab && !S.job) return left ? undefined : scrollTo({ top: 0, behavior: motionOK.matches ? 'smooth' : 'auto' }); navTab(d.tab); S.tab = d.tab; S.job = null; scrollTo(0, 0); return render('tab'); }
   if (d.job) return openJobFrom(d.job, b.closest('[data-vt], .jl, .as, .card'));
   if (d.day) { S.sel = d.day; if (d.day.slice(0, 7) !== S.month.slice(0, 7)) S.month = d.day.slice(0, 8) + '01'; return render(); }
   const act = d.act;
-  if (act === 'back') { if (history.state?.job) { S.skipPop = true; history.back(); } closeJobAnimated(); }
+  if (act === 'back') { navDrop('job'); closeJobAnimated(); }
   else if (act === 'wprev' || act === 'wnext') { S.sel = addDays(S.sel, act === 'wprev' ? -7 : 7); S.week = mondayOf(S.sel); S.month = S.sel.slice(0, 8) + '01'; render(); }
   else if (act === 'mprev' || act === 'mnext' || act === 'mnow') {
     const f = fromKey(S.month); if (act === 'mnow') S.month = today().slice(0, 8) + '01'; else { f.setMonth(f.getMonth() + (act === 'mprev' ? -1 : 1)); S.month = keyOf(f); }
