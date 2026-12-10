@@ -36,6 +36,8 @@
  *             A row with Through covers every Mon-Fri from Date to Through, except days marked off
  *             (a row with no job and a note, like "Thanksgiving, shop closed").
  * Job cells can be "P-03" or the picker's "P-03 · Cape Disappointment ...": only the ID is used.
+ *   Punchlist For | Reminder | When | Added | Picked up
+ *             Reminders for the Punchlist app (Claude Duet adds rows). See punchGet_ below.
  * Start here, Lists and Inbox are for people, not the app.
  *
  * Saving from the app: the app POSTs {u, action: add|update|delete, row, expect, item}. Only people
@@ -51,6 +53,7 @@ var DONE = /^(complete|completed|done|closed|cancel)/i;
 function doGet(e) {
   var code = String((e && e.parameter && e.parameter.u) || '').trim().toLowerCase();
   var out = { me: null };
+  if (code && e.parameter.punch) return punchGet_(code);  // Punchlist app on someone's phone checks for reminders Claude Duet added
   if (code) {
     var data = shared_();
     var me = data.codes[code];
@@ -83,7 +86,7 @@ function doPost(e) {
 
 // Sign-ins and labor edits only need people, pay and jobs, so they skip the full rebuild (map lookups, scope,
 // receipts, reports). That keeps a sign-in or a timesheet change to about a second.
-var LABOR_ACTIONS = { clock: 1, hours: 1, review: 1, weekrate: 1, pto: 1, push: 1, pushdue: 1 };
+var LABOR_ACTIONS = { clock: 1, hours: 1, review: 1, weekrate: 1, pto: 1, push: 1, pushdue: 1, punch: 1 };
 function laborData_(ss) {
   var codes = {}, editors = {}, crew = [], pay = {}, jobs = [];
   rows_(ss, 'Crew').forEach(function (r) {
@@ -109,6 +112,7 @@ function save_(b) {
   if (b.action === 'clock') return saveClock_(b, data, me);  // anyone, for themselves, today only
   if (b.action === 'pto') return savePto_(b, data, me);  // anyone asks for their own time off; editors approve
   if (b.action === 'push') return savePush_(b, me);  // anyone turns the sign-out reminder on or off on their phone
+  if (b.action === 'punch') return punchGot_(b, me);  // Punchlist app saved these reminders; mark them picked up
   if (!data.editors[me]) return { ok: false, error: 'Only people with Can edit on the Crew tab can make this change.' };
   if (b.action === 'pushdue') return pushDue_(b);  // the 5 PM reminder sender asks who is still signed in
   if (b.action === 'job' || b.action === 'scope') return saveJob_(b, data, me);
@@ -1292,3 +1296,54 @@ function pushDue_(b) {
   return { ok: true, due: due, seed: keyInfo.seed, pub: keyInfo.pub };
 }
 
+
+/* ---------- Punchlist inbox (Claude Duet -> Punchlist app) ----------
+   Punchlist tab: For | Reminder | When | Added | Picked up
+   Claude Duet (or anyone) adds a row: For = the person's first name, Reminder = the task in plain words
+   (it can end with #jobs or ! like in the app), When = date and time it should go off (optional), Added = now.
+   The Punchlist app on that person's phone asks  ?u=CODE&punch=1  about every 15 minutes, saves the new ones
+   and sets their alarms, then POSTs {action:'punch', got:[keys]} so the row gets a Picked up time and
+   is never sent again. Rows can be deleted any time after they are picked up. */
+var PUNCH_H = ['For', 'Reminder', 'When', 'Added', 'Picked up'];
+function punchRows_(ss, me) {
+  var tz = ss.getSpreadsheetTimeZone(), full = me.toLowerCase(), first = full.split(' ')[0], out = [];
+  rows_(ss, 'Punchlist').forEach(function (r) {
+    var who = txt_(r, 'for').toLowerCase(), text = txt_(r, 'reminder').slice(0, 300);
+    if (!text || txt_(r, 'picked up')) return;
+    if (who !== full && who !== first && who.split(' ')[0] !== first) return;
+    var w = r['when'], shown = String((r._shown || {})['when'] || '').trim(), at = null, allDay = false;
+    if (w instanceof Date) {
+      at = w.getTime();
+      allDay = Utilities.formatDate(w, tz, 'HH:mm') === '00:00' && !/\d:\d/.test(shown);
+    } else if (String(w || '').trim()) {
+      var s = String(w).trim().replace(/\s+/g, ' ').toUpperCase().replace(/([0-9])(AM|PM)$/, '$1 $2');
+      var fm = ['yyyy-MM-dd HH:mm', "yyyy-MM-dd'T'HH:mm", 'yyyy-MM-dd h:mm a', 'M/d/yyyy h:mm a', 'M/d/yyyy HH:mm', 'yyyy-MM-dd', 'M/d/yyyy'];
+      for (var i = 0; i < fm.length && at === null; i++) {
+        try { var d = Utilities.parseDate(s.slice(0, 19), tz, fm[i]); if (d && !isNaN(d)) { at = d.getTime(); allDay = !/[Hh]/.test(fm[i]); } } catch (err) {}
+      }
+    }
+    var added = r['added'] instanceof Date ? r['added'].getTime() : null;
+    var key = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, who + '|' + text + '|' + shown + '|' + (added || ''))).slice(0, 16);
+    out.push({ k: key, row: r._row, text: text, at: at, allDay: allDay, added: added });
+  });
+  return out;
+}
+function punchGet_(code) {
+  var ss = SpreadsheetApp.getActive(), me = laborData_(ss).codes[code], out = { me: me || null, items: [] };
+  if (me) out.items = punchRows_(ss, me).map(function (x) { return { k: x.k, text: x.text, at: x.at, allDay: x.allDay, added: x.added }; });
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+function punchGot_(b, me) {
+  var ss = SpreadsheetApp.getActive(), got = {}, n = 0;
+  (b.got || []).slice(0, 200).forEach(function (k) { got[String(k)] = 1; });
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return { ok: false, error: 'Busy. Try again in a moment.' };
+  try {
+    var sh = tab_(ss, 'Punchlist', PUNCH_H, [90, 360, 150, 150, 150]);
+    var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
+    var col = head.indexOf('picked up') + 1;
+    if (!col) { col = head.length + 1; sh.getRange(1, col).setValue('Picked up').setFontWeight('bold'); }
+    punchRows_(ss, me).forEach(function (x) { if (got[x.k]) { sh.getRange(x.row, col).setValue(new Date()); n++; } });
+  } finally { lock.releaseLock(); }
+  return { ok: true, marked: n };
+}
