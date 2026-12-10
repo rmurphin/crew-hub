@@ -51,18 +51,29 @@
     document.documentElement.style.colorScheme = forced ? mode : "", document.documentElement.dataset.theme = forced ? mode : "auto";
   }
   applyTheme(store.get("theme"));
-  var ACCENT_DEF = { "Brock Castleberry": "red" }, ACCENTS = { green: "Green", red: "Red" }, ACC_HUE = { red: 356 }, BRAND = new Map("101811:111714 edf3ee:eef2ee 3cb554:3fb27a 90d09d:9cc4a8 43c15d:4fb576 31693c:3b5e4a 64cb78:5fd08e 2e8b41:2f8a57 245f30:2f5442 0d130e:0e1210 f1f6f2:f3f5f2 ecf3ed:edf2ee e8f0e9:e9efea e3ece5:e4ebe6 dde9e0:dfe7e1 cee3d2:d2dfd6 aad9b4:b3d0bd 9ad4a6:a5c9b1 317c40:3f6e57 2d733b:3a6651 277436:2f6b45 265530:2f4c3c 245c2f:2e5141 21562c:2b4c3c 273f2b:2b3a30 287938:277a4c 1b3520:20302a 17271a:1a241e 162319:18211b 142217:16201b 0e150f:0f1412 3a904b:4a8066 1d4726:253f33 3d9c50:4f8a6c".split(" ").map((p) => p.split(":"))), ACC_SEEN = [], accNow = "green", accentOf = () => ACCENTS[store.get("accent")] ? store.get("accent") : ACCENT_DEF[S.me] || "green";
-  function hueHex(hex, hue) {
+  var ACCENT_DEF = { "Brock Castleberry": "red" }, ACC = {
+    green: ["Green"],
+    teal: ["Teal", 174],
+    blue: ["Blue", 212],
+    indigo: ["Indigo", 236],
+    purple: ["Purple", 272],
+    pink: ["Pink", 330],
+    red: ["Red", 356],
+    orange: ["Orange", 20],
+    gold: ["Gold", 40],
+    graphite: ["Graphite", 212, 0.16]
+  }, ACCENTS = Object.fromEntries(Object.entries(ACC).map(([k, v]) => [k, v[0]])), ACC_HUE = Object.fromEntries(Object.entries(ACC).filter(([, v]) => v[1] != null).map(([k, v]) => [k, v[1]])), accHex = (hex, a) => hueHex(hex, ACC[a][1], ACC[a][2]), BRAND = new Map("101811:111714 edf3ee:eef2ee 3cb554:3fb27a 90d09d:9cc4a8 43c15d:4fb576 31693c:3b5e4a 64cb78:5fd08e 2e8b41:2f8a57 245f30:2f5442 0d130e:0e1210 f1f6f2:f3f5f2 ecf3ed:edf2ee e8f0e9:e9efea e3ece5:e4ebe6 dde9e0:dfe7e1 cee3d2:d2dfd6 aad9b4:b3d0bd 9ad4a6:a5c9b1 317c40:3f6e57 2d733b:3a6651 277436:2f6b45 265530:2f4c3c 245c2f:2e5141 21562c:2b4c3c 273f2b:2b3a30 287938:277a4c 1b3520:20302a 17271a:1a241e 162319:18211b 142217:16201b 0e150f:0f1412 3a904b:4a8066 1d4726:253f33 3d9c50:4f8a6c".split(" ").map((p) => p.split(":"))), ACC_SEEN = [], accNow = "green", accentOf = () => ACCENTS[store.get("accent")] ? store.get("accent") : ACCENT_DEF[S.me] || "green";
+  function hueHex(hex, hue, sm = 1) {
     let n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn, s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
-    s = l < 0.12 || l > 0.86 ? Math.min(0.3, s * 1.4) : Math.min(0.72, s * 2.1);
+    s = (l < 0.12 || l > 0.86 ? Math.min(0.3, s * 1.4) : Math.min(0.72, s * 2.1)) * sm;
     let k = (x) => (x + hue / 30) % 12, a = s * Math.min(l, 1 - l), f = (x) => l - a * Math.max(-1, Math.min(k(x) - 3, 9 - k(x), 1));
     return "#" + [f(0), f(8), f(4)].map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
   }
-  function swapGreens(v, hue) {
-    return v.replace(/#[0-9a-f]{6}\b/gi, (h) => BRAND.has(h.slice(1).toLowerCase()) ? hueHex("#" + BRAND.get(h.slice(1).toLowerCase()), hue) : h).replace(/rgba?\((\d+),\s*(\d+),\s*(\d+)([^)]*)\)/g, (m, r, g, b, rest) => {
+  function swapGreens(v, hue, sm) {
+    return v.replace(/#[0-9a-f]{6}\b/gi, (h) => BRAND.has(h.slice(1).toLowerCase()) ? hueHex("#" + BRAND.get(h.slice(1).toLowerCase()), hue, sm) : h).replace(/rgba?\((\d+),\s*(\d+),\s*(\d+)([^)]*)\)/g, (m, r, g, b, rest) => {
       let h = "#" + [r, g, b].map((x) => (+x).toString(16).padStart(2, "0")).join("");
       if (!BRAND.has(h.slice(1))) return m;
-      let t = hueHex("#" + BRAND.get(h.slice(1)), hue), q = [1, 3, 5].map((i) => parseInt(t.slice(i, i + 2), 16));
+      let t = hueHex("#" + BRAND.get(h.slice(1)), hue, sm), q = [1, 3, 5].map((i) => parseInt(t.slice(i, i + 2), 16));
       return rest ? `rgba(${q.join(", ")}${rest})` : `rgb(${q.join(", ")})`;
     });
   }
@@ -84,9 +95,9 @@
         } catch {
         }
     }
-    for (let [st, p, v, pr] of ACC_SEEN) st.setProperty(p, ACC_HUE[a] == null ? v : swapGreens(v, ACC_HUE[a]), pr);
+    for (let [st, p, v, pr] of ACC_SEEN) st.setProperty(p, ACC_HUE[a] == null ? v : swapGreens(v, ACC_HUE[a], ACC[a][2]), pr);
     let m = $("meta[name=theme-color]");
-    m && ((_a = m.dataset).c || (_a.c = m.content), m.content = ACC_HUE[a] == null ? m.dataset.c : hueHex(m.dataset.c, ACC_HUE[a]));
+    m && ((_a = m.dataset).c || (_a.c = m.content), m.content = ACC_HUE[a] == null ? m.dataset.c : accHex(m.dataset.c, a));
   }
   var APP = (/CrewHubApp\/(\d+)/.exec(navigator.userAgent) || [])[1] || "", ANDROID = /Android/i.test(navigator.userAgent) || navigator.userAgentData?.platform === "Android", APP_HOME = "https://localhost/", APK_URL = "https://github.com/rmurphin/crew-hub/raw/main/docs/app/CrewHub.apk", installed = () => !!APP || matchMedia("(display-mode: standalone)").matches || navigator.standalone === !0, isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1, mapsUrl = (a) => (a = String(a || "").replace(/\s*\(.*?\)\s*/g, " ").trim(), isIOS ? `https://maps.apple.com/?daddr=${encodeURIComponent(a)}` : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(a)}`), linkify = (t) => esc(t).replace(/(\(?\d{3}\)?[-. ]?\d{3}[-. ]?\d{4})/g, (m) => `<a href="tel:${m.replace(/\D/g, "")}">${m}</a>`).replace(/([\w.+-]+@[\w-]+\.[\w.]+)/g, (m) => `<a href="mailto:${m}">${m}</a>`).replace(/\n/g, "<br>"), I = (d, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`, NAV = I('<path d="M3 11l18-8-8 18-2-8-8-2z"/>'), PIN = I('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', 18), INFO = I('<path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6M9 18h4"/>'), GEAR = I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'), WARN = I('<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/>', 18), L = I('<path d="M15 5l-7 7 7 7"/>'), R = I('<path d="M9 5l7 7-7 7"/>'), RIGHT = R, OFFICE = "Overview", SEARCH = I('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>'), LINK = I('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', 18);
   document.body.insertAdjacentHTML("afterbegin", `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="topo-map">${topo_default}</g></defs></svg>`);
@@ -1523,8 +1534,10 @@
     ${pushSection()}
     <div class="sec">Appearance</div>
     <div class="seg2 seg3" role="group" aria-label="Appearance">${[["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([v, l]) => `<button data-theme-set="${v}" aria-pressed="${(store.get("theme") || "auto") === v}">${l}</button>`).join("")}</div>
-    <div class="seg2" role="group" aria-label="App color" style="margin-top:8px">${Object.entries(ACCENTS).map(([v, l]) => `<button data-accent-set="${v}" aria-pressed="${accentOf() === v}"><i class="accsw" style="background:${v === "green" ? "#31693c" : hueHex("#3b5e4a", ACC_HUE[v])}"></i>${l}</button>`).join("")}</div>
-    <p class="empty" style="margin:6px 0 0;font-size:13px">Auto matches your ${desk() ? "computer" : "phone"}'s setting. This only changes ${desk() ? "this computer" : "this phone"}.</p>
+
+    <p class="empty" style="margin:6px 0 0;font-size:13px">Auto matches your ${desk() ? "computer" : "phone"}'s setting. Your look and color only change ${desk() ? "this computer" : "this phone"}.</p>
+    <div class="sec">App color</div>
+    <div class="accg" role="group" aria-label="App color">${Object.entries(ACCENTS).map(([v, l]) => `<button data-accent-set="${v}" aria-pressed="${accentOf() === v}" aria-label="${l}"><i class="accsw" style="background:linear-gradient(135deg,${v === "green" ? "#3a904b,#1d4726" : accHex("#4a8066", v) + "," + accHex("#253f33", v)})"></i><span>${l}</span></button>`).join("")}</div>
     ${APP ? `<div class="sec">Home screen widgets</div>
     <p class="empty" style="margin:0 0 4px;font-size:14px">Your day and week on the home screen. Add them, pick when they flip to tomorrow, and turn weather on or off.</p>
     <button class="btn" data-act="widgets">Widgets and app settings</button>${S.appUpd ? '<button class="btn go" data-act="appupd">Update the Crew Hub app</button>' : ""}` : ""}
@@ -1534,7 +1547,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612100356".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612100419".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
