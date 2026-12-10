@@ -221,6 +221,7 @@ function demoLabor(d) {
 async function load(manual) {
   if (!S.key) return render();
   if (DEMO && S.data) { render(); if (manual) toast('Demo: nothing to refresh. Your changes stay until you close it.'); return; }
+  if (CQ().length) { await flushClock(); if (CQ().length) { S.offline = true; render(); if (manual) toast('No signal. Your sign-in is saved on your phone and sends when you have service.'); return; } }
   let fresh = [];
   try {
     const r = await fetch(DEMO ? 'demo.json' : PREVIEW ? DATA_URL : DATA_URL + '?u=' + encodeURIComponent(S.key), { cache: 'no-store' });
@@ -439,6 +440,7 @@ function rpSection(j) {  // job page: recent reports, newest first
 // Each sign-in is one row on the sheet's Hours tab. The rate is saved on the row when it's made (the job's prevailing
 // wage, or the person's own pay rate), so changing a rate later never rewrites past months.
 const CLOCK = I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 18);
+const CLOUD_OFF = I('<path d="M2 2l20 20M5.8 8.2A5 5 0 0 0 6.5 18H17M21.5 15.4A4 4 0 0 0 18 10h-.6A7 7 0 0 0 9.6 5.4"/>', 15);
 const BELL = I('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>', 18);
 
 /* ---------- sign-out reminder (phones using the website, mainly iPhones) ----------
@@ -539,11 +541,11 @@ function clockRow(r) {
   if (open) { const here = !def || open.job === def, cap = capOn && capAt(open), past = cap && nowHM() >= cap;
     const capw = cap && mins(cap) - mins(nowHM()) <= 240 ? `<p class="capw">${WARN}<span>${past ? `<b>You've reached 40 hrs this week.</b> Overtime is off. You're signed out at ${time12(cap)}.` : `Overtime is off. At 40 hrs this week you'll be signed out automatically, at <b>${time12(cap)}</b>.`}</span></p>` : '';
     return `<div class="clk on"><i class="cdot" aria-hidden="true"></i><span><b>On the clock${here && !open.sub ? '' : ' at ' + esc(here ? open.sub : lineName(open))}</b><small>Since ${time12(open.in)} · <span data-tick="${open.in}">${dur(spanM(open))}</span>${here && def ? '' : ''}</small></span>
-      ${capw}${all.length > 1 ? dayRecap(all) : ''}<span class="cbtns"><button class="cbtn ghost" data-act="cswitch">Switch job</button><button class="cbtn${S.outArm ? ' arm' : ''}" data-clock="out|${open.job}">${S.outArm ? 'Tap to confirm' : 'Sign out'}</button></span></div>`; }
+      ${capw}${qTag()}${all.length > 1 ? dayRecap(all) : ''}<span class="cbtns"><button class="cbtn ghost" data-act="cswitch">Switch job</button><button class="cbtn${S.outArm ? ' arm' : ''}" data-clock="out|${open.job}">${S.outArm ? 'Tap to confirm' : 'Sign out'}</button></span></div>`; }
   if (done.length) {
     const h = done.reduce((t, e) => t + worked(e), 0), l = done.reduce((t, e) => t + (+e.lunch || 0), 0);
     return `<div class="clk done">${CLOCK}<span><b>Signed out · ${hrsL(h)}</b><small>${time12(done[0].in)} – ${time12(done[done.length - 1].out)}${l ? ` · ${l}m lunch` : ''}</small></span>
-      ${full ? '' : `<button class="cbtn ghost" data-csign="${esc(def)}">Sign in again</button>`}${full ? capFull() : ''}${dayRecap(done)}</div>`;
+      ${full ? '' : `<button class="cbtn ghost" data-csign="${esc(def)}">Sign in again</button>`}${full ? capFull() : ''}${qTag()}${dayRecap(done)}</div>`;
   }
   if (full) return `<div class="clk cap">${WARN}<span><b>40 hrs reached this week</b><small>Overtime is off, so you can't sign in again until Monday. Talk to the office if you need more hours.</small></span></div>`;
   return `<button class="clk go" data-csign="${esc(def)}">${CLOCK}<span><b>Sign in</b><small>${capOn && wkH >= 32 ? `${hmLeft(40 - wkH)} left this week before 40 hrs` : def ? 'Tap to start your clock' : 'Pick the job you are at'}</small></span><em>${time12(nowHM())}</em></button>`;
@@ -599,9 +601,13 @@ async function clock(op, job, note, at, sub, wt, st) {
   const sw = op === 'in' && myOpen();
   if (op === 'out' && S.outArm !== job) { S.outArm = job; clearTimeout(S.outArmT); S.outArmT = setTimeout(() => { S.outArm = null; render(); }, 3500); buzz(); return render(); }
   S.outArm = null; S.clockBusy = true;
-  const body = { u: S.key, action: 'clock', op, job, sub: sub || '', wt: wt || '', st: st || '', date: today(), time: at || nowHM(), at: at || '', note: note || '' };
+  const tap = nowHM(), body = { u: S.key, action: 'clock', op, job, sub: sub || '', wt: wt || '', st: st || '', date: today(), time: at || tap, at: at || '', note: note || '' };
   try {
-    const res = (__PREVIEW__ || DEMO) ? previewClock(body) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
+    const live = !(__PREVIEW__ || DEMO);
+    // No signal, or something is already waiting to send: keep it on the phone, in order.
+    if (live && (!navigator.onLine || CQ().length)) { queueClock(body, tap); return; }
+    let res;
+    try { res = live ? await postT(body) : previewClock(body); } catch (e) { if (live) { queueClock(body, tap); return; } throw e; }
     if (!res.ok) throw new Error(res.error || 'Could not save.');
     if (!(__PREVIEW__ || DEMO)) { if (res.today) applyClock(res); else await load(); }  // an older sheet script doesn't send today's lines
     render(); soonLoad(20000);  // the sheet's reply has today's lines; a full refresh follows quietly
@@ -609,9 +615,48 @@ async function clock(op, job, note, at, sub, wt, st) {
     const e = res.entry;
     S.sf = null; if ($('#sheet .sgn')) closeSheet();
     toast(res.removed && op === 'out' ? 'Signed out right away, so that sign-in was removed.' : e?.flag === 'cap40' ? `Signed out at 40 hrs, ${time12(e.out)}. Overtime is off.` : op === 'in' ? `${sw ? 'Switched to ' + lineName({ job, sub }) : 'Signed in'} at ${time12(body.time)}.` : `Signed out. ${hrsL(e ? worked(e) : 0)} today${e?.lunch ? ` after a ${e.lunch} min lunch` : ''}.`);
-  } catch (err) { toast(!navigator.onLine ? 'No signal. You are not signed ' + op + ' yet. Try again when you have service.' : err.message); }
-  S.clockBusy = false;
+  } catch (err) { toast(err.message); }
+  finally { S.clockBusy = false; }
 }
+/* Offline sign in/out. With no signal the tap is saved on the phone (clockQ) and shown right away, worked out with the
+   same rules as the sheet. It sends, oldest first, as soon as there's signal: when the app opens, comes back online, or
+   every 30 seconds while something waits. The sheet counts it at the time it was tapped and ignores repeats. */
+const CQ = () => store.get('clockQ') || [];
+const OFFLINE = new Error('offline');
+async function postT(body, ms = 12000) {  // a weak signal that never answers counts as no signal
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+  try { return await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body), signal: ac.signal }).then(r => r.json()); }
+  catch (e) { throw OFFLINE; } finally { clearTimeout(t); }
+}
+function queueClock(body, tap) {
+  const res = previewClock(body);  // this phone's copy of the sheet's rules
+  if (!res.ok) return toast(res.error);
+  if (res.entry) { res.entry.q = 1; if (body.op === 'in') res.entry.row = -Date.now(); }
+  // An older sheet script reads "at" but not "tap", so a sign-in still lands at the time it was tapped.
+  store.set('clockQ', [...CQ(), { ...body, q: 1, tap, at: body.at || (body.op === 'in' ? body.time : '') }]);
+  store.set('data', S.data); buzz();
+  S.sf = null; if ($('#sheet .sgn')) closeSheet();
+  render();
+  const what = body.op === 'in' ? (myOpen() && myOpen() !== res.entry ? 'Switched' : 'Signed in') : 'Signed out';
+  toast(navigator.onLine && !S.offline ? `${what} at ${time12(body.time)}. Saved on your phone, sending now.` : `No signal. ${what} at ${time12(body.time)}, saved on your phone. It sends when you have service.`);
+  if (navigator.onLine) setTimeout(() => load(), 300);
+}
+async function flushClock() {
+  if (S.qBusy || DEMO || __PREVIEW__ || !CQ().length) return;
+  S.qBusy = true; let sent = 0, bad = 0, lastOp = '';
+  try {
+    while (CQ().length) {
+      const it = CQ()[0]; let res;
+      try { res = await postT(it); } catch { break; }  // still no signal: try again later
+      if (!res.ok && res.busy) break;
+      if (!res.ok) { bad++; toast(`Your ${it.op === 'in' ? 'sign-in' : 'sign-out'} from ${time12(it.time)} didn't save: ${res.error}`); }
+      store.set('clockQ', CQ().slice(1)); sent++; lastOp = it.op;
+    }
+  } finally { S.qBusy = false; }
+  if (sent && !bad && !CQ().length) toast(sent > 1 ? 'Signal is back. Your saved sign-ins and sign-outs were sent.' : `Signal is back. Your saved ${lastOp === 'in' ? 'sign-in' : 'sign-out'} was sent.`);
+  return sent;
+}
+const qTag = () => CQ().length ? `<p class="qtag">${CLOUD_OFF}<span>Saved on your phone. It sends when you have signal.</span></p>` : '';
 function previewClock(b) {  // preview only: what the sheet script does
   const list = S.data[canEdit() ? 'hours' : 'myHours'] ||= [], r = rules();
   const close = (e, t) => {  // lunch once per day, like the sheet script
@@ -2814,6 +2859,8 @@ function toast(msg, action) { let t = $('#toast'); if (!t) { t = document.create
   if (action) t.insertAdjacentHTML('beforeend', `<button data-act="toastfn">${esc(action.label)}</button>`);
   t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), action ? 7000 : 3200); }
 document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; const pos = e.target.selectionStart; if (desk() && $('.jlist')) { $('.jlist').innerHTML = deskList(); return; } jobsScreen(); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); } });
+addEventListener('online', () => { if (CQ().length) load(); });
+setInterval(() => { if (CQ().length && !document.hidden && navigator.onLine) load(); }, 30e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { S.badge = 0; navigator.clearAppBadge?.().catch(() => {}); load(); } });
 // Installed app: check for schedule changes every 5 minutes while it sits in the background, and count them on the taskbar icon.
 if (matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)').matches) setInterval(() => { if (document.hidden && S.key) load(); }, 5 * 60e3);

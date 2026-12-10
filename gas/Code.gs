@@ -789,11 +789,16 @@ function shut_(e, t, rules, hours) {
   return e;
 }
 
-/* {action:'clock', op:'in'|'out', job, date, time}: a person signs themselves in or out, today only.
+/* {action:'clock', op:'in'|'out', job, date, time}: a person signs themselves in or out, today only
+   (or, with q, at the time a phone with no signal saved it).
    Signing in while already in on another job signs them out of that one first. */
 function saveClock_(b, data, me) {
   var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone(), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   var now = Utilities.formatDate(new Date(), tz, 'HH:mm'), rules = laborRules_();  // the server's clock, not the phone's
+  // Saved on the phone with no signal (q): it counts on the day and at the time it was tapped, up to 2 days back.
+  // The phone resends until it hears back, so a repeat of something already saved is answered ok and not saved twice.
+  var day = today, q = !!b.q && /^\d{4}-\d{2}-\d{2}$/.test(b.date || '') && /^\d{2}:\d{2}$/.test(b.tap || '') && b.date <= today && b.date >= addDays_(today, -2);
+  if (q) { day = b.date; if (day < today || b.tap < now) now = b.tap; }
   var job = NONJOB[b.job] ? { id: b.job } : data.jobs.filter(function (j) { return j.id === b.job; })[0];
   if (b.op === 'in' && !job) return { ok: false, error: 'That job is not on the Jobs tab.' };
   var subs = b.op === 'in' ? subsOf_(data, job.id, rules) : [], sub = subs.indexOf(String(b.sub || '')) >= 0 ? String(b.sub) : '';
@@ -802,15 +807,20 @@ function saveClock_(b, data, me) {
   if (b.op === 'in' && !NOWT_[job.id] && !wt) return { ok: false, error: 'Pick Interior or Exterior. (If you don\'t see it, pull down to refresh the app.)' };
   if (b.op === 'in' && job.id === 'NEW') { sub = String(b.sub || '').replace(/\s+/g, ' ').trim().slice(0, 60); if (sub.length < 2) return { ok: false, error: 'Type the name of the job you are at.' }; }
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(15000)) return { ok: false, error: 'Someone else is saving. Try again in a moment.' };
+  if (!lock.tryLock(15000)) return { ok: false, busy: true, error: 'Someone else is saving. Try again in a moment.' };
   // The reply carries the person's lines for today (and any row that was removed) so the app updates without a reload.
   var mineToday = function (extra) { var l = data.hours.filter(function (h) { return h.who === me && h.date === today; }); if (extra) l.push(extra); return l.map(function (h) { var c = {}; for (var k in h) c[k] = h[k]; if (!data.editors[me]) delete c.rate; return c; }); };
   try {
     var sh = hoursSheet_(ss), head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); });
     data.hours = hours_(ss);
     var removed = 0;
-    var open = data.hours.filter(function (h) { return h.who === me && !h.out && h.date === today; })[0];
+    var open = data.hours.filter(function (h) { return h.who === me && !h.out && h.date === day; })[0];
     if (b.op === 'out') {
+      if (!open && q) {  // a saved sign-out: already sent, or the 7 PM auto sign-out closed it first
+        var last = data.hours.filter(function (h) { return h.who === me && h.date === day && h.out && mins_(h['in']) < mins_(now); }).sort(function (x, y) { return mins_(y['in']) - mins_(x['in']); })[0];
+        if (last && last.out === now) return { ok: true, entry: last, today: mineToday() };
+        if (last && last.flag === 'auto') { last.flag = ''; shut_(last, now, rules, data.hours); sh.getRange(last.row, 1, 1, head.length).setValues([hoursRow_(last, head, me)]); onEdit(); return { ok: true, entry: last, today: mineToday() }; }
+      }
       if (!open) return { ok: false, error: 'You are not signed in.' };
       if (mins_(now) <= mins_(open['in'])) { sh.deleteRow(open.row); data.hours = data.hours.filter(function (h) { return h !== open; }); onEdit(); return { ok: true, removed: open.row, today: mineToday() }; }  // signed in and out in the same minute: a mis-tap, so no empty row
       shut_(open, now, rules, data.hours); sh.getRange(open.row, 1, 1, head.length).setValues([hoursRow_(open, head, me)]);
@@ -822,13 +832,14 @@ function saveClock_(b, data, me) {
       if (b.at < '04:00' || (open && b.at < open['in'])) return { ok: false, error: 'That time is too early. Pick a later one.' };
       at = b.at; flag = 'set:' + now;
     }
+    if (q && data.hours.some(function (h) { return h.who === me && h.date === day && h['in'] === at && h.job === job.id; })) return { ok: true, today: mineToday() };  // sent twice
     if (open && mins_(at) <= mins_(open['in'])) { sh.deleteRow(open.row); removed = open.row; data.hours = data.hours.filter(function (h) { return h !== open; }); open = null; }  // switched in the same minute: drop the empty row
     if (open) { shut_(open, at, rules, data.hours); sh.getRange(open.row, 1, 1, head.length).setValues([hoursRow_(open, head, me)]); }
-    if (!rules.ot && weekM_(data.hours, me, today) >= 2400) {
+    if (!rules.ot && weekM_(data.hours, me, day) >= 2400) {
       if (open) onEdit();
       return { ok: false, error: "You've reached 40 hrs this week and overtime is off. Talk to the office." };
     }
-    var r = rateFor_(data, me, job.id), e = { date: today, job: job.id, who: me, 'in': at, out: '', lunch: 0, type: r.type, rate: r.rate, note: String(b.note || '').slice(0, 200), flag: flag, sub: sub, wt: wt, st: st };
+    var r = rateFor_(data, me, job.id), e = { date: day, job: job.id, who: me, 'in': at, out: '', lunch: 0, type: r.type, rate: r.rate, note: String(b.note || '').slice(0, 200), flag: flag, sub: sub, wt: wt, st: st };
     sh.appendRow(hoursRow_(e, head, me)); e.row = sh.getLastRow();
     onEdit(); return { ok: true, entry: e, removed: removed, today: mineToday(e) };
   } finally { lock.releaseLock(); }
