@@ -38,23 +38,27 @@ applyTheme(store.get('theme'));
 // App color: green is the company look. Each person can switch theirs in Settings (kept on that phone or computer);
 // ACCENT_DEF sets someone's starting color. Every brand green in the styles is swapped for the same shade in the new hue.
 const ACCENT_DEF = { 'Brock Castleberry': 'red' };
-const ACCENTS = { green: 'Green', red: 'Red' }, ACC_HUE = { red: 356 };
+// Anyone can pick their app color in Settings (Riley, 2026-12-09). Each is the forest green's shades turned to a new hue; sat scales how colorful.
+const ACC = { green: ['Green'], teal: ['Teal', 174], blue: ['Blue', 212], indigo: ['Indigo', 236], purple: ['Purple', 272], pink: ['Pink', 330],
+  red: ['Red', 356], orange: ['Orange', 20], gold: ['Gold', 40], graphite: ['Graphite', 212, .16] };
+const ACCENTS = Object.fromEntries(Object.entries(ACC).map(([k, v]) => [k, v[0]])), ACC_HUE = Object.fromEntries(Object.entries(ACC).filter(([, v]) => v[1] != null).map(([k, v]) => [k, v[1]]));
+const accHex = (hex, a) => hueHex(hex, ACC[a][1], ACC[a][2]);
 // Brand greens in the styles (forest green) and the original shade each came from; other colors are made from the original so they keep their look.
 const BRAND = new Map(('101811:111714 edf3ee:eef2ee 3cb554:3fb27a 90d09d:9cc4a8 43c15d:4fb576 31693c:3b5e4a 64cb78:5fd08e 2e8b41:2f8a57 245f30:2f5442 0d130e:0e1210 f1f6f2:f3f5f2 ecf3ed:edf2ee e8f0e9:e9efea e3ece5:e4ebe6 dde9e0:dfe7e1 cee3d2:d2dfd6 aad9b4:b3d0bd 9ad4a6:a5c9b1 317c40:3f6e57 2d733b:3a6651 277436:2f6b45 265530:2f4c3c 245c2f:2e5141 21562c:2b4c3c 273f2b:2b3a30 287938:277a4c 1b3520:20302a 17271a:1a241e 162319:18211b 142217:16201b 0e150f:0f1412 3a904b:4a8066 1d4726:253f33 3d9c50:4f8a6c').split(' ').map(p => p.split(':')));
 const ACC_SEEN = []; let accNow = 'green';
 const accentOf = () => (ACCENTS[store.get('accent')] ? store.get('accent') : ACCENT_DEF[S.me] || 'green');
-function hueHex(hex, hue) {  // same lightness, new hue, a bit more color so it reads as red rather than brown
+function hueHex(hex, hue, sm = 1) {  // same lightness, new hue, a bit more color so it reads as red rather than brown
   const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
   let s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
-  s = l < 0.12 || l > 0.86 ? Math.min(0.3, s * 1.4) : Math.min(0.72, s * 2.1);
+  s = (l < 0.12 || l > 0.86 ? Math.min(0.3, s * 1.4) : Math.min(0.72, s * 2.1)) * sm;
   const k = x => (x + hue / 30) % 12, a = s * Math.min(l, 1 - l), f = x => l - a * Math.max(-1, Math.min(k(x) - 3, 9 - k(x), 1));
   return '#' + [f(0), f(8), f(4)].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
 }
-function swapGreens(v, hue) {
-  return v.replace(/#[0-9a-f]{6}\b/gi, h => BRAND.has(h.slice(1).toLowerCase()) ? hueHex('#' + BRAND.get(h.slice(1).toLowerCase()), hue) : h)
+function swapGreens(v, hue, sm) {
+  return v.replace(/#[0-9a-f]{6}\b/gi, h => BRAND.has(h.slice(1).toLowerCase()) ? hueHex('#' + BRAND.get(h.slice(1).toLowerCase()), hue, sm) : h)
     .replace(/rgba?\((\d+),\s*(\d+),\s*(\d+)([^)]*)\)/g, (m, r, g, b, rest) => { const h = '#' + [r, g, b].map(x => (+x).toString(16).padStart(2, '0')).join('');
-      if (!BRAND.has(h.slice(1))) return m; const t = hueHex('#' + BRAND.get(h.slice(1)), hue), q = [1, 3, 5].map(i => parseInt(t.slice(i, i + 2), 16));
+      if (!BRAND.has(h.slice(1))) return m; const t = hueHex('#' + BRAND.get(h.slice(1)), hue, sm), q = [1, 3, 5].map(i => parseInt(t.slice(i, i + 2), 16));
       return rest ? `rgba(${q.join(', ')}${rest})` : `rgb(${q.join(', ')})`; });
 }
 function applyAccent(a = accentOf()) {
@@ -64,8 +68,8 @@ function applyAccent(a = accentOf()) {
       for (let i = 0; i < r.style.length; i++) { const p = r.style[i], v = r.style.getPropertyValue(p); if (swapGreens(v, 0) !== v) ACC_SEEN.push([r.style, p, v, r.style.getPropertyPriority(p)]); } } };
     for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch (e) {} }
   }
-  for (const [st, p, v, pr] of ACC_SEEN) st.setProperty(p, ACC_HUE[a] == null ? v : swapGreens(v, ACC_HUE[a]), pr);
-  const m = $('meta[name=theme-color]'); if (m) { m.dataset.c ||= m.content; m.content = ACC_HUE[a] == null ? m.dataset.c : hueHex(m.dataset.c, ACC_HUE[a]); }
+  for (const [st, p, v, pr] of ACC_SEEN) st.setProperty(p, ACC_HUE[a] == null ? v : swapGreens(v, ACC_HUE[a], ACC[a][2]), pr);
+  const m = $('meta[name=theme-color]'); if (m) { m.dataset.c ||= m.content; m.content = ACC_HUE[a] == null ? m.dataset.c : accHex(m.dataset.c, a); }
 }
 // Inside the Crew Hub Android app, which adds "CrewHubApp/<build>" to the browser name. The app keeps the sign-in for its home screen widgets.
 const APP = (/CrewHubApp\/(\d+)/.exec(navigator.userAgent) || [])[1] || '';
@@ -1527,8 +1531,10 @@ function settings() {
     ${pushSection()}
     <div class="sec">Appearance</div>
     <div class="seg2 seg3" role="group" aria-label="Appearance">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button data-theme-set="${v}" aria-pressed="${(store.get('theme') || 'auto') === v}">${l}</button>`).join('')}</div>
-    <div class="seg2" role="group" aria-label="App color" style="margin-top:8px">${Object.entries(ACCENTS).map(([v, l]) => `<button data-accent-set="${v}" aria-pressed="${accentOf() === v}"><i class="accsw" style="background:${v === 'green' ? '#31693c' : hueHex('#3b5e4a', ACC_HUE[v])}"></i>${l}</button>`).join('')}</div>
-    <p class="empty" style="margin:6px 0 0;font-size:13px">Auto matches your ${desk() ? 'computer' : 'phone'}'s setting. This only changes ${desk() ? 'this computer' : 'this phone'}.</p>
+
+    <p class="empty" style="margin:6px 0 0;font-size:13px">Auto matches your ${desk() ? 'computer' : 'phone'}'s setting. Your look and color only change ${desk() ? 'this computer' : 'this phone'}.</p>
+    <div class="sec">App color</div>
+    <div class="accg" role="group" aria-label="App color">${Object.entries(ACCENTS).map(([v, l]) => `<button data-accent-set="${v}" aria-pressed="${accentOf() === v}" aria-label="${l}"><i class="accsw" style="background:linear-gradient(135deg,${v === 'green' ? '#3a904b,#1d4726' : accHex('#4a8066', v) + ',' + accHex('#253f33', v)})"></i><span>${l}</span></button>`).join('')}</div>
     ${APP ? `<div class="sec">Home screen widgets</div>
     <p class="empty" style="margin:0 0 4px;font-size:14px">Your day and week on the home screen. Add them, pick when they flip to tomorrow, and turn weather on or off.</p>
     <button class="btn" data-act="widgets">Widgets and app settings</button>${S.appUpd ? '<button class="btn go" data-act="appupd">Update the Crew Hub app</button>' : ''}` : ''}
