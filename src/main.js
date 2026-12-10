@@ -2217,7 +2217,8 @@ document.addEventListener('touchend', e => {
     return;
   }
   if (!quick || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || e.target.closest('.tabbar, .fab, input, select, textarea') || sideScroller(e.target)) return;
-  if (S.job || !['week', 'cal'].includes(S.tab)) return swipeTabs(dx < 0 ? 1 : -1);
+  // on Calendar only a swipe across the month grid changes the month; anywhere else moves between tabs (Riley, 2026-12-09)
+  if (S.job || !['week', 'cal'].includes(S.tab) || (S.tab === 'cal' && !e.target.closest('.cal'))) return swipeTabs(dx < 0 ? 1 : -1);
   // left/right swipe on Week or Calendar changes the week or month
   if (e.target.closest('.band')) return;
   $(`#app [data-act=${S.tab === 'week' ? 'w' : 'm'}${dx < 0 ? 'next' : 'prev'}]`)?.click();
