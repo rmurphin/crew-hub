@@ -15,7 +15,7 @@
   }, today = () => keyOf(/* @__PURE__ */ new Date()), mondayOf = (k) => {
     let d = fromKey(k);
     return addDays(k, -((d.getDay() + 6) % 7));
-  }, fmtDay = (k, o) => fromKey(k).toLocaleDateString("en-US", o), first = (n) => String(n || "").split(" ")[0], time12 = (t) => {
+  }, sundayOf = (k) => addDays(k, -fromKey(k).getDay()), fmtDay = (k, o) => fromKey(k).toLocaleDateString("en-US", o), first = (n) => String(n || "").split(" ")[0], time12 = (t) => {
     if (!t) return "";
     let [h, m] = t.split(":").map(Number);
     return `${h % 12 || 12}:${pad(m || 0)} ${h < 12 ? "AM" : "PM"}`;
@@ -51,7 +51,55 @@
     document.documentElement.style.colorScheme = forced ? mode : "", document.documentElement.dataset.theme = forced ? mode : "auto";
   }
   applyTheme(store.get("theme"));
-  var APP = (/CrewHubApp\/(\d+)/.exec(navigator.userAgent) || [])[1] || "", ANDROID = /Android/i.test(navigator.userAgent) || navigator.userAgentData?.platform === "Android", APP_HOME = "https://localhost/", APK_URL = "https://github.com/rmurphin/crew-hub/raw/main/docs/app/CrewHub.apk", installed = () => !!APP || matchMedia("(display-mode: standalone)").matches || navigator.standalone === !0, isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1, mapsUrl = (a) => (a = String(a || "").replace(/\s*\(.*?\)\s*/g, " ").trim(), isIOS ? `https://maps.apple.com/?daddr=${encodeURIComponent(a)}` : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(a)}`), linkify = (t) => esc(t).replace(/(\(?\d{3}\)?[-. ]?\d{3}[-. ]?\d{4})/g, (m) => `<a href="tel:${m.replace(/\D/g, "")}">${m}</a>`).replace(/([\w.+-]+@[\w-]+\.[\w.]+)/g, (m) => `<a href="mailto:${m}">${m}</a>`).replace(/\n/g, "<br>"), I = (d, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`, NAV = I('<path d="M3 11l18-8-8 18-2-8-8-2z"/>'), PIN = I('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', 18), INFO = I('<path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6M9 18h4"/>'), GEAR = I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'), WARN = I('<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/>', 18), L = I('<path d="M15 5l-7 7 7 7"/>'), R = I('<path d="M9 5l7 7-7 7"/>'), SEARCH = I('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>'), LINK = I('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', 18);
+  var ACCENT_DEF = { "Brock Castleberry": "red" }, ACC = {
+    green: ["Green"],
+    teal: ["Teal", 174],
+    blue: ["Blue", 212],
+    indigo: ["Indigo", 236],
+    purple: ["Purple", 272],
+    pink: ["Pink", 330],
+    red: ["Red", 356],
+    orange: ["Orange", 20],
+    gold: ["Gold", 40],
+    graphite: ["Graphite", 212, 0.16]
+  }, ACCENTS = Object.fromEntries(Object.entries(ACC).map(([k, v]) => [k, v[0]])), ACC_HUE = Object.fromEntries(Object.entries(ACC).filter(([, v]) => v[1] != null).map(([k, v]) => [k, v[1]])), accHex = (hex, a) => hueHex(hex, ACC[a][1], ACC[a][2]), BRAND = new Map("101811:111714 edf3ee:eef2ee 3cb554:3fb27a 90d09d:9cc4a8 43c15d:4fb576 31693c:3b5e4a 64cb78:5fd08e 2e8b41:2f8a57 245f30:2f5442 0d130e:0e1210 f1f6f2:f3f5f2 ecf3ed:edf2ee e8f0e9:e9efea e3ece5:e4ebe6 dde9e0:dfe7e1 cee3d2:d2dfd6 aad9b4:b3d0bd 9ad4a6:a5c9b1 317c40:3f6e57 2d733b:3a6651 277436:2f6b45 265530:2f4c3c 245c2f:2e5141 21562c:2b4c3c 273f2b:2b3a30 287938:277a4c 1b3520:20302a 17271a:1a241e 162319:18211b 142217:16201b 0e150f:0f1412 3a904b:4a8066 1d4726:253f33 3d9c50:4f8a6c".split(" ").map((p) => p.split(":"))), TRAIL = [], navIgnore = 0, ACC_SEEN = [], accNow = "green", accentOf = () => ACCENTS[store.get("accent")] ? store.get("accent") : ACCENT_DEF[S.me] || "green";
+  function hueHex(hex, hue, sm = 1) {
+    let n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn, s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+    s = (l < 0.12 || l > 0.86 ? Math.min(0.3, s * 1.4) : Math.min(0.72, s * 2.1)) * sm;
+    let k = (x) => (x + hue / 30) % 12, a = s * Math.min(l, 1 - l), f = (x) => l - a * Math.max(-1, Math.min(k(x) - 3, 9 - k(x), 1));
+    return "#" + [f(0), f(8), f(4)].map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
+  }
+  function swapGreens(v, hue, sm) {
+    return v.replace(/#[0-9a-f]{6}\b/gi, (h) => BRAND.has(h.slice(1).toLowerCase()) ? hueHex("#" + BRAND.get(h.slice(1).toLowerCase()), hue, sm) : h).replace(/rgba?\((\d+),\s*(\d+),\s*(\d+)([^)]*)\)/g, (m, r, g, b, rest) => {
+      let h = "#" + [r, g, b].map((x) => (+x).toString(16).padStart(2, "0")).join("");
+      if (!BRAND.has(h.slice(1))) return m;
+      let t = hueHex("#" + BRAND.get(h.slice(1)), hue, sm), q = [1, 3, 5].map((i) => parseInt(t.slice(i, i + 2), 16));
+      return rest ? `rgba(${q.join(", ")}${rest})` : `rgb(${q.join(", ")})`;
+    });
+  }
+  function applyAccent(a = accentOf()) {
+    var _a;
+    if (a === accNow) return;
+    if (accNow = a, !ACC_SEEN.length) {
+      let walk = (rules2) => {
+        for (let r of rules2)
+          if (r.cssRules && walk(r.cssRules), !!r.style)
+            for (let i = 0; i < r.style.length; i++) {
+              let p = r.style[i], v = r.style.getPropertyValue(p);
+              swapGreens(v, 0) !== v && ACC_SEEN.push([r.style, p, v, r.style.getPropertyPriority(p)]);
+            }
+      };
+      for (let sh of document.styleSheets)
+        try {
+          walk(sh.cssRules);
+        } catch {
+        }
+    }
+    for (let [st, p, v, pr] of ACC_SEEN) st.setProperty(p, ACC_HUE[a] == null ? v : swapGreens(v, ACC_HUE[a], ACC[a][2]), pr);
+    let m = $("meta[name=theme-color]");
+    m && ((_a = m.dataset).c || (_a.c = m.content), m.content = ACC_HUE[a] == null ? m.dataset.c : accHex(m.dataset.c, a));
+  }
+  var APP = (/CrewHubApp\/(\d+)/.exec(navigator.userAgent) || [])[1] || "", ANDROID = /Android/i.test(navigator.userAgent) || navigator.userAgentData?.platform === "Android", APP_HOME = "https://localhost/", APK_URL = "https://github.com/rmurphin/crew-hub/raw/main/docs/app/CrewHub.apk", installed = () => !!APP || matchMedia("(display-mode: standalone)").matches || navigator.standalone === !0, isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1, mapsUrl = (a) => (a = String(a || "").replace(/\s*\(.*?\)\s*/g, " ").trim(), isIOS ? `https://maps.apple.com/?daddr=${encodeURIComponent(a)}` : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(a)}`), linkify = (t) => esc(t).replace(/(\(?\d{3}\)?[-. ]?\d{3}[-. ]?\d{4})/g, (m) => `<a href="tel:${m.replace(/\D/g, "")}">${m}</a>`).replace(/([\w.+-]+@[\w-]+\.[\w.]+)/g, (m) => `<a href="mailto:${m}">${m}</a>`).replace(/\n/g, "<br>"), I = (d, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`, NAV = I('<path d="M3 11l18-8-8 18-2-8-8-2z"/>'), PIN = I('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', 18), INFO = I('<path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6M9 18h4"/>'), GEAR = I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'), WARN = I('<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/>', 18), L = I('<path d="M15 5l-7 7 7 7"/>'), R = I('<path d="M9 5l7 7-7 7"/>'), RIGHT = R, OFFICE = "Overview", SEARCH = I('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>'), LINK = I('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', 18);
   document.body.insertAdjacentHTML("afterbegin", `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="topo-map">${topo_default}</g></defs></svg>`);
   var MARKS = [
     { n: "MT ST HELENS", f: "8,363 FT", x: 0, y: 0, main: !0 },
@@ -82,7 +130,7 @@
       let s = m.main ? 5.5 : 4.2, col = m.main ? G : W, op = m.main ? 0.9 : 0.55, side = m.side === "adams" ? adams : "r", tri = `<path d="M${px} ${py - s * 1.2}L${px + s} ${py + s * 0.6}L${px - s} ${py + s * 0.6}Z" fill="${m.main ? col : "none"}" stroke="${col}" stroke-width="1.3" opacity="${op}"/>`, [nx, ny, fy, end] = side === "r" ? [px + s + 5, py + 1, py + 11, !1] : side === "a" ? [px + s, py - s - 15, py - s - 6, !0] : [px + s, py + s + 12, py + s + 21, !0];
       return tri + t(nx, ny, m.n, m.main ? 10.5 : 9, m.main ? 800 : 750, col, op, end) + t(nx, fy, m.f, m.main ? 8.5 : 8, 600, col, op * 0.8, end);
     }).join("");
-    return `<svg class="topo${wide ? " wide" : ""}" aria-hidden="true" focusable="false"><svg x="${x}" y="${y}" overflow="visible"><g transform="scale(${k})"><use href="#${wide ? "topo-desk" : "topo-map"}"/></g>${marks}</svg></svg>`;
+    return `<svg class="topo${wide ? " wide" : ""}" aria-hidden="true" focusable="false"><g class="tsh"><svg x="${x}" y="${y}" overflow="visible"><g transform="scale(${k})"><use href="#${wide ? "topo-desk" : "topo-map"}"/></g>${marks}</svg></g></svg>`;
   }, LOGO = '<div class="logo">MP<i>NW</i><small>CREW HUB</small></div>', urlKey = DEMO ? "demo" : new URLSearchParams(location.search).get("u");
   urlKey && urlKey !== store.get("key") && (store.set("key", urlKey), store.set("me", null), store.set("data", null));
   var S = { key: urlKey || store.get("key"), bad: !1, data: store.get("data"), me: store.get("me"), tab: "today", week: mondayOf(today()), month: today().slice(0, 8) + "01", sel: today(), mine: !0, q: "", job: null, offline: !1, changed: new Set(Object.keys(store.get("changed") || {})), glowDone: /* @__PURE__ */ new Set() }, NONJOB = {
@@ -162,7 +210,7 @@
         }
     }
     let now = (/* @__PURE__ */ new Date()).getHours() * 60 + (/* @__PURE__ */ new Date()).getMinutes();
-    wd0 % 6 && now > 430 && now < 19 * 60 && people.filter((p) => p !== me).forEach((who, i) => add(t, who, i ? "D-103" : "D-101", 415 + i * 17, 0));
+    wd0 % 6 && now > 430 && now < 19 * 60 && people.filter((p) => p !== me).forEach((who, i) => add(t, who, i ? "D-103" : "D-101", 415 + i * 17, 0)), wd0 % 6 && now > 430 && (add(t, me, "D-101", 420, 690, "", !1), add(t, me, "D-103", 715, now > 19 * 60 ? 930 : 0));
     let yd = addDays(t, -1) >= mondayOf(t) ? addDays(t, -1) : mondayOf(t);
     out.push(
       { row: row++, date: yd, job: "NEW", sub: "Camas library", who: people[2], in: "07:00", out: "15:30", lunch: 30, type: "Reg", rate: d.pay[people[2]], note: "", flag: "" },
@@ -183,12 +231,16 @@
       render(), manual && toast("Demo: nothing to refresh. Your changes stay until you close it.");
       return;
     }
+    if (CQ().length && (await flushClock(), CQ().length)) {
+      S.offline = !0, render(), manual && toast("No signal. Your sign-in is saved on your phone and sends when you have service.");
+      return;
+    }
     let fresh = [];
     try {
       let r = await fetch(DEMO ? "demo.json" : PREVIEW ? DATA_URL : DATA_URL + "?u=" + encodeURIComponent(S.key), { cache: "no-store" });
       if (!r.ok) throw new Error("http");
       let d = await r.json();
-      DEMO && (d = demoDates(d), demoLabor(d)), DEMO && (d.me = d.demoUser, d.canEdit = !/[?&]crew\b/.test(location.search), d.canEdit || (d.myHours = (d.hours || []).filter((h) => h.who === d.me).map(({ rate, ...h }) => h), d.myPto = (d.pto || []).filter((p) => p.who === d.me), delete d.hours, delete d.pay, delete d.pto)), S.offline = !1, d.me ? (S.bad = !1, S.me = d.me, fresh = trackChanges(S.data, d), S.data = d, store.set("me", d.me), store.set("data", d)) : (S.bad = !0, S.me = S.data = null, store.set("me", null), store.set("data", null));
+      DEMO && (d = demoDates(d), demoLabor(d), demoVehicles(d)), DEMO && (d.me = d.demoUser, d.canEdit = !/[?&]crew\b/.test(location.search), d.canEdit || (d.myHours = (d.hours || []).filter((h) => h.who === d.me).map(({ rate, ...h }) => h), d.myPto = (d.pto || []).filter((p) => p.who === d.me), delete d.hours, delete d.pay, delete d.pto)), S.offline = !1, d.me ? (S.bad = !1, S.me = d.me, fresh = trackChanges(S.data, d), S.data = d, store.set("me", d.me), store.set("data", d)) : (S.bad = !0, S.me = S.data = null, store.set("me", null), store.set("data", null));
     } catch {
       S.offline = !0;
     }
@@ -206,33 +258,70 @@
     let others = r.crew.filter((n) => n !== S.me);
     return `<div class="card${small ? " sm" : " hero"}${!small && r.date === today() ? " live" : ""}${S.changed.has(r.date) ? " chg" : ""}" data-date="${r.date}" data-vt="${j.id}">
     <div class="kick">${label}${S.changed.has(r.date) ? '<strong class="ctag">Updated</strong>' : ""}<span class="time">${time12(r.start).replace(/ (AM|PM)$/, "<small>$1</small>")}</span></div>
-    <div class="jn">${jdot(j.id)}${esc(j.name)}</div>
+    <div class="jn">${jdot(j.id)}${esc(r.title || j.name)}</div>
     <div class="meta">${esc(j.gc ? "GC: " + j.gc : "")}</div>
     ${j.address ? `<div class="addr">${PIN}<span>${esc(j.address)}</span></div>` : ""}
     ${wxLine(j, r.date)}
     ${pwStrip(j)}
-    ${small ? "" : `<div class="btns">${j.address ? `<a class="btn go" href="${mapsUrl(j.address)}" target="_blank" rel="noopener">${NAV}Navigate</a>` : "<span></span>"}<button class="btn" data-job="${j.id}">${INFO}Job info</button></div>`}
+    ${small || NONJOB[j.id] || j.id === "NEW" ? "" : `<div class="btns">${j.address ? `<a class="btn go" href="${mapsUrl(j.address)}" target="_blank" rel="noopener">${NAV}Navigate</a>` : "<span></span>"}<button class="btn" data-job="${j.id}">${INFO}Job info</button></div>`}
     ${r.date === today() && r.crew.includes(S.me) ? clockRow(r) : ""}
     ${others.length ? `<div class="with">With ${crewChips(others)}</div>` : ""}
     ${r.notes ? `<div class="note">${WARN}<span>${esc(r.notes)}</span></div>` : ""}
     ${small ? `<div class="btns" style="grid-template-columns:1fr"><button class="btn" data-job="${j.id}">${INFO}Job info</button></div>` : ""}
-    ${r.date === today() && r.crew.includes(S.me) && !S.rpTop ? rpRow(r) : ""}
+    ${r.date === today() && r.crew.includes(S.me) && !S.rpTop && r.job === (S.leadJob || mineOn(r.date)[0]?.job) ? rpDay(r.date) : ""}
+  </div>`;
+  }
+  function dayCard(rows, label, small) {
+    if (rows.length < 2 || rows.some((r) => !r.job)) return rows.map((r) => assignCard(r, r.signed ? "Signed in" : label, small)).join("");
+    rows = rows.slice().sort((a, b) => mins(a.start) - mins(b.start));
+    let d = rows[0].date, isToday = d === today(), open2 = isToday ? myOpen() : null, stop = (r) => {
+      let j = jobById(r.job) || { id: r.job, name: r.job }, others = r.crew.filter((n) => n !== S.me), on = open2 && open2.job === r.job;
+      return `<div class="stop${on ? " on" : ""}" style="--jc:${jobColor(j.id)}">
+      <div class="stt">${time12(r.start).replace(/ (AM|PM)$/, "<small>$1</small>")}</div>
+      <div class="stb"><button class="stj" data-job="${esc(j.id)}">${esc(r.title || j.name)}${pwPill(j)}</button>
+        ${on ? '<span class="ston"><i class="cdot"></i>Signed in</span>' : ""}
+        ${j.address ? `<div class="sta">${esc(cleanAddr(j.address))}</div>` : ""}
+        <div class="stm">${others.length ? `With ${esc(others.map(first).join(", "))}` : "Just you"}${wxMini(j, d)}</div>
+        ${r.notes ? `<div class="stn">${esc(r.notes)}</div>` : ""}</div>
+      ${j.address && !NONJOB[j.id] && j.id !== "NEW" ? `<a class="stgo" href="${mapsUrl(j.address)}" target="_blank" rel="noopener" aria-label="Directions to ${esc(j.name)}">${NAV}</a>` : ""}
+    </div>`;
+    }, lead = rows.find((r) => r.job === S.leadJob) || rows[0];
+    return `<div class="card multi${small ? " sm" : " hero"}${!small && isToday ? " live" : ""}${S.changed.has(d) ? " chg" : ""}" data-date="${d}">
+    <div class="kick">${label}${S.changed.has(d) ? '<strong class="ctag">Updated</strong>' : ""}<span class="mjn">${rows.length} jobs</span></div>
+    <div class="stops">${rows.map(stop).join("")}</div>
+    ${isToday && rows.some((r) => r.crew.includes(S.me)) ? clockRow(lead) : ""}
+    ${isToday && !S.rpTop ? rpDay(d) : ""}
   </div>`;
   }
   var CLIP = I('<path d="M9 4h6v3H9z"/><path d="M9 5.5H6.5v15h11v-15H15"/><path d="M9.5 12l2 2 3.5-4"/>', 18), ISSUES = ["Weather", "Waiting on GC", "Other trades in the way", "Site access", "Short on material", "Equipment", "Injury or near miss"], rpFor = (job, date) => (S.data?.reports || []).find((x) => x.job === job && x.date === date);
+  function myJobsOn(date) {
+    let ids = [...mineOn(date).map((r) => r.job), ...hoursAll().filter((e) => e.who === S.me && e.date === date).sort((a, b) => mins(a.in) - mins(b.in)).map((e) => e.job)];
+    return [...new Set(ids)].filter((id) => id && !NONJOB[id] && id !== "NEW" && jobById(id));
+  }
+  function rpDay(date = today()) {
+    let jobs = myJobsOn(date);
+    if (!jobs.length) return "";
+    if (jobs.length === 1) return rpRow({ job: jobs[0], date });
+    let sent = jobs.filter((j) => rpFor(j, date)), late = (/* @__PURE__ */ new Date()).getHours() >= 14, all = sent.length === jobs.length, names = jobs.map((j) => jobById(j)?.name || j).join(", ");
+    return `<button class="rpr${all ? " sent" : late ? " due" : ""}" data-rpnew="${jobs[0]}|${date}">${CLIP}<span><b>${all ? "Reports sent" : late ? "Send today's report" : "Daily report"} \xB7 ${jobs.length} jobs</b><small>${all ? esc(names) : sent.length ? `${sent.length} of ${jobs.length} sent \xB7 ${esc(names)}` : esc(names)}</small></span><em>${all ? "Edit" : late ? "Start" : "Open"}</em></button>`;
+  }
   function rpRow(r) {
     let sent = rpFor(r.job, r.date), late = (/* @__PURE__ */ new Date()).getHours() >= 14;
     return sent ? `<button class="rpr sent" data-rpview="${r.job}|${r.date}">${CLIP}<span><b>Report sent</b><small>${esc(first(sent.by))} \xB7 ${new Date(sent.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</small></span><em>View</em></button>` : `<button class="rpr${late ? " due" : ""}" data-rpnew="${r.job}|${r.date}">${CLIP}<span><b>${late ? "Send today's report" : "Daily report"}</b><small>${late ? "Before you leave the site" : "Fill it out when you wrap up"}</small></span><em>${late ? "Start" : "Open"}</em></button>`;
   }
-  function rpNew(job, date) {
-    let r = rowsOn(date).find((x2) => x2.job === job) || { crew: [S.me] }, x = rpFor(job, date), j = jobById(job) || { scope: [] };
-    S.rp = { job, date, edit: !!x, crew: x ? [...x.crew] : [...r.crew], scope: {}, issues: x ? [...x.issues] : [], issueNote: x?.issueNote || "", notes: x?.notes || "", need: x?.need || "", busy: !1, err: "" };
+  function rpState(job, date) {
+    let r = rowsOn(date).find((x2) => x2.job === job), x = rpFor(job, date), j = jobById(job) || { scope: [] }, signed = hoursAll().filter((e) => e.job === job && e.date === date).map((e) => e.who), st = { job, date, edit: !!x, crew: x ? [...x.crew] : [.../* @__PURE__ */ new Set([...r?.crew || [], ...signed, S.me])], scope: {}, issues: x ? [...x.issues] : [], issueNote: x?.issueNote || "", notes: x?.notes || "", need: x?.need || "", busy: !1, err: "" };
     for (let p of x?.progress || []) {
       let i = (j.scope || []).findIndex((s) => (s.scope || s.product) === p.scope && (!p.area || s.area === p.area));
-      i >= 0 && (S.rp.scope[i] = p.status);
+      i >= 0 && (st.scope[i] = p.status);
     }
-    drawRp();
+    return st;
   }
+  function rpNew(job, date) {
+    let mine = myJobsOn(date), jobs = mine.includes(job) ? mine : [job];
+    S.rpd = { date, jobs, by: Object.fromEntries(jobs.map((j) => [j, rpState(j, date)])), cur: job }, S.rp = S.rpd.by[job], drawRp();
+  }
+  var rpFilled = (st) => !!(st.notes.trim() || Object.keys(st.scope).length);
   function drawRp() {
     let v = S.rp, j = jobById(v.job) || { scope: [] }, w = wxFor(j, v.date), crew = S.data?.crew || [], lines = (j.scope || []).map((s, i) => ({ ...s, i })), areas = [];
     for (let s of lines) {
@@ -241,7 +330,11 @@
     }
     let st = (i, val, l) => `<button data-rpst="${i}|${val}" aria-pressed="${(v.scope[i] || "") === val}">${l}</button>`;
     showSheet(`<div class="ov" data-act="rpclose"><div class="sheet ed rp" role="dialog" aria-modal="true" aria-labelledby="rpH">
-    <div class="sh"><h2 id="rpH">${v.edit ? "Edit daily report" : "Daily report"}</h2><button class="done" data-act="rpclose">Cancel</button></div>
+    <div class="sh"><h2 id="rpH">${v.edit && S.rpd.jobs.length < 2 ? "Edit daily report" : "Daily report"}</h2><button class="done" data-act="rpclose">Cancel</button></div>
+    ${S.rpd.jobs.length > 1 ? `<p class="hint rph">You were on ${S.rpd.jobs.length} jobs ${v.date === today() ? "today" : "that day"}. Fill in each one. Send covers all of them.</p><div class="rptabs" role="tablist">${S.rpd.jobs.map((id) => {
+      let st2 = S.rpd.by[id];
+      return `<button role="tab" data-rptab="${id}" aria-selected="${id === v.job}">${jdot(id)}<span>${esc(jobById(id)?.name || id)}</span>${rpFilled(st2) ? '<i class="rpok">\u2713</i>' : ""}</button>`;
+    }).join("")}</div>` : ""}
     <div class="rpj">${jdot(j.id)}<span><b>${esc(j.name || v.job)}</b><small>${fmtDay(v.date, { weekday: "long", month: "short", day: "numeric" })}${w ? ` \xB7 ${w.hi}\xB0/${w.lo}\xB0 \xB7 ${w.pop}% rain` : ""}</small></span></div>
     <div class="fl">Crew on site<div class="pick">${crew.map((c) => `<button data-rpcrew="${esc(c.name)}" aria-pressed="${v.crew.includes(c.name)}">${esc(first(c.name))}</button>`).join("")}</div></div>
     ${areas.length ? `<div class="fl">Where you're at<div class="rps">${areas.map((g) => `<div class="rpa">${esc(g.area)}</div>${g.items.map((s) => `<div class="rpl"><span>${esc(s.scope || s.product)}${s.scope && s.product ? `<small>${esc(String(s.product).replace(/\s*\(.*?\)\s*/g, " ").trim())}</small>` : ""}</span><span class="seg3">${st(s.i, "", "Not yet")}${st(s.i, "prog", "Started")}${st(s.i, "done", "Done")}</span></div>`).join("")}`).join("")}</div></div>` : ""}
@@ -250,45 +343,50 @@
     ${v.issues.length ? `<label class="fl">What happened<textarea data-rpf="issueNote" rows="2" placeholder="${v.issues.some((x) => x.startsWith("Injury")) ? "Who, what happened, and if anyone needs to follow up" : "How long, and what it held up"}">${esc(v.issueNote)}</textarea></label>` : ""}
     <label class="fl">Need for tomorrow<textarea data-rpf="need" rows="2" placeholder="Materials, tools, a lift, more hands">${esc(v.need)}</textarea></label>
     ${v.err ? `<p class="ferr" role="alert">${esc(v.err)}</p>` : ""}
-    <div class="btns one"><button class="btn go" data-act="rpsend"${v.busy ? " disabled" : ""}>${v.busy ? "Sending\u2026" : v.edit ? "Save changes" : "Send report"}</button></div>
+    <div class="btns one"><button class="btn go" data-act="rpsend"${v.busy ? " disabled" : ""}>${v.busy ? "Sending\u2026" : S.rpd.jobs.length > 1 ? `Send ${S.rpd.jobs.length} reports` : v.edit ? "Save changes" : "Send report"}</button></div>
     <p class="empty" style="margin:2px 0 0;font-size:13px;text-align:center">Shows on the job page for Riley, Paul and the crew.</p>
   </div></div>`);
   }
   async function rpSend() {
+    let D = S.rpd;
+    for (let id of D.jobs) {
+      let st = D.by[id], nm = D.jobs.length > 1 ? ` for ${jobById(id)?.name || id}` : "", err = rpFilled(st) ? st.crew.length ? "" : `Tick who was on site${nm}.` : `Mark where you're at or write what got done${nm}.`;
+      if (err)
+        return S.rp = st, D.cur = id, st.err = err, drawRp();
+    }
     let v = S.rp;
-    if (!v.notes.trim() && !Object.keys(v.scope).length)
-      return v.err = "Mark where you're at or write what got done.", drawRp();
-    if (!v.crew.length)
-      return v.err = "Tick who was on site.", drawRp();
     v.busy = !0, v.err = "", drawRp();
-    let j = jobById(v.job) || { scope: [] }, rep = {
-      job: v.job,
-      date: v.date,
-      by: S.me,
-      at: (/* @__PURE__ */ new Date()).toISOString(),
-      crew: v.crew,
-      notes: v.notes.trim(),
-      need: v.need.trim(),
-      issues: v.issues,
-      issueNote: v.issueNote.trim(),
-      progress: Object.entries(v.scope).filter(([, s]) => s).map(([i, s]) => ({ area: j.scope[i]?.area || "", scope: j.scope[i]?.scope || j.scope[i]?.product, status: s }))
-    }, was = rpFor(v.job, v.date);
-    was && (rep.by = was.by);
+    let done = [];
     try {
-      if (DEMO) S.data.reports = [...(S.data.reports || []).filter((x) => !(x.job === v.job && x.date === v.date)), rep];
-      else {
-        let res = await fetch(DATA_URL, { method: "POST", body: JSON.stringify({ u: S.key, action: "report", item: rep }) }).then((r) => r.json());
-        if (!res.ok) throw new Error(res.error || "Could not send.");
+      for (let id of D.jobs) {
+        let st = D.by[id], j = jobById(id) || { scope: [] }, rep = {
+          job: id,
+          date: st.date,
+          by: S.me,
+          at: (/* @__PURE__ */ new Date()).toISOString(),
+          crew: st.crew,
+          notes: st.notes.trim(),
+          need: st.need.trim(),
+          issues: st.issues,
+          issueNote: st.issueNote.trim(),
+          progress: Object.entries(st.scope).filter(([, s]) => s).map(([i, s]) => ({ area: j.scope[i]?.area || "", scope: j.scope[i]?.scope || j.scope[i]?.product, status: s }))
+        }, was = rpFor(id, st.date);
+        if (was && (rep.by = was.by), DEMO) S.data.reports = [...(S.data.reports || []).filter((x) => !(x.job === id && x.date === st.date)), rep];
+        else {
+          let res = await fetch(DATA_URL, { method: "POST", body: JSON.stringify({ u: S.key, action: "report", item: rep }) }).then((r) => r.json());
+          if (!res.ok) throw new Error((D.jobs.length > 1 ? (jobById(id)?.name || id) + ": " : "") + (res.error || "Could not send."));
+        }
+        done.push(id);
       }
-      let edit = v.edit;
-      S.rp = null, closeSheet(), DEMO ? render() : await load(), toast(edit ? "Report updated." : "Report sent. Thanks.");
+      let edit = D.jobs.every((id) => D.by[id].edit), n = D.jobs.length;
+      S.rp = null, S.rpd = null, closeSheet(), DEMO ? render() : await load(), toast(edit ? n > 1 ? "Reports updated." : "Report updated." : n > 1 ? `${n} reports sent. Thanks.` : "Report sent. Thanks.");
     } catch (e) {
-      v.busy = !1, v.err = S.offline || !navigator.onLine ? "No signal. Nothing was sent. Try again when you have service, your answers are still here." : e.message, drawRp();
+      D.jobs = D.jobs.filter((id) => !done.includes(id)), D.jobs.includes(D.cur) || (D.cur = D.jobs[0], S.rp = D.by[D.cur]), S.rp.busy = !1, v.busy = !1, S.rp.err = (S.offline || !navigator.onLine ? "No signal. Nothing was sent. Try again when you have service, your answers are still here." : e.message) + (done.length ? ` (${done.length} sent already)` : ""), drawRp();
     }
   }
   function rpView(job, date) {
     let x = rpFor(job, date), j = jobById(job) || {};
-    x && showSheet(`<div class="ov" data-act="close"><div class="sheet ed rp" role="dialog" aria-modal="true" aria-labelledby="rvH">
+    x && showSheet(`<div class="ov" data-act="close"><div class="sheet pg ed rp" role="dialog" aria-modal="true" aria-labelledby="rvH">
     <div class="sh"><h2 id="rvH">Daily report</h2><button class="done" data-act="close">Done</button></div>
     ${rpBody(x, j)}
     ${x.by === S.me || canEdit() ? `<div class="btns one"><button class="btn" data-rpnew="${x.job}|${x.date}">${PENCIL}Edit report</button></div>` : ""}
@@ -305,12 +403,73 @@
       ${x.need ? `<div class="rvk">Need tomorrow</div><div class="rvt">${esc(x.need)}</div>` : ""}
     </div>`;
   }
+  var rpItem = (x) => `<button class="rpi" data-rpview="${x.job}|${x.date}" data-rpback="1"><span class="d">${fmtDay(x.date, { weekday: "short", month: "short", day: "numeric" })}<small>${esc(first(x.by))}</small></span>
+    <span class="s">${esc(x.notes || (x.progress || []).map((p) => p.scope).join(", "))}</span>${x.issues?.length ? `<span class="tag tbd">${esc(x.issues[0])}${x.issues.length > 1 ? " +" + (x.issues.length - 1) : ""}</span>` : ""}</button>`;
+  function rpGroups() {
+    var _a;
+    let by = {};
+    for (let x of S.data?.reports || []) (by[_a = x.job] || (by[_a] = [])).push(x);
+    return Object.entries(by).map(([job, l]) => [job, l.sort((a, b) => b.date.localeCompare(a.date))]).sort((a, b) => b[1][0].date.localeCompare(a[1][0].date));
+  }
+  function rpAllBtn() {
+    let g = rpGroups(), n = g.reduce((t, x) => t + x[1].length, 0);
+    return `<button class="rbtn rpab" data-act="rpall">${CLIP}<span><b>Daily reports</b><small>${n ? `${n} report${n > 1 ? "s" : ""} on ${g.length} job${g.length > 1 ? "s" : ""} \xB7 latest ${fmtDay(g[0][1][0].date, { weekday: "short", month: "short", day: "numeric" })}` : "No reports yet"}</small></span></button>`;
+  }
+  function reportsAll() {
+    S.rpBack = !1;
+    let g = rpGroups();
+    showSheet(`<div class="ov" data-act="close"><div class="sheet pg ed rpall" role="dialog" aria-modal="true" aria-labelledby="raH">
+    <div class="sh"><h2 id="raH">Daily reports</h2><button class="done" data-act="close">Done</button></div>
+    ${g.length ? g.map(([job, l], i) => {
+      let j = jobById(job) || {};
+      return `<details class="rpg"${(S.rpOpen ? S.rpOpen === job : i === 0) ? " open" : ""} data-rpg="${esc(job)}"><summary>${jdot(job)}<span class="rgn"><b>${esc(j.name || job)}</b><small>${l.length} report${l.length > 1 ? "s" : ""} \xB7 latest ${fmtDay(l[0].date, { weekday: "short", month: "short", day: "numeric" })}</small></span><i class="rgc" aria-hidden="true">${RIGHT}</i></summary>
+        <div class="card rpls">${l.map(rpItem).join("")}</div></details>`;
+    }).join("") : '<p class="empty">No daily reports yet. Crew send one from Today after they leave a job.</p>'}
+  </div></div>`);
+  }
   function rpSection(j) {
     let list = (S.data?.reports || []).filter((x) => x.job === j.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
     return list.length ? `<div class="sec">Daily reports</div><div class="card rpls">${list.map((x) => `<button class="rpi" data-rpview="${x.job}|${x.date}"><span class="d">${fmtDay(x.date, { weekday: "short", month: "short", day: "numeric" })}<small>${esc(first(x.by))}</small></span>
     <span class="s">${esc(x.notes || (x.progress || []).map((p) => p.scope).join(", "))}</span>${x.issues?.length ? `<span class="tag tbd">${esc(x.issues[0])}${x.issues.length > 1 ? " +" + (x.issues.length - 1) : ""}</span>` : ""}</button>`).join("")}</div>` : "";
   }
-  var CLOCK = I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 18), RULES0 = { ot: !0, lunch: 30, lunchOver: 5, close: "19:00", burden: 0, shopSubs: ["Shop work", "Office work", "Social media"], ptoCarry: 40 }, rules = () => ({ ...RULES0, ...S.data?.laborRules || {} }), hoursAll = () => canEdit() ? S.data?.hours || [] : S.data?.myHours || [], mins = (t) => {
+  var CLOCK = I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 18), CLOUD_OFF = I('<path d="M2 2l20 20M5.8 8.2A5 5 0 0 0 6.5 18H17M21.5 15.4A4 4 0 0 0 18 10h-.6A7 7 0 0 0 9.6 5.4"/>', 15), BELL = I('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>', 18), VAPID = () => S.data?.pushPub || "", pushOK = () => !APP && !!VAPID() && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window, pushOnNow = () => !!store.get("push") && pushOK() && Notification.permission === "granted", pushAsk = () => !APP && !desk() && !DEMO && !!VAPID() && (isIOS || ANDROID) && !pushOnNow(), b64u = (s) => {
+    let b = atob((s + "=".repeat((4 - s.length % 4) % 4)).replace(/-/g, "+").replace(/_/g, "/"));
+    return Uint8Array.from(b, (c) => c.charCodeAt(0));
+  };
+  async function pushSet(on) {
+    if (!S.pushBusy) {
+      S.pushBusy = !0, $(".sheet") && settings();
+      try {
+        let reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+        if (on) {
+          if (await Notification.requestPermission() !== "granted") throw new Error(isIOS ? "Notifications are off for MPNW Crew. Turn them on in iPhone Settings, Notifications, MPNW Crew." : "Notifications are blocked for the hub. Allow them in your browser settings.");
+          sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: !0, applicationServerKey: b64u(VAPID()) });
+        }
+        if (sub) {
+          let res = await fetch(DATA_URL, { method: "POST", body: JSON.stringify({ u: S.key, action: "push", op: on ? "on" : "off", sub: sub.toJSON(), device: isIOS ? "iPhone" : ANDROID ? "Android" : "Computer" }) }).then((r) => r.json());
+          if (!res.ok) throw new Error(res.error || "Could not save. Try again.");
+          on || await sub.unsubscribe().catch(() => {
+          });
+        }
+        store.set("push", on ? sub.endpoint : null), buzz(), toast(on ? "Reminder on. If you're still signed in at 5 PM, you'll get a nudge." : "Reminder off.");
+      } catch (e) {
+        toast(e.message || "Could not turn on the reminder.");
+      }
+      S.pushBusy = !1, $(".sheet") ? settings() : render();
+    }
+  }
+  function pushCard() {
+    return pushAsk() ? `<button class="rbtn" data-act="pushask">${BELL}<span><b>Sign-out reminder</b><small>Get a nudge at 5 PM if you're still signed in.</small></span></button>` : "";
+  }
+  function pushSection() {
+    if (APP || DEMO || !VAPID()) return "";
+    let head = '<div class="sec">Sign-out reminder</div>';
+    if (!(pushOK() && (!isIOS || installed()))) return isIOS ? head + `<p class="empty" style="margin:0 0 4px;font-size:14px">Get a nudge at 5 PM if you're still signed in. On iPhone this works once the hub is on your home screen: follow the steps below, open MPNW Crew from the new icon, then turn it on here.</p>` : "";
+    let on = pushOnNow(), blocked = Notification.permission === "denied";
+    return head + `<p class="empty" style="margin:0 0 4px;font-size:14px">${on ? "On. If you're still signed in at 5 PM, this phone gets a nudge." : blocked ? isIOS ? "Notifications are off for MPNW Crew. Turn them on in iPhone Settings, Notifications, MPNW Crew, then come back here." : "Notifications are blocked for the hub in this browser. Allow them, then come back here." : "Get a nudge at 5 PM if you're still signed in. Nothing comes if you've already signed out."}</p>
+    <button class="btn${on ? "" : " go"}" data-act="${on ? "pushoff" : "pushon"}"${S.pushBusy ? " disabled" : ""}>${S.pushBusy ? "One moment\u2026" : on ? "Turn off" : "Turn on the reminder"}</button>`;
+  }
+  var RULES0 = { ot: !0, lunch: 30, lunchOver: 5, close: "19:00", burden: 0, shopSubs: ["Shop work", "Office work", "Social media"], ptoCarry: 40 }, rules = () => ({ ...RULES0, ...S.data?.laborRules || {} }), hoursAll = () => canEdit() ? S.data?.hours || [] : S.data?.myHours || [], mins = (t) => {
     let [h, m] = String(t || "").split(":").map(Number);
     return (h || 0) * 60 + (m || 0);
   }, nowHM = () => {
@@ -354,18 +513,18 @@
     return (m >= 60 ? Math.floor(m / 60) + "h " : "") + m % 60 + "m";
   };
   function clockRow(r) {
-    let first2 = mineOn(today()).find((x) => x.job);
-    if (r && first2 && first2.job !== r.job) return "";
+    let lead = S.leadJob || mineOn(today()).find((x) => x.job)?.job;
+    if (r && lead && lead !== r.job) return "";
     let def = r?.job || "", all = hoursAll().filter((e) => e.who === S.me && e.date === today()), open2 = all.find((e) => !e.out), done = all.filter((e) => e.out), capOn = !rules().ot, wkH = capOn ? weekSoFar(S.me) : 0, full = capOn && !open2 && wkH >= 39.99;
     if (open2) {
       let here = !def || open2.job === def, cap = capOn && capAt(open2), past = cap && nowHM() >= cap, capw = cap && mins(cap) - mins(nowHM()) <= 240 ? `<p class="capw">${WARN}<span>${past ? `<b>You've reached 40 hrs this week.</b> Overtime is off. You're signed out at ${time12(cap)}.` : `Overtime is off. At 40 hrs this week you'll be signed out automatically, at <b>${time12(cap)}</b>.`}</span></p>` : "";
       return `<div class="clk on"><i class="cdot" aria-hidden="true"></i><span><b>On the clock${here && !open2.sub ? "" : " at " + esc(here ? open2.sub : lineName(open2))}</b><small>Since ${time12(open2.in)} \xB7 <span data-tick="${open2.in}">${dur(spanM(open2))}</span></small></span>
-      ${capw}${all.length > 1 ? dayRecap(all) : ""}<span class="cbtns"><button class="cbtn ghost" data-act="cswitch">Switch job</button><button class="cbtn${S.outArm ? " arm" : ""}" data-clock="out|${open2.job}">${S.outArm ? "Tap to confirm" : "Sign out"}</button></span></div>`;
+      ${capw}${qTag()}${all.length > 1 ? dayRecap(all) : ""}<span class="cbtns"><button class="cbtn ghost" data-act="cswitch">Switch job</button><button class="cbtn${S.outArm ? " arm" : ""}" data-clock="out|${open2.job}">${S.outArm ? "Tap to confirm" : "Sign out"}</button></span></div>`;
     }
     if (done.length) {
       let h = done.reduce((t, e) => t + worked(e), 0), l = done.reduce((t, e) => t + (+e.lunch || 0), 0);
-      return `<div class="clk done">${CLOCK}<span><b>Signed out \xB7 ${hrsL(h)}</b><small>${time12(done[0].in)} \u2013 ${time12(done[done.length - 1].out)}${l ? ` \xB7 ${l} min unpaid lunch` : ""}</small></span>
-      ${full ? "" : `<button class="cbtn ghost" data-csign="${esc(def)}">Sign in again</button>`}${full ? capFull() : ""}${dayRecap(done)}</div>`;
+      return `<div class="clk done">${CLOCK}<span><b>Signed out \xB7 ${hrsL(h)}</b><small>${time12(done[0].in)} \u2013 ${time12(done[done.length - 1].out)}${l ? ` \xB7 ${l}m lunch` : ""}</small></span>
+      ${full ? "" : `<button class="cbtn ghost" data-csign="${esc(def)}">Sign in again</button>`}${full ? capFull() : ""}${qTag()}${dayRecap(done)}</div>`;
     }
     return full ? `<div class="clk cap">${WARN}<span><b>40 hrs reached this week</b><small>Overtime is off, so you can't sign in again until Monday. Talk to the office if you need more hours.</small></span></div>` : `<button class="clk go" data-csign="${esc(def)}">${CLOCK}<span><b>Sign in</b><small>${capOn && wkH >= 32 ? `${hmLeft(40 - wkH)} left this week before 40 hrs` : def ? "Tap to start your clock" : "Pick the job you are at"}</small></span><em>${time12(nowHM())}</em></button>`;
   }
@@ -412,18 +571,72 @@
         S.outArm = null, render();
       }, 3500), buzz(), render();
     S.outArm = null, S.clockBusy = !0;
-    let body = { u: S.key, action: "clock", op, job, sub: sub || "", wt: wt || "", st: st || "", date: today(), time: at || nowHM(), at: at || "", note: note || "" };
+    let tap = nowHM(), body = { u: S.key, action: "clock", op, job, sub: sub || "", wt: wt || "", st: st || "", date: today(), time: at || tap, at: at || "", note: note || "" };
     try {
-      let res = DEMO ? previewClock(body) : await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
+      let live = !DEMO;
+      if (live && (!navigator.onLine || CQ().length)) {
+        queueClock(body, tap);
+        return;
+      }
+      let res;
+      try {
+        res = live ? await postT(body) : previewClock(body);
+      } catch (e2) {
+        if (live) {
+          queueClock(body, tap);
+          return;
+        }
+        throw e2;
+      }
       if (!res.ok) throw new Error(res.error || "Could not save.");
       DEMO || (res.today ? applyClock(res) : await load()), render(), soonLoad(2e4), buzz();
       let e = res.entry;
       S.sf = null, $("#sheet .sgn") && closeSheet(), toast(res.removed && op === "out" ? "Signed out right away, so that sign-in was removed." : e?.flag === "cap40" ? `Signed out at 40 hrs, ${time12(e.out)}. Overtime is off.` : op === "in" ? `${sw2 ? "Switched to " + lineName({ job, sub }) : "Signed in"} at ${time12(body.time)}.` : `Signed out. ${hrsL(e ? worked(e) : 0)} today${e?.lunch ? ` after a ${e.lunch} min lunch` : ""}.`);
     } catch (err) {
-      toast(navigator.onLine ? err.message : "No signal. You are not signed " + op + " yet. Try again when you have service.");
+      toast(err.message);
+    } finally {
+      S.clockBusy = !1;
     }
-    S.clockBusy = !1;
   }
+  var CQ = () => store.get("clockQ") || [], OFFLINE = new Error("offline");
+  async function postT(body, ms = 12e3) {
+    let ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+    try {
+      return await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body), signal: ac.signal }).then((r) => r.json());
+    } catch {
+      throw OFFLINE;
+    } finally {
+      clearTimeout(t);
+    }
+  }
+  function queueClock(body, tap) {
+    let res = previewClock(body);
+    if (!res.ok) return toast(res.error);
+    res.entry && (res.entry.q = 1, body.op === "in" && (res.entry.row = -Date.now())), store.set("clockQ", [...CQ(), { ...body, q: 1, tap, at: body.at || (body.op === "in" ? body.time : "") }]), store.set("data", S.data), buzz(), S.sf = null, $("#sheet .sgn") && closeSheet(), render();
+    let what = body.op === "in" ? myOpen() && myOpen() !== res.entry ? "Switched" : "Signed in" : "Signed out";
+    toast(navigator.onLine && !S.offline ? `${what} at ${time12(body.time)}. Saved on your phone, sending now.` : `No signal. ${what} at ${time12(body.time)}, saved on your phone. It sends when you have service.`), navigator.onLine && setTimeout(() => load(), 300);
+  }
+  async function flushClock() {
+    if (S.qBusy || DEMO || !CQ().length) return;
+    S.qBusy = !0;
+    let sent = 0, bad = 0, lastOp = "";
+    try {
+      for (; CQ().length; ) {
+        let it = CQ()[0], res;
+        try {
+          res = await postT(it);
+        } catch {
+          break;
+        }
+        if (!res.ok && res.busy) break;
+        res.ok || (bad++, toast(`Your ${it.op === "in" ? "sign-in" : "sign-out"} from ${time12(it.time)} didn't save: ${res.error}`)), store.set("clockQ", CQ().slice(1)), sent++, lastOp = it.op;
+      }
+    } finally {
+      S.qBusy = !1;
+    }
+    return sent && !bad && !CQ().length && toast(sent > 1 ? "Signal is back. Your saved sign-ins and sign-outs were sent." : `Signal is back. Your saved ${lastOp === "in" ? "sign-in" : "sign-out"} was sent.`), sent;
+  }
+  var qTag = () => CQ().length ? `<p class="qtag">${CLOUD_OFF}<span>Saved on your phone. It sends when you have signal.</span></p>` : "";
   function previewClock(b) {
     var _a, _b;
     let list = (_a = S.data)[_b = canEdit() ? "hours" : "myHours"] || (_a[_b] = []), r = rules(), close = (e2, t) => {
@@ -440,10 +653,25 @@
   setInterval(() => document.querySelectorAll("[data-tick]").forEach((el) => {
     el.textContent = dur(Math.max(0, mins(nowHM()) - mins(el.dataset.tick)));
   }), 2e4);
-  var C_REG = "#2f7be0", C_PW = "#22a861";
+  var C_REG = "#2f7be0", C_PW = "#22a861", lper = () => store.get("lper") === "month" ? "month" : "week";
+  function lRange() {
+    if (lper() === "week") {
+      let a2 = S.lweek || (S.lweek = mondayOf(today())), b2 = addDays(a2, 6), cur2 = a2 === mondayOf(today()), span = `${fmtDay(a2, { month: "short", day: "numeric" })} \u2013 ${fmtDay(b2, a2.slice(5, 7) === b2.slice(5, 7) ? { day: "numeric" } : { month: "short", day: "numeric" })}`;
+      return { a: a2, b: b2, cur: cur2, unit: "week", title: cur2 ? "This week" : span, sub: cur2 ? span : "Week of " + span, name: cur2 ? "this week" : "week of " + span };
+    }
+    let a = S.lmonth || (S.lmonth = today().slice(0, 8) + "01"), f = fromKey(a), b = keyOf(new Date(f.getFullYear(), f.getMonth() + 1, 0)), cur = a.slice(0, 7) === today().slice(0, 7);
+    return { a, b, cur, unit: "month", title: f.toLocaleDateString("en-US", { month: "long", year: "numeric" }), sub: cur ? "This month" : "", name: f.toLocaleDateString("en-US", { month: "long" }) };
+  }
+  var inL = (d, R2) => d >= R2.a && d <= R2.b, lperSeg = () => `<div class="seg2 lper" role="group" aria-label="Show a week or a month">${[["week", "Week"], ["month", "Month"]].map(([v, l]) => `<button data-lper="${v}" aria-pressed="${lper() === v}">${l}</button>`).join("")}</div>`, PTAB = {};
+  function ptabs(key, tabs) {
+    if (tabs = tabs.filter((t) => t && String(t[2] || "").trim()), !tabs.length) return "";
+    let cur = tabs.some((t) => t[0] === PTAB[key]) ? PTAB[key] : tabs[0][0];
+    return `<div class="ptabs" role="tablist">${tabs.map(([id, l, , n]) => `<button role="tab" data-ptab="${key}|${id}" aria-selected="${id === cur}">${l}${n ? `<span class="ptn">${n}</span>` : ""}</button>`).join("")}</div>
+  ${tabs.map(([id, , h]) => `<div class="ptp" role="tabpanel" data-ptp="${key}|${id}"${id === cur ? "" : " hidden"}>${h}</div>`).join("")}`;
+  }
   function laborScreen() {
     var _a, _b;
-    let m0 = S.lmonth || (S.lmonth = today().slice(0, 8) + "01"), mm = m0.slice(0, 7), all = S.data.hours || [], split = otSplit(all), list = all.filter((e) => e.date.startsWith(mm)), t = { Reg: { h: 0, c: 0 }, PW: { h: 0, c: 0 } }, jobs = {}, ppl = {}, ot = 0;
+    let R2 = lRange(), all = S.data.hours || [], split = otSplit(all), list = all.filter((e) => inL(e.date, R2)), t = { Reg: { h: 0, c: 0 }, PW: { h: 0, c: 0 } }, jobs = {}, ppl = {}, ot = 0;
     for (let e of list) {
       let s = split.get(e), h = worked(e), c = costOf(e, s), k = e.type === "PW" ? "PW" : "Reg";
       t[k].h += h, t[k].c += c, ot += s?.ot || 0;
@@ -452,8 +680,13 @@
       let P = ppl[_b = e.who] || (ppl[_b] = { h: 0, c: 0, ot: 0, pw: 0 });
       P.h += h, P.c += c, P.ot += s?.ot || 0, k === "PW" && (P.pw += h);
     }
-    let H = t.Reg.h + t.PW.h, Ct = t.Reg.c + t.PW.c, fix = all.filter(needsLook), live = all.filter((e) => !e.out && e.date === today()), wk0 = mondayOf(today()), near = [...new Set(all.filter((e) => e.date >= wk0).map((e) => e.who))].map((n) => [n, weekSoFar(n, all)]).filter((x) => x[1] >= 32).sort((a, b) => b[1] - a[1]), nearTxt = (h) => h >= 40 ? rules().ot ? `+${hm(h - 40)} OT` : "40 reached" : `${hm(40 - h)} left`, thisMonth = mm === today().slice(0, 7), mName = fromKey(m0).toLocaleDateString("en-US", { month: "long" }), mon0 = mondayOf(m0), weeks = [];
-    for (let w = mon0; w.slice(0, 7) <= mm; w = addDays(w, 7)) w <= today() && weeks.push(w);
+    let H = t.Reg.h + t.PW.h, Ct = t.Reg.c + t.PW.c, fix = all.filter(needsLook), live = all.filter((e) => !e.out && e.date === today()), wk0 = mondayOf(today()), near = [...new Set(all.filter((e) => e.date >= wk0).map((e) => e.who))].map((n) => [n, weekSoFar(n, all)]).filter((x) => x[1] >= 32).sort((a, b) => b[1] - a[1]), nearTxt = (h) => h >= 40 ? rules().ot ? `+${hm(h - 40)} OT` : "40 reached" : `${hm(40 - h)} left`, thisMonth = R2.cur, mName = R2.name, weeks = [];
+    if (R2.unit === "week")
+      for (let i = 5; i >= 0; i--) {
+        let w = addDays(R2.a, -7 * i);
+        w <= today() && weeks.push(w);
+      }
+    else for (let w = mondayOf(R2.a); w <= R2.b; w = addDays(w, 7)) w <= today() && weeks.push(w);
     let payList = `<div class="card">${weeks.length ? weeks.slice().reverse().map((w) => {
       let end = addDays(w, 6), ready = addDays(w, 7);
       return `<button class="lr" data-tsweek="${w}"><span class="ln">${CLIP}<span>${fmtDay(w, { month: "short", day: "numeric" })} \u2013 ${fmtDay(end, { month: "short", day: "numeric" })}<small>${ready <= today() ? "Ready " + fmtDay(ready, { weekday: "short", month: "short", day: "numeric" }) + ", 6 AM" : "This week, so far"}</small></span></span><em>${(() => {
@@ -461,32 +694,36 @@
         return pp.length && k === pp.length ? "Reviewed" : ready <= today() ? `Review ${k}/${pp.length}` : "Preview";
       })()}</em></button>`;
     }).join("") : '<div class="empty">No payroll weeks yet.</div>'}</div>`, nearSub = rules().ot ? "Overtime starts at 40" : "Overtime is off. They are signed out at 40";
-    if (desk()) return laborDesk({ m0, mm, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, ppl, near, nearTxt, nearSub });
+    if (desk()) return laborDesk({ R: R2, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, ppl, near, nearTxt, nearSub });
     let row = (attrs, icon, name, sub, h, c, col) => `<button class="lr lrw" ${attrs}><span class="ln">${icon}<span><b class="lnn">${name}</b><small>${hrsL(h)}${sub ? " \xB7 " + sub : ""}</small></span></span><span class="lc">${money0(c)}</span>${Ct ? `<i class="lsh"><i style="width:${Math.max(2, Math.round(c / Ct * 100))}%;background:${col || "var(--green2)"}"></i></i>` : ""}</button>`;
     $("#app").innerHTML = `<header class="band">${TOPO("bar")}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="lrates" aria-label="Pay rates and rules" title="Pay rates and rules">${DOLLAR}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
-    <div class="wk"><button data-act="lprev" aria-label="Previous month">${L}</button><b>${fromKey(m0).toLocaleDateString("en-US", { month: "long", year: "numeric" })}<br>${thisMonth ? '<span class="mt">Labor this month</span>' : '<button class="jt" data-act="lnow">Back to this month</button>'}</b><button data-act="lnext" aria-label="Next month"${thisMonth ? " disabled" : ""}>${R}</button></div></div></header>
-  <main class="w lab"><div class="col">
+    <div class="wk"><button data-act="lprev" aria-label="Previous ${R2.unit}">${L}</button><b>${R2.title}<br>${thisMonth ? `<span class="mt">${R2.sub}</span>` : `<button class="jt" data-act="lnow">Back to this ${R2.unit}</button>`}</b><button data-act="lnext" aria-label="Next ${R2.unit}"${thisMonth ? " disabled" : ""}>${RIGHT}</button></div></div></header>
+  <main class="w lab"><div class="col">${lperSeg()}
     <div class="card ltot"><div class="kick">Labor cost \xB7 ${mName}${thisMonth ? " so far" : ""}</div>
       <div class="ctot"><b>${money(Ct)}</b><span>${hrsL(H)}${ot ? ` \xB7 ${hrs(ot)} OT` : ""}</span></div>
       ${H ? `<div class="cbar"><i style="flex:${t.Reg.c || 1e-3};background:${C_REG}"></i><i style="flex:${t.PW.c || 1e-3};background:${C_PW}"></i></div>` : ""}
       <div class="lsp"><div><i style="background:${C_REG}"></i><span>Regular</span><b>${money0(t.Reg.c)}</b><small>${hrsL(t.Reg.h)}</small></div><div><i style="background:${C_PW}"></i><span>Prevailing wage</span><b>${money0(t.PW.c)}</b><small>${hrsL(t.PW.h)}</small></div></div>
       ${rules().burden ? `<p class="lnote">Includes a ${rules().burden}% markup for payroll taxes and insurance.</p>` : ""}</div>
-    ${nlLabor()}
+    ${(() => {
+      let todoN = notListed().length + fix.length + (near.length ? 1 : 0), ptoN = ptoGroups(ptoPending()).length, todo = `    ${nlLabor()}
     ${fix.length ? `<div class="sec">Needs a look</div><div class="card lfix">${fix.map((e) => `<button class="lr warn" data-tsfix="${esc(e.who)}|${e.date}"><span class="ln">${WARN}<span>${esc(first(e.who))} \xB7 ${fmtDay(e.date, { weekday: "short", month: "short", day: "numeric" })}<small>${e.flag === "auto" ? `Forgot to sign out. Closed at ${time12(e.out)}.` : "Still signed in from an earlier day."} ${esc(jobById(e.job)?.name || e.job)}</small></span></span><em>Fix</em></button>`).join("")}</div>` : ""}
     ${near.length ? `<div class="sec">Close to 40 hrs this week${rules().ot ? "" : " \xB7 overtime off"}</div><div class="card lnear">${near.map(([n, h]) => `<button class="lr${h >= 40 ? " warn" : ""}" data-tsfix="${esc(n)}|${today()}"><span class="ln"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(first(n))}<small>${hm(h)} this week${h >= 40 && !rules().ot ? " \xB7 signed out at 40" : ""}</small></span></span><em>${nearTxt(h)}</em></button>`).join("")}</div>` : ""}
-    ${thisMonth && live.length ? `<div class="sec">On the clock now</div><div class="card">${live.map((e) => `<button class="lr" data-tsfix="${esc(e.who)}|${e.date}"><span class="ln"><i class="av" style="background:${avColor(e.who)}">${esc(e.who[0])}</i><span>${esc(first(e.who))}<small>${jdot(e.job)}${esc(jobById(e.job)?.name || e.job)} \xB7 since ${time12(e.in)}</small></span></span><span class="lh live"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span></button>`).join("")}</div>` : ""}
-    <button class="btn lrb tsb" data-act="tsopen">${PENCIL}Edit timesheets</button>
-    ${ptoLabor()}
-    <div class="sec">Payroll reports</div>${payList}
-    <button class="btn lrb" data-act="lrates">${DOLLAR}Pay rates and rules</button></div><div class="col">
-    <div class="sec">By job</div><div class="card">${Object.keys(jobs).length ? Object.entries(jobs).sort((a, b) => b[1].c - a[1].c).map(([id, v]) => {
-      let j = jobById(id);
-      return row(`data-lsheet="job|${id}"`, jdot(id).replace('class="sw"', 'class="sw big"'), esc(j?.name || id), j?.pw ? `<span class="pwt">PW ${usd(j.pw.rate)}/hr</span>` : id === "NEW" ? "Needs matching" : j?.nonjob ? "Not a job" : "Regular", v.h, v.c, jobColor(id));
-    }).join("") : '<div class="empty">No hours yet this month.</div>'}</div>
-    <div class="sec">By person</div><div class="card">${Object.keys(ppl).length ? Object.entries(ppl).sort((a, b) => b[1].h - a[1].h).map(([n, v]) => row(`data-tsp="${esc(n)}"`, `<i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>`, esc(n), [(S.data.pay || {})[n] ? usd(S.data.pay[n]) + "/hr" : "No pay rate yet", v.ot ? `<span class="ott">${hrs(v.ot)} OT</span>` : v.pw && hrs(v.pw) + " PW"].filter(Boolean).join(" \xB7 "), v.h, v.c, avColor(n))).join("") : '<div class="empty">No hours yet this month.</div>'}</div>
+    ${thisMonth && live.length ? `<div class="sec">On the clock now</div><div class="card">${live.map((e) => `<button class="lr" data-tsfix="${esc(e.who)}|${e.date}"><span class="ln"><i class="av" style="background:${avColor(e.who)}">${esc(e.who[0])}</i><span>${esc(first(e.who))}<small>${jdot(e.job)}${esc(jobById(e.job)?.name || e.job)} \xB7 since ${time12(e.in)}</small></span></span><span class="lh live"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span></button>`).join("")}</div>` : ""}`;
+      return ptabs("ov", [
+        ["todo", "To do", todo.trim() || '<div class="card calm"><div class="empty" style="margin:0">Nothing needs you right now.</div></div>', todoN],
+        ["jobs", "Jobs", `<div class="card">${Object.keys(jobs).length ? Object.entries(jobs).sort((a, b) => b[1].c - a[1].c).map(([id, v]) => {
+          let j = jobById(id);
+          return row(`data-lsheet="job|${id}"`, jdot(id).replace('class="sw"', 'class="sw big"'), esc(j?.name || id), j?.pw ? `<span class="pwt">PW ${usd(j.pw.rate)}/hr</span>` : id === "NEW" ? "Needs matching" : j?.nonjob ? "Not a job" : "Regular", v.h, v.c, jobColor(id));
+        }).join("") : `<div class="empty">No hours yet this ${R2.unit}.</div>`}</div>`],
+        ["people", "People", `<div class="card">${Object.keys(ppl).length ? Object.entries(ppl).sort((a, b) => b[1].h - a[1].h).map(([n, v]) => row(`data-tsp="${esc(n)}"`, `<i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>`, esc(n), [(S.data.pay || {})[n] ? usd(S.data.pay[n]) + "/hr" : "No pay rate yet", v.ot ? `<span class="ott">${hrs(v.ot)} OT</span>` : v.pw && hrs(v.pw) + " PW"].filter(Boolean).join(" \xB7 "), v.h, v.c, avColor(n))).join("") : `<div class="empty">No hours yet this ${R2.unit}.</div>`}</div>
+    ${ptoLabor()}`, ptoN],
+        ["pay", "Payroll", `<button class="btn lrb tsb" data-act="tsopen">${PENCIL}Edit timesheets</button><div class="sec">Payroll reports</div>${payList}<button class="btn lrb" data-act="lrates">${DOLLAR}Pay rates and rules</button>`],
+        ["veh", "Vehicles", vehLabor() || '<div class="card"><div class="empty">No vehicles yet.</div></div>']
+      ]);
+    })()}
   </div></main>`;
   }
-  function laborDesk({ m0, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, ppl, near, nearTxt, nearSub }) {
+  function laborDesk({ R: R2, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, ppl, near, nearTxt, nearSub }) {
     let pct = (a, b) => b ? Math.round(a / b * 100) : 0, pay = S.data.pay || {}, kpi = (l, v, sub, c) => `<div class="dk"><span>${c ? `<i style="background:${c}"></i>` : ""}${l}</span><b>${v}</b><small>${sub}</small></div>`, jobRows = Object.entries(jobs).sort((a, b) => b[1].c - a[1].c).map(([id, v]) => {
       let j = jobById(id);
       return `<tr data-lsheet="job|${esc(id)}"><td><span class="dj">${jdot(id)}<b>${esc(j?.name || id)}</b><small>${id === "NEW" ? "Needs matching" : j?.nonjob ? "Not a job" : esc(id)}</small></span></td><td>${j?.pw ? `<span class="pill pwp">PW ${usd(j.pw.rate)}</span>` : '<span class="dmute">Regular</span>'}</td><td class="n">${hrs(v.h)}</td><td class="n"><b>${money0(v.c)}</b></td><td class="n dbar"><i style="width:${pct(v.c, Ct)}%;background:${jobColor(id)}"></i></td></tr>`;
@@ -498,9 +735,9 @@
       })()}</span></td></tr>`;
     }).join("");
     $("#app").innerHTML = `<header class="band dlh">${TOPO("lab")}<div class="w"><div class="dtool">
-      <div class="dmn"><button class="icb" data-act="lprev" aria-label="Previous month">${L}</button><button class="icb" data-act="lnext" aria-label="Next month"${thisMonth ? " disabled" : ""}>${R}</button>
-        <h1>${fromKey(m0).toLocaleDateString("en-US", { month: "long", year: "numeric" })}</h1>${thisMonth ? '<span class="mt">Labor this month</span>' : '<button class="jt" data-act="lnow">Back to this month</button>'}</div>
-      <div class="dact"><button class="dbtn" data-act="lrates">${DOLLAR}Pay rates</button><button class="dbtn" data-act="hadd">${PLUS}Add hours</button><button class="dbtn pri" data-act="tsopen">${PENCIL}Timesheets</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></div></div></div></header>
+      <div class="dmn"><button class="icb" data-act="lprev" aria-label="Previous ${R2.unit}">${L}</button><button class="icb" data-act="lnext" aria-label="Next ${R2.unit}"${thisMonth ? " disabled" : ""}>${RIGHT}</button>
+        <h1>${R2.title}</h1>${thisMonth ? `<span class="mt">${R2.sub}</span>` : `<button class="jt" data-act="lnow">Back to this ${R2.unit}</button>`}</div>
+      <div class="dact">${lperSeg()}<button class="dbtn" data-act="rpall">${CLIP}Reports</button><button class="dbtn" data-act="lrates">${DOLLAR}Pay rates</button><button class="dbtn" data-act="hadd">${PLUS}Add hours</button><button class="dbtn pri" data-act="tsopen">${PENCIL}Timesheets</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></div></div></div></header>
   <main class="w dlab">
     <section class="dkpi"><div class="dk big"><span>Labor cost \xB7 ${mName}${thisMonth ? " so far" : ""}</span><b>${money(Ct)}</b>${H ? `<div class="cbar"><i style="flex:${t.Reg.c || 1e-3};background:${C_REG}"></i><i style="flex:${t.PW.c || 1e-3};background:${C_PW}"></i></div>` : ""}</div>
       ${kpi("Regular", money0(t.Reg.c), hrsL(t.Reg.h), C_REG)}${kpi("Prevailing wage", money0(t.PW.c), hrsL(t.PW.h), C_PW)}${kpi("Hours", hrs(H), Object.keys(ppl).length + " people")}${kpi("Overtime", hrs(ot), ot ? "over 40 hrs a week" : "none yet")}</section>
@@ -510,18 +747,19 @@
       ${near.length ? `<section class="dpan dnear"><h2>Close to 40 hrs <span>${near.length}</span></h2><p class="dsub">${nearSub}.</p>${near.map(([n, h]) => `<button class="drow" data-tsfix="${esc(n)}|${today()}"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><b>${esc(first(n))}</b><span>${hm(h)} this week</span><em class="${h >= 40 ? "over" : ""}">${nearTxt(h)}</em></button>`).join("")}</section>` : ""}
       <section class="dpan"><h2>On the clock now <span>${thisMonth ? live.length : 0}</span></h2>${thisMonth && live.length ? live.map((e) => `<button class="drow" data-tsfix="${esc(e.who)}|${e.date}"><i class="av" style="background:${avColor(e.who)}">${esc(e.who[0])}</i><b>${esc(first(e.who))}</b><span>${jdot(e.job)}${esc(jobById(e.job)?.name || e.job)}</span><em class="live"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></em></button>`).join("") : '<p class="dempty">Nobody is signed in right now.</p>'}</section>
       ${ptoLabor(!0)}
+      ${vehLabor(!0)}
       <section class="dpan"><h2>Payroll reports</h2>${weeksRows ? `<table class="dtab"><tbody>${weeksRows}</tbody></table>` : '<p class="dempty">No payroll weeks yet.</p>'}</section>
     </div><div class="dcol wide">
-      <section class="dpan"><h2>By job</h2>${jobRows ? `<table class="dtab"><thead><tr><th>Job</th><th>Pay</th><th class="n">Hours</th><th class="n">Cost</th><th class="n">Share</th></tr></thead><tbody>${jobRows}</tbody></table>` : '<p class="dempty">No hours yet this month.</p>'}</section>
-      <section class="dpan"><h2>By person</h2>${pplRows ? `<table class="dtab"><thead><tr><th>Person</th><th class="n">Rate</th><th class="n">Hours</th><th class="n">PW hrs</th><th class="n">OT</th><th class="n">Cost</th></tr></thead><tbody>${pplRows}</tbody></table>` : '<p class="dempty">No hours yet this month.</p>'}</section>
+      <section class="dpan"><h2>By job</h2>${jobRows ? `<table class="dtab"><thead><tr><th>Job</th><th>Pay</th><th class="n">Hours</th><th class="n">Cost</th><th class="n">Share</th></tr></thead><tbody>${jobRows}</tbody></table>` : `<p class="dempty">No hours yet this ${R2.unit}.</p>`}</section>
+      <section class="dpan"><h2>By person</h2>${pplRows ? `<table class="dtab"><thead><tr><th>Person</th><th class="n">Rate</th><th class="n">Hours</th><th class="n">PW hrs</th><th class="n">OT</th><th class="n">Cost</th></tr></thead><tbody>${pplRows}</tbody></table>` : `<p class="dempty">No hours yet this ${R2.unit}.</p>`}</section>
     </div></div></main>`;
   }
   function laborList(kind, key) {
     S.lsheet = kind + "|" + key;
-    let mm = S.lmonth.slice(0, 7), split = otSplit(S.data.hours || []), list = (S.data.hours || []).filter((e) => e.date.startsWith(mm) && e[kind] === key).sort((a, b) => b.date.localeCompare(a.date) || mins(b.in) - mins(a.in)), title = kind === "job" && jobById(key)?.name || key, tot = list.reduce((t, e) => t + worked(e), 0), cost = list.reduce((t, e) => t + costOf(e, split.get(e)), 0);
-    showSheet(`<div class="ov" data-act="lclose"><div class="sheet ed lpop" role="dialog" aria-modal="true" aria-labelledby="lH">
+    let R2 = lRange(), split = otSplit(S.data.hours || []), list = (S.data.hours || []).filter((e) => inL(e.date, R2) && e[kind] === key).sort((a, b) => b.date.localeCompare(a.date) || mins(b.in) - mins(a.in)), title = kind === "job" && jobById(key)?.name || key, tot = list.reduce((t, e) => t + worked(e), 0), cost = list.reduce((t, e) => t + costOf(e, split.get(e)), 0);
+    showSheet(`<div class="ov" data-act="lclose"><div class="sheet pg ed lpop" role="dialog" aria-modal="true" aria-labelledby="lH">
     <div class="sh"><h2 id="lH">${kind === "job" ? jdot(key) : ""}${esc(title)}</h2><button class="done" data-act="lclose">Done</button></div>
-    <p class="sub">${fromKey(S.lmonth).toLocaleDateString("en-US", { month: "long", year: "numeric" })} \xB7 ${hrsL(tot)} \xB7 ${money(cost)}</p>
+    <p class="sub">${R2.unit === "week" ? R2.sub : R2.title} \xB7 ${hrsL(tot)} \xB7 ${money(cost)}</p>
     <div class="card hl">${list.map((e) => {
       let s = split.get(e);
       return `<button class="he${needsLook(e) ? " warn" : ""}" data-hrow="${e.row}"><span class="hd">${fmtDay(e.date, { weekday: "short" })}<b>${+e.date.slice(8)}</b></span>
@@ -678,7 +916,7 @@
       for (let k of ["reg", "ot", "pw", "brk", "gross", "pto"]) t[k] += ppl[n][k];
       return t;
     }, { reg: 0, ot: 0, pw: 0, brk: 0, gross: 0, pto: 0 });
-    showSheet(`<div class="ov" data-act="close"><div class="sheet ed lpop payw" role="dialog" aria-modal="true" aria-labelledby="pH">
+    showSheet(`<div class="ov" data-act="close"><div class="sheet pg ed lpop payw" role="dialog" aria-modal="true" aria-labelledby="pH">
     <div class="sh"><h2 id="pH">${S.fromTs ? `<button class="shb" data-act="tsback" aria-label="Back to timesheets">${L}</button>` : ""}Payroll report</h2><button class="done" data-act="${S.fromTs ? "tsclose" : "close"}">Done</button></div>
     ${(() => {
       let left = names.filter((x) => !reviewed(w, x));
@@ -797,7 +1035,7 @@
   function ptoAdmin() {
     S.pt = null, S.ptBack = !0;
     let pend = ptoGroups(ptoPending()), crew = (S.data.crew || []).map((c) => c.name);
-    showSheet(`<div class="ov" data-act="ptclose"><div class="sheet ed lpop ptall" role="dialog" aria-modal="true" aria-labelledby="paH">
+    showSheet(`<div class="ov" data-act="ptclose"><div class="sheet pg ed lpop ptall" role="dialog" aria-modal="true" aria-labelledby="paH">
     <div class="sh"><h2 id="paH">Time off</h2><button class="done" data-act="ptclose">Done</button></div>
     <p class="sub">Everyone earns 1 hr of PTO for every 40 hrs worked (Washington paid sick leave). Tap a person to set their balance or add time off.</p>
     ${pend.length ? `<div class="sec">Waiting for you <span class="ptcount">${pend.length}</span></div><div class="card ptl">${pend.map(ptoReqRow).join("")}</div>` : ""}
@@ -890,7 +1128,7 @@
     }).join(""), box = $("#sheet .sheet"), top = box?.scrollTop || 0, foc = document.activeElement?.dataset?.tl;
     T.drawing = !0;
     try {
-      showSheet(`<div class="ov" data-act="tsclose"><div class="sheet ed lpop payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
+      showSheet(`<div class="ov" data-act="tsclose"><div class="sheet pg ed lpop payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
     <div class="sh"><h2 id="tH">Timesheets</h2><button class="done" data-act="tsclose">Done</button></div>
     <div class="tsp" role="tablist" aria-label="Person"><button role="tab" aria-selected="false" data-tsw="">${PEOPLE_I}Everyone</button>${tsPeople().map((x) => `<button role="tab" aria-selected="${x === n}" data-tsw="${esc(x)}"><i class="av" style="background:${avColor(x)}">${esc(x[0])}</i>${esc(first(x))}</button>`).join("")}</div>
     <div class="wk tswk"><button data-act="tsprev" aria-label="Previous week">${L}</button><b>${range}<br>${now ? '<span class="mt">This week, to date</span>' : '<button class="jt" data-act="tsnow">Back to this week</button>'}</b><button data-act="tsnext" aria-label="Next week"${now ? " disabled" : ""}>${R}</button></div>
@@ -915,13 +1153,13 @@
     if (v = String(v || "").trim().toLowerCase(), !v) return "";
     let m = v.replace(/\s+/g, "").match(/^(\d{1,2})(?::?(\d{2}))?(a|am|p|pm)?$/);
     if (!m) return null;
-    let h = +m[1], mi = +(m[2] || 0);
-    if (mi > 59 || h > 23) return null;
+    let h = +m[1], mi2 = +(m[2] || 0);
+    if (mi2 > 59 || h > 23) return null;
     if (m[3]) {
       if (h < 1 || h > 12) return null;
       h = h % 12 + (m[3][0] === "p" ? 12 : 0);
     } else h >= 1 && h <= 5 && (h += 12);
-    return pad(h) + ":" + pad(mi);
+    return pad(h) + ":" + pad(mi2);
   }
   var tPop = null, TOUCH = matchMedia("(pointer: coarse)").matches;
   function tpOpen(inp) {
@@ -1155,23 +1393,21 @@
       t.reg += s.reg, t.ot += s.ot, t.brk += (+e.lunch || 0) / 60, t.gross += (s.reg + s.ot * 1.5) * (+e.rate || 0), e.type === "PW" && (t.pw += s.reg + s.ot);
     }
     let look = rows.filter(needsLook).length, range = `${fmtDay(wk, { month: "short", day: "numeric" })} \u2013 ${fmtDay(end, { month: "short", day: "numeric", year: "numeric" })}`, cell = (n, d) => {
-      let rs = rows.filter((e) => e.who === n && e.date === d), h = rs.reduce((a, e) => a + worked(e), 0), live = rs.some((e) => !e.out && e.date === today()), bad = rs.some(needsLook);
-      if (!rs.length) return `<td class="tgc${d > today() ? " fut" : ""}">${d > today() ? "" : "\u2013"}</td>`;
-      let lv = h >= 8.5 ? 4 : h >= 7.5 ? 3 : h >= 5 ? 2 : 1;
-      return `<td class="tgc"><span class="tgh l${live ? "v" : lv}${bad ? " bad" : ""}">${live ? `<i class="cdot"></i>${h ? hm(h) : "In"}` : hm(h)}${bad ? WARN : ""}</span>${rs.length > 1 ? `<small>${rs.length} jobs</small>` : ""}</td>`;
+      let rs = rows.filter((e) => e.who === n && e.date === d), h = rs.reduce((a, e) => a + worked(e), 0), live = rs.some((e) => !e.out && e.date === today()), bad = rs.some(needsLook), cls = ["tgd", d === today() && "td", d > today() && "fut", !rs.length && "none", live && "live", bad && "bad"].filter(Boolean).join(" ");
+      return rs.length ? `<span class="${cls}"><b>${live ? `<i class="cdot"></i>${h ? hm(h) : "In"}` : hm(h)}</b><small>${bad ? "Fix" : rs.length > 1 ? `${rs.length} jobs` : ""}</small></span>` : `<span class="${cls}"><b>${d > today() ? "" : "\u2013"}</b><small></small></span>`;
     }, body = ppl.map((n) => {
-      let mine = rows.filter((e) => e.who === n), tot = mine.reduce((a, e) => a + worked(e), 0), ot = mine.reduce((a, e) => a + (split.get(e)?.ot || 0), 0), iss = mine.filter(needsLook).length;
-      return `<tr class="tgr" data-tsw="${esc(n)}"><td class="tgn"><button data-tsw="${esc(n)}"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><em class="tgf">${esc(first(n))}</em><span>${esc(n)}${reviewed(wk, n) ? `<small class="pqk">${CHECK}Reviewed</small>` : mine.length ? '<small class="pqn">To review</small>' : ""}${iss ? `<small class="wn">${iss} to fix</small>` : ""}</span></button></td>${days.map((d) => cell(n, d)).join("")}<td class="tgt"><b>${tot ? hm(tot) : "\u2013"}</b>${ot ? `<small>${hm(ot)} OT</small>` : ""}</td></tr>`;
+      let mine = rows.filter((e) => e.who === n), tot = mine.reduce((a, e) => a + worked(e), 0), ot = mine.reduce((a, e) => a + (split.get(e)?.ot || 0), 0), iss = mine.filter(needsLook).length, st = iss ? `<small class="tgst wn">${iss} to fix</small>` : reviewed(wk, n) ? `<small class="tgst ok">${CHECK}Reviewed</small>` : mine.length ? '<small class="tgst">To review</small>' : "";
+      return `<button class="tgrow" data-tsw="${esc(n)}"><span class="tgp"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><b class="tgf">${esc(first(n))}</b><b class="tgfl">${esc(n)}</b>${st}</span>${days.map((d) => cell(n, d)).join("")}<span class="tgw"><b>${tot ? hm(tot) : "\u2013"}</b><small>${ot ? `${hm(ot)} OT` : ""}</small></span></button>`;
     }).join(""), stat = [[hm(t.reg), "Regular"], [hm(t.ot), "Overtime"], [hm(t.reg + t.ot), "Total paid"], [hm(t.brk), "Unpaid breaks"], [hm(t.pw), "Prevailing wage"], [money0(t.gross), "Gross est."]];
-    showSheet(`<div class="ov" data-act="tsclose"><div class="sheet ed lpop payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
+    showSheet(`<div class="ov" data-act="tsclose"><div class="sheet pg ed lpop payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
     <div class="sh"><h2 id="tH">Timesheets</h2><button class="done" data-act="tsclose">Done</button></div>
     <div class="tsp" role="tablist" aria-label="Person"><button role="tab" aria-selected="true" data-tsw="">${PEOPLE_I}Everyone</button>${ppl.map((x) => `<button role="tab" aria-selected="false" data-tsw="${esc(x)}"><i class="av" style="background:${avColor(x)}">${esc(x[0])}</i>${esc(first(x))}</button>`).join("")}</div>
     <div class="wk tswk"><button data-act="tsprev" aria-label="Previous week">${L}</button><b>${range}<br>${now ? '<span class="mt">This week, to date</span>' : '<button class="jt" data-act="tsnow">Back to this week</button>'}</b><button data-act="tsnext" aria-label="Next week"${now ? " disabled" : ""}>${R}</button></div>
     ${revBar(wk)}
     ${look ? `<p class="hint warnh">${WARN}<span>${look} line${look > 1 ? "s need" : " needs"} a real sign-out time before payroll. Tap the person to fix.</span></p>` : ""}
     <div class="payrep tsr tgw"><div class="prst tgs">${stat.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("")}</div>
-      <div class="prw"><table class="prt tgt0"><thead><tr><th>Person</th>${days.map((d) => `<th class="${d === today() ? "td" : ""}">${fmtDay(d, { weekday: "short" })}<small>${+d.slice(5, 7)}/${+d.slice(8)}</small></th>`).join("")}<th>Week</th></tr></thead><tbody>${body}</tbody></table></div></div>
-    <p class="tsn">Each box is that day's paid hours, after lunch. Tap a person to see every line and fix anything.</p>
+      <div class="tg" style="--n:${days.length}"><div class="tghd"><span class="tgp">Person</span>${days.map((d) => `<span class="tgd${d === today() ? " td" : ""}"><b>${fmtDay(d, { weekday: "short" })}</b><small>${+d.slice(5, 7)}/${+d.slice(8)}</small></span>`).join("")}<span class="tgw"><b>Week</b><small>paid</small></span></div>${body}</div></div>
+    <p class="tsn">Hours are paid time, after lunch. Tap a person to see every line and fix anything.</p>
   </div></div>`);
   }
   var backTo = (b) => b ? b.startsWith("ts|") ? timesheet() : laborList(...b.split("|")) : closeSheet();
@@ -1184,17 +1420,23 @@
     ${S.key ? "" : `<div class="lk">${LINK}<span>No link? Text Paul.</span></div>`}</div></div>`;
   }
   function todayScreen() {
-    let pinBtn = canEdit() ? `<button class="icb${S.data?.pinned?.text ? " on" : ""}" data-act="pinedit" aria-label="Pinned note for the crew" title="Pinned note for the crew">${PUSHPIN}</button>` : "", k = today(), mine = mineOn(k), all = rowsOn(k), off = all.find((r) => !r.job), next = null;
+    let pinBtn = canEdit() ? `<button class="icb${S.data?.pinned?.text ? " on" : ""}" data-act="pinedit" aria-label="Pinned note for the crew" title="Pinned note for the crew">${PUSHPIN}</button>` : "", k = today(), all = rowsOn(k), off = all.find((r) => !r.job), open2 = myOpen(), mine = mineOn(k);
+    if (open2 && open2.job) {
+      let at = mine.find((r) => r.job === open2.job);
+      mine = at ? [at, ...mine.filter((r) => r !== at)] : [{ date: k, job: open2.job, start: open2.in, crew: [S.me], notes: "", title: open2.job === "NEW" ? lineName(open2) : "", signed: !0 }];
+    }
+    S.leadJob = mine.find((r) => r.job)?.job || "";
+    let next = null;
     for (let i = 1; i <= 21 && !next; i++) {
       let d = addDays(k, i), m = mineOn(d);
       m.length && (next = { d, r: m });
     }
     let tmr = addDays(k, 1), tmrRows = mineOn(tmr), evening = (/* @__PURE__ */ new Date()).getHours() >= 15 && tmrRows.length;
     S.rpTop = !!evening;
-    let todayBlock = mine.length ? mine.map((r) => assignCard(r, "Today", !!evening)).join("") : `<div class="card calm${evening ? " sm" : " hero"}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || "No work today") : "Not scheduled today"}</div><div class="empty">${off ? "" : canEdit() ? "Nothing on the schedule for you today." : "Nothing on the schedule for you. Check with Riley if that seems wrong."}</div>${evening ? "" : clockRow(null)}</div>`, tmrLabel = fmtDay(tmr, { weekday: "short", month: "short", day: "numeric" });
+    let todayBlock = mine.length ? dayCard(mine, "Today", !!evening) : (evening ? "" : rpDay()) + `<div class="card calm${evening ? " sm" : " hero"}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || "No work today") : "Not scheduled today"}</div><div class="empty">${off ? "" : canEdit() ? "Nothing on the schedule for you today." : "Nothing on the schedule for you. Check with Riley if that seems wrong."}</div>${evening ? "" : clockRow(null)}</div>`, tmrLabel = fmtDay(tmr, { weekday: "short", month: "short", day: "numeric" });
     $("#app").innerHTML = `<header class="band tall">${TOPO("today")}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="hi"><h1>Hi ${esc(first(S.me))}</h1><p>${fmtDay(k, { weekday: "long", month: "long", day: "numeric" })}</p>${DEMO ? '<span class="demo-pill">Demo \xB7 made-up company</span>' : updated()}</div></div></header>`;
-    let colA = evening ? (myOpen() ? clockRow(null) : "") + mine.map((r) => rpRow(r)).join("") + tmrRows.map((r) => assignCard(r, "Tomorrow \xB7 " + tmrLabel, !1)).join("") : todayBlock, colB = (evening ? '<div class="sec">Earlier today</div>' + todayBlock : tmrRows.length ? `<div class="sec">Tomorrow \xB7 ${tmrLabel}</div>` + tmrRows.map((r) => assignCard(r, fmtDay(tmr, { weekday: "long" }), !0)).join("") : next ? `<div class="sec">Next up \xB7 ${fmtDay(next.d, { weekday: "short", month: "short", day: "numeric" })}</div>` + next.r.map((r) => assignCard(r, fmtDay(next.d, { weekday: "long" }), !0)).join("") : "") + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>` + ptoCard(), board = desk() && canEdit() ? crewsToday(all) : "";
+    let colA = evening ? (myOpen() ? clockRow(null) : "") + rpDay() + dayCard(tmrRows, "Tomorrow \xB7 " + tmrLabel, !1) : todayBlock, colB = (evening ? '<div class="sec">Earlier today</div>' + todayBlock : tmrRows.length ? `<div class="sec">Tomorrow \xB7 ${tmrLabel}</div>` + dayCard(tmrRows, fmtDay(tmr, { weekday: "long" }), !0) : next ? `<div class="sec">Next up \xB7 ${fmtDay(next.d, { weekday: "short", month: "short", day: "numeric" })}</div>` + dayCard(next.r, fmtDay(next.d, { weekday: "long" }), !0) : "") + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>` + pushCard() + ptoCard(), board = desk() && canEdit() ? crewsToday(all) : "";
     $("#app").innerHTML += `<main class="w lift tcols">${pinCard()}<div class="col">${colA}</div><div class="col">${board}${colB}</div></main>`, S.rpTop = !1;
   }
   function crewsToday(all) {
@@ -1202,7 +1444,7 @@
       let es = hrsT.filter((e) => e.who === n && e.job === job), open2 = es.find((e) => !e.out), h = es.reduce((t, e) => t + worked(e), 0), st = open2 ? `<em class="on"><i class="cdot"></i>${time12(open2.in)}</em>` : es.length ? `<em class="done">${hm(h)}</em>` : `<em${mins(nowHM()) > mins(start) + 30 ? ' class="late"' : ""}>Not in</em>`;
       return `<span class="ctw"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>${esc(first(n))}${st}</span>`;
     }, ins = new Set(hrsT.filter((e) => !e.out).map((e) => e.who)).size, crew = new Set(jobs.flatMap((r) => r.crew)).size;
-    return `<section class="dpan ctd"><h2>Crews today <span>${ins} of ${crew} signed in</span><button class="dlinkb" data-tab="week">Week</button></h2>
+    return `<section class="dpan ctd"><h2>Crews today <span>${ins} of ${crew} signed in</span><button class="dlinkb" data-tab="cal">Week</button></h2>
     ${jobs.length ? jobs.map((r) => {
       let j = jobById(r.job) || {};
       return `<button class="ctr" data-job="${esc(r.job)}" style="--jc:${jobColor(r.job)}"><span class="ctj"><b>${esc(j.name || r.job)}</b><small>${time12(r.start)}${j.pw ? " \xB7 PW" : ""}${j.address ? " \xB7 " + esc(cleanAddr(j.address).split(",").slice(-2, -1)[0]?.trim() || "") : ""}</small></span><span class="ctc">${r.crew.map((n) => who(n, r.job, r.start)).join("")}</span></button>`;
@@ -1219,16 +1461,27 @@
     return i < 0 ? "#8a938c" : PALETTE[i % PALETTE.length];
   };
   function calScreen() {
-    let m0 = S.month, first2 = fromKey(m0), start = mondayOf(m0), mm = m0.slice(0, 7), lastDay = new Date(first2.getFullYear(), first2.getMonth() + 1, 0), weeks = Math.ceil(((first2.getDay() + 6) % 7 + lastDay.getDate()) / 7), rowsFor = (d) => rowsOn(d), cells = [...Array(weeks * 7)].map((_, i) => {
-      let d = addDays(start, i), rows = rowsFor(d), jobs = rows.filter((r) => r.job), off = rows.find((r) => !r.job), out = d.slice(0, 7) !== mm, cls = ["cd", jobs.some((r) => r.crew.includes(S.me)) && "mine", out && "out", d === today() && "tdy", d === S.sel && "sel", off && "off", S.changed.has(d) && "chg", i % 7 > 4 && "we", d < today() && "past"].filter(Boolean).join(" "), label = `${fmtDay(d, { weekday: "long", month: "long", day: "numeric" })}: ${off ? esc(off.notes || "off") : jobs.length ? jobs.map((r) => esc(jobById(r.job)?.name || r.job)).join(", ") : "nothing scheduled"}`;
+    let m0 = S.month, first2 = fromKey(m0), start = sundayOf(m0), mm = m0.slice(0, 7), lastDay = new Date(first2.getFullYear(), first2.getMonth() + 1, 0), weeks = Math.ceil((first2.getDay() + lastDay.getDate()) / 7), rowsFor = (d) => rowsOn(d), cells = [...Array(weeks * 7)].map((_, i) => {
+      let d = addDays(start, i), rows = rowsFor(d), jobs = rows.filter((r) => r.job), off = rows.find((r) => !r.job), out = d.slice(0, 7) !== mm, cls = ["cd", jobs.some((r) => r.crew.includes(S.me)) && "mine", out && "out", d === today() && "tdy", d === S.sel && "sel", off && "off", S.changed.has(d) && "chg", (i % 7 === 0 || i % 7 === 6) && "we", d < today() && "past"].filter(Boolean).join(" "), label = `${fmtDay(d, { weekday: "long", month: "long", day: "numeric" })}: ${off ? esc(off.notes || "off") : jobs.length ? jobs.map((r) => esc(jobById(r.job)?.name || r.job)).join(", ") : "nothing scheduled"}`;
       return `<button class="${cls}" data-day="${d}" aria-label="${label}"${d === S.sel ? ' aria-pressed="true"' : ""}><b>${+d.slice(8)}</b>${off ? '<span class="ofl">Off</span>' : `<span class="bars">${jobs.slice(0, 3).map((r) => `<i style="background:${jobColor(r.job)}"></i>`).join("")}${jobs.length > 3 ? `<span class="more">+${jobs.length - 3}</span>` : ""}</span><span class="cn">${jobs.map((r) => `<i data-cj="${r.job}" style="--c:${jobColor(r.job)}"><b>${esc(jobById(r.job)?.name || r.job)}</b><s>${esc(r.crew.map((n) => String(n).split(" ")[0]).join(", "))}</s></i>`).join("")}</span>`}</button>`;
-    }).join(""), seen = [...new Set((S.data?.schedule || []).filter((r) => r.job && r.date.startsWith(mm)).map((r) => r.job))], dayN = (id) => new Set((S.data?.schedule || []).filter((r) => r.job === id && r.date.startsWith(mm)).map((r) => r.date)).size, legend = seen.map((id) => `<button class="lg" data-job="${id}"><i style="background:${jobColor(id)}"></i><span class="lgt">${esc(jobById(id)?.name || id)}</span><small class="lgn">${((n) => n + (n > 1 ? " days" : " day"))(dayN(id))}</small></button>`).join("");
+    }).join(""), seen = [...new Set((S.data?.schedule || []).filter((r) => r.job && r.date.startsWith(mm)).map((r) => r.job))], weWork = (k) => [...Array(weeks)].some((_, w) => rowsFor(addDays(start, w * 7 + k)).some((r) => r.job)), weW = (on) => on ? desk() ? ".6fr" : "1fr" : desk() ? ".32fr" : ".5fr", dayN = (id) => new Set((S.data?.schedule || []).filter((r) => r.job === id && r.date.startsWith(mm)).map((r) => r.date)).size, legend = seen.map((id) => `<button class="lg" data-job="${id}"><i style="background:${jobColor(id)}"></i><span class="lgt">${esc(jobById(id)?.name || id)}</span><small class="lgn">${((n) => n + (n > 1 ? " days" : " day"))(dayN(id))}</small></button>`).join("");
     $("#app").innerHTML = `<header class="band">${TOPO("bar")}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="wk"><button data-act="mprev" aria-label="Previous month">${L}</button><b>${first2.toLocaleDateString("en-US", { month: "long", year: "numeric" })}<br>${mm === today().slice(0, 7) ? '<span class="mt">This month</span>' : '<button class="jt" data-act="mnow">Back to this month</button>'}</b><button data-act="mnext" aria-label="Next month">${R}</button></div></div></header>
-  <main class="w calw" style="--wk:${weeks}"><div class="cal"><div class="cw" aria-hidden="true">${["M", "T", "W", "T", "F", "S", "S"].map((x) => `<span>${x}</span>`).join("")}</div><div class="cg">${cells}</div>
+  <main class="w calw" style="--wk:${weeks};--sa:${weW(weWork(6))};--su:${weW(weWork(0))}"><div class="cal"><div class="cw" aria-hidden="true">${["S", "M", "T", "W", "T", "F", "S"].map((x) => `<span>${x}</span>`).join("")}</div><div class="cg">${cells}</div>
     ${legend ? `<p class="mykey"><i></i>Days you're on the schedule</p>` : '<p class="empty" style="margin:12px 4px 2px">Nothing scheduled this month.</p>'}</div>
-    ${daySection(S.sel, rowsFor(S.sel))}
-    ${legend ? `<div class="sec">Jobs this month</div><div class="legend${desk() ? "" : " card lgc"}">${legend}</div>` : ""}</main>`;
+    ${legend && desk() ? `<div class="sec">Jobs this month</div><div class="legend">${legend}</div>` : ""}</main>
+  ${weekBoard()}
+  ${legend && !desk() ? `<main class="w calw calx"><div class="sec">Jobs this month</div><div class="legend card lgc">${legend}</div></main>` : ""}`;
+  }
+  function weekBoard() {
+    let w = sundayOf(S.sel), days = [...Array(7)].map((_, i) => addDays(w, i)), cur = w === sundayOf(today()), span = `${fmtDay(days[0], { month: "short", day: "numeric" })} \u2013 ${fmtDay(days[6], { month: "short", day: "numeric" })}`;
+    return `<div class="w wkhd"><button class="icb" data-act="wprev" aria-label="Previous week">${L}</button><b>${cur ? "This week" : "Week of " + fmtDay(w, { month: "short", day: "numeric" })}<small>${span}</small></b><button class="icb" data-act="wnext" aria-label="Next week">${RIGHT}</button></div>
+  <main class="w board wkb">${days.map((d) => {
+      let rows = rowsOn(d);
+      if ([0, 6].includes(fromKey(d).getDay()) && !rows.length) return "";
+      let html = daySection(d, rows);
+      return d === S.sel ? html.replace('<section class="day', '<section class="day dpk') : html;
+    }).join("")}</main>`;
   }
   function weekScreen() {
     let days = [...Array(7)].map((_, i) => addDays(S.week, i)), label = `${fmtDay(days[0], { month: "short", day: "numeric" })} \u2013 ${fmtDay(days[6], { month: "short", day: "numeric" })}`;
@@ -1248,10 +1501,10 @@
   }
   function jobsHTML(listOnly) {
     let { on, up } = jobLists(), row = (j) => `<button class="jl${desk() && j.id === S.job ? " sel" : ""}" data-job="${j.id}"><div class="n">${jdot(j.id)}${esc(j.name)}<span class="jid">${esc(j.id)}</span>${pwPill(j)}</div>
-    <div class="m"><span>${esc([j.gc, city(j.address)].filter(Boolean).join(" \xB7 "))}${j.start && j.status !== "In Progress" && j.start >= today() ? " \xB7 starts " + fmtDay(j.start, { month: "short", day: "numeric", year: j.start.slice(0, 4) === today().slice(0, 4) ? void 0 : "numeric" }) : ""}</span>${canEdit() && jobTotal(j.id) ? `<b class="jt2" title="Receipts">${money0(jobTotal(j.id))}</b>` : ""}</div></button>`, list = `${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join("")}` : ""}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join("")}` : ""}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ""}`;
+    <div class="m"><span>${esc([j.gc, city(j.address)].filter(Boolean).join(" \xB7 "))}${j.start && j.status !== "In Progress" && j.start >= today() ? " \xB7 starts " + fmtDay(j.start, { month: "short", day: "numeric", year: j.start.slice(0, 4) === today().slice(0, 4) ? void 0 : "numeric" }) : ""}</span>${canEdit() && jobTotal(j.id) ? `<b class="jt2" title="Labor and receipts">${money0(jobTotal(j.id))}</b>` : ""}</div></button>`, list = `${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join("")}` : ""}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join("")}` : ""}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ""}`;
     return listOnly ? list : `<header class="band">${TOPO("bar")}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <label class="search">${SEARCH}<input id="q" type="search" placeholder="Search jobs, GCs, cities" value="${esc(S.q)}" autocomplete="off"></label></div></header>
-  <main class="w">${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join("")}` : ""}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join("")}` : ""}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ""}</main>`;
+  <main class="w">${rpAllBtn()}${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join("")}` : ""}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join("")}` : ""}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ""}</main>`;
   }
   var JF = [["all", "All"], ["on", "Active"], ["up", "Upcoming"], ["done", "Done"]];
   function deskList() {
@@ -1264,7 +1517,7 @@
       return `<button class="jrow${j.id === S.job ? " sel" : ""}" data-job="${j.id}"><span class="jn1">${jdot(j.id)}<b>${esc(j.name)}</b><span class="jid">${esc(j.id)}</span>${pwPill(j)}</span>
       <span class="jn2"><span>${esc(meta)}</span>${canEdit() && jobTotal(j.id) ? `<em>${money(jobTotal(j.id))}</em>` : soon ? `<em>Starts ${soon}</em>` : ""}</span></button>`;
     }, sect = (k, label) => grp[k].length && (f === "all" || f === k) ? `<div class="jgh">${label}<span>${grp[k].length}</span></div>${grp[k].map(row).join("")}` : "", body = sect("on", "In progress") + sect("up", "Coming up") + sect("done", "Complete");
-    return `<div class="jfil" role="group" aria-label="Show">${JF.map(([k, l]) => `<button data-jf="${k}" aria-pressed="${f === k}">${l}</button>`).join("")}</div>
+    return `${rpAllBtn()}<div class="jfil" role="group" aria-label="Show">${JF.map(([k, l]) => `<button data-jf="${k}" aria-pressed="${f === k}">${l}</button>`).join("")}</div>
     <div class="jrows">${body || '<p class="empty" style="padding:24px 16px">No jobs match.</p>'}</div>`;
   }
   function deskPane(j) {
@@ -1273,7 +1526,7 @@
       on ? `Day ${done + 1} of ${days.length}` : done === days.length ? "Wrapped up" : done ? `${done} of ${days.length} days` : `Starts ${fmtDay(days[0], { month: "short", day: "numeric" })}`,
       next ? `Next: ${f(next)}` : done === days.length ? `Last day ${f(days[days.length - 1])}` : "Last scheduled day",
       bar
-    ) : tile("Schedule", "Not scheduled", "Nothing on the calendar yet"), nr = sched.find((r) => r.date >= k), crewT = nr ? tile(nr.date === k ? "Crew today" : "Next crew", `<span class="kav">${nr.crew.map((n) => `<i class="av" style="background:${avColor(n)}" title="${esc(n)}">${esc(first(n)[0] || "")}</i>`).join("")}</span>`, `${esc(nr.crew.map(first).join(", "))} \xB7 ${nr.date === k ? time12(nr.start) : f(nr.date)}`) : tile("Crew", "\u2014", "No one scheduled"), w = j.geo ? wxFor(j, k) : null, wxT = w ? tile("Weather today", `${wxIcon(w.code, 22)} ${w.hi}\xB0 <small>${w.lo}\xB0</small>`, `${w.pop}% chance of rain`) : tile("Weather", "\u2014", j.geo ? "Loading" : "No location yet"), recs = recsFor(j.id), cost = canEdit() ? tile("Costs so far", money(recs.reduce((t, r) => t + (+r.amount || 0), 0)), `${recs.length} receipt${recs.length === 1 ? "" : "s"}`) : tile("Your receipts", String(recs.length), recs.length ? money(recs.reduce((t, r) => t + (+r.amount || 0), 0)) : "None yet"), cell = (v, tbd) => v ? `<span class="${tbd || /tbd|confirm/i.test(v) ? "tbd" : ""}">${esc(v)}</span>` : '<span class="dash">\u2014</span>', lastArea = null, rows = (j.scope || []).map((s, i) => {
+    ) : tile("Schedule", "Not scheduled", "Nothing on the calendar yet"), nr = sched.find((r) => r.date >= k), crewT = nr ? tile(nr.date === k ? "Crew today" : "Next crew", `<span class="kav">${nr.crew.map((n) => `<i class="av" style="background:${avColor(n)}" title="${esc(n)}">${esc(first(n)[0] || "")}</i>`).join("")}</span>`, `${esc(nr.crew.map(first).join(", "))} \xB7 ${nr.date === k ? time12(nr.start) : f(nr.date)}`) : tile("Crew", "\u2014", "No one scheduled"), w = j.geo ? wxFor(j, k) : null, wxT = w ? tile("Weather today", `${wxIcon(w.code, 22)} ${w.hi}\xB0 <small>${w.lo}\xB0</small>`, `${w.pop}% chance of rain`) : tile("Weather", "\u2014", j.geo ? "Loading" : "No location yet"), recs = recsFor(j.id), cost = canEdit() ? tile("Costs so far", money(jobTotal(j.id)), `<span class="ks2">Labor <b>${money0(jobLabor(j.id).c)}</b></span><span class="ks2">Receipts <b>${money0(rcptTotal(j.id))}</b></span>`) : tile("Your receipts", String(recs.length), recs.length ? money(recs.reduce((t, r) => t + (+r.amount || 0), 0)) : "None yet"), cell = (v, tbd) => v ? `<span class="${tbd || /tbd|confirm/i.test(v) ? "tbd" : ""}">${esc(v)}</span>` : '<span class="dash">\u2014</span>', lastArea = null, rows = (j.scope || []).map((s, i) => {
       let head = s.area !== lastArea ? `<tr class="ga"><td colspan="${canEdit() ? 8 : 7}">${esc(s.area || "General")}</td></tr>` : "";
       return lastArea = s.area, head + `<tr class="st"><td class="sc"><b>${esc(s.product || "\u2014")}</b>${s.scope ? `<small>${esc(s.scope)}</small>` : ""}</td><td>${cell(na(s.color))}</td><td>${cell(na(s.sheen))}</td><td class="num">${cell(s.coats)}</td>
       <td>${cell(na(s.sqft))}</td><td class="num">${cell(s.gallons ? /\D/.test(s.gallons) ? s.gallons : s.gallons + " gal" : "")}</td>${canEdit() ? `<td class="ed"><button class="tpen" data-sidx="${i}" aria-label="Edit this line" title="Edit this line">${PENCIL}</button></td>` : ""}</tr>`;
@@ -1322,11 +1575,13 @@
       return w ? `<div class="wd"><b>${n ? fmtDay(d, { weekday: "short" }) : "Today"}</b>${wxIcon(w.code, 24)}<span>${w.hi}\xB0 <i>${w.lo}\xB0</i></span><small>${w.pop}%</small></div>` : "";
     }).join("")}</div>` : ""}
     </div><div class="col">
-    <div class="sech"><div class="sec">Scope &amp; products</div>${canEdit() ? '<button class="addl" data-act="sadd">+ Add line</button>' : ""}</div><div class="card">${groups.length ? groups.map(spec).join("") : `<div class="empty">Scope hasn't been entered yet. Check with Riley before starting.</div>`}</div>
-    ${rpSection(j)}
-    ${rcptSection(j)}
-    <div class="sech"><div class="sec">Site &amp; contacts</div>${canEdit() ? '<button class="addl" data-act="jedit">Edit</button>' : ""}</div><div class="card">${Object.keys(site).length ? `<dl class="kv">${[["Contact", site.contact], ["Phone", site.phone], ["Email", site.email], ["Access", site.access]].filter((x) => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${linkify(v)}</dd>`).join("")}</dl>` : '<div class="empty">No site contact entered yet.</div>'}</div>
-    ${wk.length ? `<div class="sec">On the schedule</div><div class="card">${wk.map((r) => `<div class="sr"><div class="sd">${fmtDay(r.date, { weekday: "short", month: "short", day: "numeric" })}<span>${time12(r.start)}</span></div><div class="c">${crewChips(r.crew)}</div></div>`).join("")}</div>` : ""}
+    ${ptabs("job", [
+      ["scope", "Scope", `<div class="sech"><div class="sec">Scope &amp; products</div>${canEdit() ? '<button class="addl" data-act="sadd">+ Add line</button>' : ""}</div><div class="card">${groups.length ? groups.map(spec).join("") : `<div class="empty">Scope hasn't been entered yet. Check with Riley before starting.</div>`}</div>`],
+      ["sched", "Schedule", wk.length ? `<div class="card">${wk.map((r) => `<div class="sr"><div class="sd">${fmtDay(r.date, { weekday: "short", month: "short", day: "numeric" })}<span>${time12(r.start)}</span></div><div class="c">${crewChips(r.crew)}</div></div>`).join("")}</div>` : '<div class="card"><div class="empty">Nothing on the schedule.</div></div>'],
+      ["site", "Site", `<div class="sech"><div class="sec">Site &amp; contacts</div>${canEdit() ? '<button class="addl" data-act="jedit">Edit</button>' : ""}</div><div class="card">${Object.keys(site).length ? `<dl class="kv">${[["Contact", site.contact], ["Phone", site.phone], ["Email", site.email], ["Access", site.access]].filter((x) => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${linkify(v)}</dd>`).join("")}</dl>` : '<div class="empty">No site contact entered yet.</div>'}</div>`],
+      ["rp", "Reports", rpSection(j)],
+      ["cost", "Costs", rcptSection(j)]
+    ])}
   </div></main>`;
   }
   function settings() {
@@ -1334,9 +1589,13 @@
     <p class="empty" style="margin:0">Signed in as <b style="color:var(--ink)">${esc(S.me)}</b></p>
     <p class="empty" style="margin:4px 0 0;font-size:14px">Not you, or got a new phone? Ask Paul for your link.</p>
     <button class="btn go" data-act="refresh">Refresh schedule</button>
+    ${pushSection()}
     <div class="sec">Appearance</div>
     <div class="seg2 seg3" role="group" aria-label="Appearance">${[["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([v, l]) => `<button data-theme-set="${v}" aria-pressed="${(store.get("theme") || "auto") === v}">${l}</button>`).join("")}</div>
-    <p class="empty" style="margin:6px 0 0;font-size:13px">Auto matches your ${desk() ? "computer" : "phone"}'s setting. This only changes ${desk() ? "this computer" : "this phone"}.</p>
+
+    <p class="empty" style="margin:6px 0 0;font-size:13px">Auto matches your ${desk() ? "computer" : "phone"}'s setting. Your look and color only change ${desk() ? "this computer" : "this phone"}.</p>
+    <div class="sec">App color</div>
+    <div class="accg" role="group" aria-label="App color">${Object.entries(ACCENTS).map(([v, l]) => `<button data-accent-set="${v}" aria-pressed="${accentOf() === v}" aria-label="${l}"><i class="accsw" style="background:linear-gradient(135deg,${v === "green" ? "#3a904b,#1d4726" : accHex("#4a8066", v) + "," + accHex("#253f33", v)})"></i><span>${l}</span></button>`).join("")}</div>
     ${APP ? `<div class="sec">Home screen widgets</div>
     <p class="empty" style="margin:0 0 4px;font-size:14px">Your day and week on the home screen. Add them, pick when they flip to tomorrow, and turn weather on or off.</p>
     <button class="btn" data-act="widgets">Widgets and app settings</button>${S.appUpd ? '<button class="btn go" data-act="appupd">Update the Crew Hub app</button>' : ""}` : ""}
@@ -1346,7 +1605,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612070605".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612100649".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -1547,6 +1806,8 @@
   }
   function drawForm() {
     if (S.form.kind === "rcpt") return drawRcpt();
+    if (S.form.kind === "veh") return drawVeh();
+    if (S.form.kind === "svc") return drawSvc();
     let f = S.form, v = f.v, job = f.kind === "scope" && jobById(f.job), isJob = f.kind === "job", areas = job ? [...new Set(job.scope.map((s) => s.area).filter(Boolean))] : [], field = ([k, label, type, opts]) => {
       if (k === "@") return `<div class="sec" style="margin:6px 0 -4px">${label}</div>`;
       let val = esc(v[k] ?? ""), list = type === "list" ? k === "area" ? areas : opts : null, input = type === "select" ? `<select data-ff="${k}">${opts.map((o) => `<option${o === v[k] ? " selected" : ""}>${o}</option>`).join("")}</select>` : type === "area" ? `<textarea data-ff="${k}" rows="2">${val}</textarea>` : `<input data-ff="${k}" value="${val}" ${type === "date" ? 'type="date"' : type === "num" ? 'inputmode="decimal"' : type === "tel" ? 'type="tel"' : 'type="text"'}${list ? ` list="dl-${k}"` : ""} autocomplete="off">${list ? `<datalist id="dl-${k}">${list.map((o) => `<option value="${esc(o)}">`).join("")}</datalist>` : ""}`;
@@ -1563,7 +1824,9 @@
   }
   function formCheck() {
     let f = S.form, v = f.v;
-    if (f.kind === "rcpt") return rcptCheck(v);
+    if (f.kind === "rcpt") return rcptCheck(v) || rcptVehCheck(v, !f.row, f.row);
+    if (f.kind === "veh") return vehCheck(v);
+    if (f.kind === "svc") return svcCheck(v);
     if (f.kind === "job") {
       if (!f.row) {
         let id = String(v.id).trim().toUpperCase();
@@ -1581,14 +1844,18 @@
     f.busy = !0, drawForm();
     let item = Object.fromEntries(Object.entries(f.v).map(([k, x]) => [k, typeof x == "string" ? x.trim() : x])), body = { u: S.key, action: f.kind, op: del ? "delete" : f.row ? "update" : "add", row: f.row, expect: f.expect, job: f.job, item };
     try {
-      let res = DEMO ? f.kind === "rcpt" ? previewRcpt(body) : previewForm(body) : await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
+      let res = DEMO ? f.kind === "rcpt" ? previewRcpt(body) : f.kind === "veh" || f.kind === "svc" ? previewVeh(body) : previewForm(body) : await fetch(DATA_URL, { method: "POST", body: JSON.stringify(body) }).then((r) => r.json());
       if (!res.ok) throw new Error(res.error || "Could not save.");
-      if (S.form = null, closeSheet(), f.kind === "job" && !f.row && (S.job = item.id), DEMO ? render() : await load(), f.kind === "job" && !f.row && S.nlAfter) {
+      if (S.form = null, closeSheet(), f.kind === "job" && !f.row && (S.job = item.id), f.kind === "rcpt" && item.vehicle && store.set("veh", item.vehicle), DEMO ? render() : await load(), f.kind === "veh" || f.kind === "svc") {
+        let back = f.kind === "veh" ? del ? null : item.name : S.vw || item.vehicle;
+        back && vehBy(back) ? vehDetail(back) : vehSheet();
+      }
+      if (f.kind === "job" && !f.row && S.nlAfter) {
         let nm = S.nlAfter;
         S.nlAfter = null, nlMatch(nm, item.id);
         return;
       }
-      buzz(), toast(del ? "Deleted." : f.kind === "rcpt" ? "Receipt saved." : "Saved to the sheet.");
+      buzz(), toast(del ? "Deleted." : f.kind === "rcpt" ? "Receipt saved." : f.kind === "svc" ? "Service logged." : "Saved to the sheet.");
     } catch (err) {
       f.busy = !1, f.err = navigator.onLine ? err.message : "No signal. Nothing was saved, try again when you have service.", drawForm();
     }
@@ -1623,7 +1890,25 @@
     }
     return { ok: !0 };
   }
-  var CATS = ["Fuel", "Materials", "Food", "Lodging", "Equipment", "Other"], CARDS = ["Gas card", "General card"], money = (n) => "$" + (+n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), CAT_COLOR = { Fuel: "#ec5b37", Materials: "#2f7be0", Food: "#eba312", Lodging: "#8b5cf6", Equipment: "#0ea5a5", Other: "#8a938c" }, RCPT = I('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>', 18), recsFor = (id) => (canEdit() ? S.data?.receipts : S.data?.myReceipts || []).filter((r) => r.job === id).sort((a, b) => b.date.localeCompare(a.date) || b.row - a.row), jobTotal = (id) => (S.data?.receipts || []).filter((r) => r.job === id).reduce((t, r) => t + (+r.amount || 0), 0);
+  var CATS = ["Fuel", "Materials", "Food", "Lodging", "Equipment", "Other"], CARDS = ["Gas card", "General card"], money = (n) => "$" + (+n || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), CAT_COLOR = { Labor: "#5b6b8c", Fuel: "#ec5b37", Materials: "#2f7be0", Food: "#eba312", Lodging: "#8b5cf6", Equipment: "#0ea5a5", Other: "#8a938c" }, RCPT = I('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>', 18), recsFor = (id) => (canEdit() ? S.data?.receipts : S.data?.myReceipts || []).filter((r) => r.job === id).sort((a, b) => b.date.localeCompare(a.date) || b.row - a.row), rcptTotal = (id) => (S.data?.receipts || []).filter((r) => r.job === id).reduce((t, r) => t + (+r.amount || 0), 0), jlCache = null;
+  function jobLabor(id) {
+    var _a, _b, _c;
+    let all = S.data?.hours || [];
+    if (!jlCache || jlCache.src !== all || jlCache.n !== all.length || jlCache.burden !== rules().burden || jlCache.ot !== rules().ot) {
+      let split = otSplit(all), by = {};
+      for (let e of all) {
+        let s = split.get(e);
+        if (!s) continue;
+        let J = by[_a = e.job] || (by[_a] = { h: 0, c: 0, ppl: {} }), c = costOf(e, s), h = s.reg + s.ot;
+        J.h += h, J.c += c;
+        let P = (_b = J.ppl)[_c = e.who] || (_b[_c] = { h: 0, c: 0 });
+        P.h += h, P.c += c;
+      }
+      jlCache = { src: all, n: all.length, burden: rules().burden, ot: rules().ot, by };
+    }
+    return jlCache.by[id] || { h: 0, c: 0, ppl: {} };
+  }
+  var jobTotal = (id) => rcptTotal(id) + jobLabor(id).c;
   function rcptForm(src) {
     let r = src.row ? src : null, job = src.job || mineOn(today())[0]?.job || "";
     S.form = {
@@ -1633,7 +1918,7 @@
       del: !1,
       busy: !1,
       err: "",
-      v: r ? { job: r.job, date: r.date, amount: String(r.amount), card: r.card, cat: r.cat, vendor: r.vendor || "", notes: r.notes || "" } : { job, date: today(), amount: "", card: "Gas card", cat: "Fuel", vendor: "", notes: "" }
+      v: r ? { job: r.job, date: r.date, amount: String(r.amount), card: r.card, cat: r.cat, vendor: r.vendor || "", notes: r.notes || "", vehicle: r.vehicle || "", miles: r.miles ? String(r.miles) : "", gallons: r.gallons ? String(r.gallons) : "" } : { job, date: today(), amount: "", card: "Gas card", cat: "Fuel", vendor: "", notes: "", vehicle: vehList().some((x) => x.name === store.get("veh")) ? store.get("veh") : vehList().length === 1 ? vehList()[0].name : "", miles: "", gallons: "" }
     }, drawForm();
   }
   function drawRcpt() {
@@ -1645,6 +1930,7 @@
       <label class="fl">Date<input type="date" data-ff="date" value="${v.date}" max="${today()}"></label></div>
     <div class="f2"><label class="fl">Card<select data-ff="card">${CARDS.map((c) => opt(c, c, c === v.card)).join("")}</select></label>
       <label class="fl">Category<select data-ff="cat">${CATS.map((c) => opt(c, c, c === v.cat)).join("")}</select></label></div>
+    ${rcptVehFields(v, !f.row)}
     <label class="fl">Where<input data-ff="vendor" value="${esc(v.vendor)}" placeholder="Chevron, Sherwin-Williams\u2026" autocomplete="off"></label>
     <label class="fl">Note<textarea data-ff="notes" rows="2" placeholder="Optional">${esc(v.notes)}</textarea></label>
     ${f.err ? `<p class="ferr" role="alert">${esc(f.err)}</p>` : ""}
@@ -1664,23 +1950,223 @@
   function rcptSection(j) {
     let list = recsFor(j.id), add = '<button class="addl" data-act="radd">+ Add receipt</button>';
     if (!canEdit()) return `<div class="sech"><div class="sec">Your receipts</div>${add}</div><div class="card rcl">${list.length ? list.map((r) => rcptRow(r, !1)).join("") : '<div class="empty">Got a gas or supply receipt for this job? Add it here.</div>'}</div>`;
-    let total = list.reduce((t, r) => t + (+r.amount || 0), 0), by = {};
+    let lab = jobLabor(j.id), total = list.reduce((t, r) => t + (+r.amount || 0), 0) + lab.c, by = { Labor: lab.c };
     list.forEach((r) => {
       by[r.cat] = (by[r.cat] || 0) + (+r.amount || 0);
     });
-    let cats = CATS.filter((c) => by[c]), shown = S.allRcpt === j.id ? list : list.slice(0, 6);
+    let cats = ["Labor", ...CATS].filter((c) => by[c]), shown = S.allRcpt === j.id ? list : list.slice(0, 6), ppl = Object.entries(lab.ppl).sort((a, b) => b[1].c - a[1].c), labRows = lab.h ? `<div class="jlab"><div class="jlh"><b>Labor</b><span>${hrsL(lab.h)} \xB7 ${money(lab.c)}</span></div>${ppl.map(([n, p]) => `<div class="jlp"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(first(n))}</span><small>${hrsL(p.h)}</small><b>${money0(p.c)}</b></div>`).join("")}</div>` : "";
     return `<div class="sech"><div class="sec">Costs <span class="only">only you and editors see this</span></div>${add}</div>
-  <div class="card rcl">${list.length ? `<div class="ctot"><b>${money(total)}</b><span>${list.length} receipt${list.length > 1 ? "s" : ""}</span></div>
+  <div class="card rcl">${list.length || lab.h ? `<div class="ctot"><b>${money(total)}</b><span>${[lab.h ? "labor" : "", list.length ? `${list.length} receipt${list.length > 1 ? "s" : ""}` : ""].filter(Boolean).join(" + ")}</span></div>
     <div class="cbar">${cats.map((c) => `<i style="flex:${by[c]};background:${CAT_COLOR[c]}"></i>`).join("")}</div>
     <div class="clg">${cats.map((c) => `<span><i style="background:${CAT_COLOR[c]}"></i>${c} <b>${money(by[c])}</b></span>`).join("")}</div>
-    ${shown.map((r) => rcptRow(r, !0)).join("")}${list.length > shown.length ? `<button class="lnk more" data-act="rall">Show all ${list.length}</button>` : ""}` : '<div class="empty">No receipts yet.</div>'}</div>`;
+    ${labRows}${shown.map((r) => rcptRow(r, !0)).join("")}${list.length > shown.length ? `<button class="lnk more" data-act="rall">Show all ${list.length}</button>` : ""}` : '<div class="empty">No receipts yet.</div>'}</div>`;
   }
   function previewRcpt(b) {
     let key = canEdit() ? "receipts" : "myReceipts", list = S.data[key] = S.data[key] || [], i = list.findIndex((r) => r.row === b.row);
     if (b.op === "delete")
       return list.splice(i, 1), { ok: !0 };
-    let it = { ...b.item, amount: +b.item.amount, by: i >= 0 ? list[i].by : S.me };
+    let it = { ...b.item, amount: +b.item.amount, miles: +b.item.miles || 0, gallons: +b.item.gallons || 0, by: i >= 0 ? list[i].by : S.me };
     return i >= 0 ? Object.assign(list[i], it) : list.push({ ...it, row: 500 + list.length }), { ok: !0 };
+  }
+  var TRUCK = I('<path d="M2.5 7.5h11v8.5h-11zM13.5 10.5h4.2l3.3 3.2v2.3h-7.5"/><circle cx="6.5" cy="17.2" r="1.9"/><circle cx="17" cy="17.2" r="1.9"/>', 18), WRENCH = I('<path d="M14.7 6.3a4.2 4.2 0 0 0-5.2 5.4L3.8 17.4a1.9 1.9 0 0 0 2.8 2.8l5.7-5.7a4.2 4.2 0 0 0 5.4-5.2l-2.6 2.6-2.4-.4-.4-2.4z"/>', 18), SVC_TYPES = ["Oil change", "Tires", "Brakes", "Repair", "Inspection", "Registration", "Insurance", "Other"], vehAll = () => S.data?.vehicles || [], vehList = () => vehAll().filter((v) => v.active !== !1), vehBy = (n) => vehAll().find((v) => v.name === n), vSvc = (n) => (S.data?.service || []).filter((s) => s.vehicle === n).sort((a, b) => a.date.localeCompare(b.date) || a.miles - b.miles), vFills = (n) => (S.data?.receipts || []).filter((r) => r.vehicle === n && r.cat === "Fuel" && +r.miles).sort((a, b) => a.date.localeCompare(b.date) || a.miles - b.miles), mi = (n) => Math.round(+n || 0).toLocaleString("en-US") + " mi", dDiff = (a, b) => Math.round((fromKey(b) - fromKey(a)) / 864e5);
+  function vReads(n) {
+    let v = vehBy(n), out = v?.start ? [{ date: "", miles: +v.start }] : [];
+    for (let r of (canEdit() ? S.data?.receipts : S.data?.myReceipts) || []) r.vehicle === n && +r.miles && out.push({ date: r.date, miles: +r.miles, rrow: r.row });
+    for (let s of vSvc(n)) +s.miles && out.push({ date: s.date, miles: +s.miles });
+    return out.sort((a, b) => a.date.localeCompare(b.date) || a.miles - b.miles);
+  }
+  var vLast = (n, upTo, skipRow) => {
+    let v = vehBy(n), m = upTo ? +v?.start || 0 : Math.max(+v?.last || 0, +v?.start || 0);
+    for (let x of vReads(n)) (!upTo || x.date <= upTo) && (!skipRow || x.rrow !== skipRow) && (m = Math.max(m, x.miles));
+    return m;
+  };
+  function vStats(n) {
+    let v = vehBy(n) || {}, now = today(), miles = vLast(n), reads = vReads(n), fills = vFills(n), svc = vSvc(n), at = (d) => {
+      let m = null;
+      for (let x of reads) x.date <= d && (m = x.miles);
+      return m;
+    }, legs = [];
+    for (let i = 1; i < fills.length; i++) {
+      let d = fills[i].miles - fills[i - 1].miles, g = +fills[i].gallons;
+      d > 0 && g > 0 && d / g < 60 && legs.push({ d, g, date: fills[i].date });
+    }
+    let recent = legs.slice(-6), mpg = recent.length ? recent.reduce((t, x) => t + x.d, 0) / recent.reduce((t, x) => t + x.g, 0) : null, a30 = at(addDays(now, -30)), m30 = a30 != null ? miles - a30 : null, mo = now.slice(0, 7), y0 = addDays(now, -365), fuelMo = fills.filter((r) => r.date.startsWith(mo)).reduce((t, r) => t + (+r.amount || 0), 0), fuelYr = (S.data?.receipts || []).filter((r) => r.vehicle === n && r.cat === "Fuel" && r.date >= y0).reduce((t, r) => t + (+r.amount || 0), 0), svcYr = svc.filter((s) => s.date >= y0).reduce((t, s) => t + (+s.cost || 0), 0), ay = at(y0) ?? reads[0]?.miles, milesYr = ay != null ? miles - ay : 0, cpm = milesYr > 200 ? (fuelYr + svcYr) / milesYr : null, oil = svc.filter((s) => s.type === "Oil change" && +s.miles).at(-1), every = +v.oilEvery || 5e3, oilLeft = oil ? +oil.miles + every - miles : null;
+    return { v, miles, mpg, legs, m30, fuelMo, fuelYr, svcYr, cpm, oil, every, oilLeft, svc, fills };
+  }
+  function vAlerts(n) {
+    let st = vStats(n), v = st.v, out = [];
+    st.oilLeft != null && st.oilLeft <= 500 && out.push({ bad: st.oilLeft < 0, t: st.oilLeft < 0 ? `Oil change ${mi(-st.oilLeft)} overdue` : `Oil change due in ${mi(st.oilLeft)}` });
+    for (let [k, l] of [["regDue", "Registration"], ["insDue", "Insurance"]]) if (v[k]) {
+      let d = dDiff(today(), v[k]);
+      d <= 30 && out.push({ bad: d < 0, t: d < 0 ? `${l} expired ${fmtDay(v[k], { month: "short", day: "numeric" })}` : d === 0 ? `${l} due today` : `${l} due in ${d} day${d === 1 ? "" : "s"}` });
+    }
+    return out;
+  }
+  var vAlertsAll = () => vehList().flatMap((v) => vAlerts(v.name).map((a) => ({ ...a, name: v.name }))), vSub = (v) => [v.details, v.plate].filter(Boolean).join(" \xB7 ");
+  function vehLabor(deskMode) {
+    if (!canEdit()) return "";
+    let al = vAlertsAll(), list = vehList(), rows = al.map((a) => `<button class="lr warn" data-veh="${esc(a.name)}"><span class="ln">${WARN}<span>${esc(a.name)}<small>${esc(a.t)}</small></span></span></button>`).join("");
+    return deskMode ? `<section class="dpan${al.length ? " warn" : ""}"><h2>Vehicles${al.length ? ` <span>${al.length}</span>` : ""}</h2>${al.length ? al.map((a) => `<button class="drow" data-veh="${esc(a.name)}">${WARN}<b>${esc(a.name)}</b><span>${esc(a.t)}</span></button>`).join("") : `<p class="dempty">${list.length ? "Nothing due." : "No vehicles yet."}</p>`}<button class="drow" data-act="vehopen">${TRUCK}<b>All vehicles</b><span>Mileage, MPG, service</span></button></section>` : `<div class="sec">Vehicles${al.length ? ` \xB7 ${al.length} need${al.length === 1 ? "s" : ""} a look` : ""}</div><div class="card">${rows}<button class="lr" data-act="vehopen"><span class="ln">${TRUCK}<span>${list.length ? "All vehicles" : "Set up your vehicles"}<small>${list.length ? list.map((v) => esc(v.name)).join(", ") : "Mileage, MPG, oil changes, registration"}</small></span></span>${R}</button></div>`;
+  }
+  function vehSheet() {
+    S.vw = null;
+    let list = vehList(), off = vehAll().filter((v) => v.active === !1), card = (v) => {
+      let s = vStats(v.name), al = vAlerts(v.name);
+      return `<button class="vcard" data-veh="${esc(v.name)}"><span class="vtop"><i class="vic">${TRUCK}</i><span class="vnm"><b>${esc(v.name)}</b><small>${esc(vSub(v)) || "Tap to see details"}</small></span><span class="vmi">${s.miles ? Math.round(s.miles).toLocaleString("en-US") : "\u2013"}<small>miles</small></span></span>
+      <span class="vst"><span><b>${s.mpg ? s.mpg.toFixed(1) : "\u2013"}</b><small>MPG</small></span><span><b>${s.m30 != null ? Math.round(s.m30).toLocaleString("en-US") : "\u2013"}</b><small>Miles, 30 days</small></span><span><b>${money0(s.fuelMo)}</b><small>Fuel this month</small></span></span>
+      ${al.length ? `<span class="val">${al.map((a) => `<em class="${a.bad ? "bad" : ""}">${WARN}${esc(a.t)}</em>`).join("")}</span>` : s.oilLeft != null ? `<span class="vok">Next oil change in ${mi(s.oilLeft)}</span>` : ""}</button>`;
+    };
+    showSheet(`<div class="ov" data-act="vclose"><div class="sheet pg ed vhs" role="dialog" aria-modal="true" aria-labelledby="vhH">
+    <div class="sh"><h2 id="vhH">Vehicles</h2><button class="done" data-act="vclose">Done</button></div>
+    <p class="sub">Miles come from receipts. Everyone types the odometer and gallons on fuel receipts, so MPG fills in by itself.</p>
+    ${list.length ? `<div class="vlist">${list.map(card).join("")}</div>` : '<div class="card"><div class="empty">No vehicles yet. Add your trucks and vans, then the crew picks one on every receipt.</div></div>'}
+    <div class="btns ${list.length ? "" : "one"}"><button class="btn go" data-act="vadd">${PLUS}Add a vehicle</button>${list.length ? `<button class="btn" data-act="svcadd">${WRENCH}Log service</button>` : ""}</div>
+    ${off.length ? `<div class="sec">Not in use</div><div class="card">${off.map((v) => `<button class="lr" data-veh="${esc(v.name)}"><span class="ln">${TRUCK}<span>${esc(v.name)}<small>${mi(vLast(v.name))}</small></span></span>${R}</button>`).join("")}</div>` : ""}
+  </div></div>`);
+  }
+  function vehDetail(n) {
+    let st = vStats(n), v = st.v;
+    if (!v.name) return vehSheet();
+    S.vw = n;
+    let tile = (b, s) => `<div class="vt"><b>${b}</b><small>${s}</small></div>`, due = (k, l) => {
+      if (!v[k]) return `<div class="vdue"><span>${l}</span><em class="mute">Add the date</em></div>`;
+      let d = dDiff(today(), v[k]);
+      return `<div class="vdue"><span>${l}</span><em class="${d < 0 ? "bad" : d <= 30 ? "warn" : ""}">${fmtDay(v[k], { month: "short", day: "numeric", year: "numeric" })}${d < 0 ? " \xB7 expired" : d <= 30 ? ` \xB7 ${d} day${d === 1 ? "" : "s"}` : ""}</em></div>`;
+    }, oilTxt = st.oil ? st.oilLeft < 0 ? `<em class="bad">${mi(-st.oilLeft)} overdue</em>` : `<em class="${st.oilLeft <= 500 ? "warn" : ""}">in ${mi(st.oilLeft)}</em>` : '<em class="mute">Log the last one</em>', hist = [...st.fills.map((r) => ({ date: r.date, miles: +r.miles, k: "fuel", r })), ...st.svc.map((s) => ({ date: s.date, miles: +s.miles, k: "svc", s }))].sort((a, b) => b.date.localeCompare(a.date) || b.miles - a.miles), legBy = Object.fromEntries(st.legs.map((l) => [l.date + "|" + l.d, l])), shown = S.vAll ? hist : hist.slice(0, 12), line = (h) => {
+      if (h.k === "svc") {
+        let s = h.s;
+        return `<button class="rc vh" data-svc="${s.row}"><span class="rcd"><small>${fmtDay(s.date, { month: "short" })}</small>${+s.date.slice(8, 10)}</span><span class="rcm"><b>${WRENCH}${esc(s.type)}</b><small>${esc([mi(s.miles), s.shop].filter(Boolean).join(" \xB7 "))}</small></span><span class="rca">${s.cost ? money(s.cost) : ""}</span></button>`;
+      }
+      let r = h.r, i = st.fills.indexOf(r), prev = st.fills[i - 1], d = prev ? r.miles - prev.miles : 0, mpg = d > 0 && +r.gallons ? d / r.gallons : 0;
+      return `<button class="rc vh" data-rrow="${r.row}"><span class="rcd"><small>${fmtDay(r.date, { month: "short" })}</small>${+r.date.slice(8, 10)}</span><span class="rcm"><b>${esc(r.vendor || "Fuel")}</b><small>${esc([mi(r.miles), r.gallons ? (+r.gallons).toFixed(1) + " gal" : "", mpg && mpg < 60 ? mpg.toFixed(1) + " MPG" : ""].filter(Boolean).join(" \xB7 "))}</small></span><span class="rca">${money(r.amount)}</span></button>`;
+    };
+    showSheet(`<div class="ov" data-act="vclose"><div class="sheet pg ed vhs" role="dialog" aria-modal="true" aria-labelledby="vdH">
+    <div class="sh"><h2 id="vdH"><button class="shb" data-act="vback" aria-label="All vehicles">${L}</button>${esc(v.name)}</h2><button class="done" data-act="vclose">Done</button></div>
+    ${vSub(v) ? `<p class="sub">${esc(vSub(v))}</p>` : ""}
+    <div class="vhero"><div><b>${st.miles ? Math.round(st.miles).toLocaleString("en-US") : "\u2013"}</b><span>miles on the odometer</span></div>${TRUCK}</div>
+    <div class="vtiles">${tile(st.mpg ? st.mpg.toFixed(1) : "\u2013", "MPG")}${tile(st.m30 != null ? Math.round(st.m30).toLocaleString("en-US") : "\u2013", "Miles, 30 days")}${tile(money0(st.fuelMo), "Fuel this month")}${tile(st.cpm ? "$" + st.cpm.toFixed(2) : "\u2013", "Per mile, 12 mo")}${tile(money0(st.fuelYr), "Fuel, 12 mo")}${tile(money0(st.svcYr), "Service, 12 mo")}</div>
+    <div class="sec">Coming up</div>
+    <div class="card vdues"><div class="vdue"><span>Oil change <small>every ${mi(st.every)}</small></span>${oilTxt}</div>${due("regDue", "Registration")}${due("insDue", "Insurance")}</div>
+    <div class="btns"><button class="btn go" data-act="svcadd">${WRENCH}Log service</button><button class="btn" data-act="vedit">${PENCIL}Edit vehicle</button></div>
+    <div class="sec">History</div>
+    <div class="card rcl">${shown.length ? shown.map(line).join("") : '<div class="empty">Fill-ups and service show up here.</div>'}${hist.length > shown.length ? `<button class="lnk more" data-act="vall">Show all ${hist.length}</button>` : ""}</div>
+  </div></div>`);
+  }
+  function vehForm(v) {
+    S.form = {
+      kind: "veh",
+      row: v?.row || null,
+      expect: v ? { name: v.name } : null,
+      del: !1,
+      busy: !1,
+      err: "",
+      v: v ? { name: v.name, plate: v.plate || "", details: v.details || "", oilEvery: String(v.oilEvery || 5e3), regDue: v.regDue || "", insDue: v.insDue || "", start: v.start ? String(v.start) : "", active: v.active !== !1 ? "yes" : "no", notes: v.notes || "" } : { name: "", plate: "", details: "", oilEvery: "5000", regDue: "", insDue: "", start: "", active: "yes", notes: "" }
+    }, drawForm();
+  }
+  function drawVeh() {
+    let f = S.form, v = f.v, inp = (k, l, ph = "", t = "text", extra = "") => `<label class="fl">${l}<input data-ff="${k}" value="${esc(v[k])}" placeholder="${ph}"${t === "num" ? ' inputmode="numeric"' : t === "date" ? ' type="date"' : ""} autocomplete="off"${extra}></label>`;
+    showSheet(`<div class="ov" data-act="fclose"><div class="sheet ed" role="dialog" aria-modal="true" aria-labelledby="fH">
+    <div class="sh"><h2 id="fH">${f.row ? "Edit vehicle" : "Add a vehicle"}</h2><button class="done" data-act="fclose">Cancel</button></div>
+    ${inp("name", "Name", "Truck 1, White van\u2026")}
+    <div class="f2">${inp("details", "Year, make, model", "2019 Ford F-250")}${inp("plate", "Plate", "C12345A")}</div>
+    <div class="f2">${inp("start", "Odometer now", "84210", "num")}${inp("oilEvery", "Oil change every (mi)", "5000", "num")}</div>
+    <div class="f2">${inp("regDue", "Registration due", "", "date")}${inp("insDue", "Insurance due", "", "date")}</div>
+    ${f.row ? `<label class="fl">In use<select data-ff="active"><option value="yes"${v.active === "yes" ? " selected" : ""}>Yes, the crew can pick it</option><option value="no"${v.active === "no" ? " selected" : ""}>No, sold or parked</option></select></label>` : ""}
+    <label class="fl">Note<textarea data-ff="notes" rows="2" placeholder="Optional">${esc(v.notes)}</textarea></label>
+    ${f.err ? `<p class="ferr" role="alert">${esc(f.err)}</p>` : ""}
+    <div class="btns one"><button class="btn go" data-act="fsave"${f.busy ? " disabled" : ""}>${f.busy ? "Saving\u2026" : "Save vehicle"}</button></div>
+  </div></div>`);
+  }
+  function vehCheck(v) {
+    if (v.name = String(v.name).trim(), !v.name) return "Give the vehicle a name, like Truck 1.";
+    if (vehAll().some((x) => x.name.toLowerCase() === v.name.toLowerCase() && x.row !== S.form.row)) return "There is already a vehicle with that name.";
+    for (let k of ["start", "oilEvery"])
+      if (v[k] = String(v[k]).replace(/[,\s]/g, ""), v[k] && !(+v[k] > 0)) return k === "start" ? "Odometer should be a number, like 84210." : "Oil change miles should be a number, like 5000.";
+    return "";
+  }
+  function svcForm(src) {
+    let s = src.row ? src : null, veh = s?.vehicle || src.vehicle || S.vw || (vehList().length === 1 ? vehList()[0].name : "");
+    S.form = {
+      kind: "svc",
+      row: s?.row || null,
+      expect: s ? { vehicle: s.vehicle, date: s.date } : null,
+      del: !1,
+      busy: !1,
+      err: "",
+      v: s ? { vehicle: s.vehicle, date: s.date, miles: String(s.miles || ""), type: s.type, cost: s.cost ? String(s.cost) : "", shop: s.shop || "", notes: s.notes || "" } : { vehicle: veh, date: today(), miles: "", type: "Oil change", cost: "", shop: "", notes: "" }
+    }, drawForm();
+  }
+  function drawSvc() {
+    let f = S.form, v = f.v, opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? " selected" : ""}>${esc(l)}</option>`, last = v.vehicle ? vLast(v.vehicle) : 0;
+    showSheet(`<div class="ov" data-act="fclose"><div class="sheet ed" role="dialog" aria-modal="true" aria-labelledby="fH">
+    <div class="sh"><h2 id="fH">${f.row ? "Edit service" : "Log service"}</h2><button class="done" data-act="fclose">Cancel</button></div>
+    <label class="fl">Vehicle<select data-ff="vehicle">${opt("", "Pick a vehicle", !v.vehicle)}${vehAll().filter((x) => x.active !== !1 || x.name === v.vehicle).map((x) => opt(x.name, x.name, x.name === v.vehicle)).join("")}</select></label>
+    <div class="f2"><label class="fl">What<select data-ff="type">${SVC_TYPES.map((t) => opt(t, t, t === v.type)).join("")}</select></label><label class="fl">Date<input type="date" data-ff="date" value="${v.date}" max="${today()}"></label></div>
+    <div class="f2"><label class="fl">Odometer<input data-ff="miles" inputmode="numeric" value="${esc(v.miles)}" placeholder="${last ? Math.round(last) : "84210"}" autocomplete="off">${last ? `<small class="fh">Last reading ${mi(last)}</small>` : ""}</label>
+      <label class="fl">Cost<span class="amt"><i>$</i><input data-ff="cost" inputmode="decimal" placeholder="0.00" value="${esc(v.cost)}" autocomplete="off"></span></label></div>
+    <label class="fl">Shop<input data-ff="shop" value="${esc(v.shop)}" placeholder="Les Schwab, Jiffy Lube\u2026" autocomplete="off"></label>
+    <label class="fl">Note<textarea data-ff="notes" rows="2" placeholder="Optional">${esc(v.notes)}</textarea></label>
+    ${f.err ? `<p class="ferr" role="alert">${esc(f.err)}</p>` : ""}
+    <div class="btns ${f.row ? "" : "one"}"><button class="btn go" data-act="fsave"${f.busy ? " disabled" : ""}>${f.busy ? "Saving\u2026" : "Save"}</button>${f.row ? `<button class="btn del" data-act="fdel"${f.busy ? " disabled" : ""}>${f.del ? "Tap again to delete" : "Delete"}</button>` : ""}</div>
+  </div></div>`);
+  }
+  function svcCheck(v) {
+    return v.vehicle ? !v.date || v.date > today() ? "Pick the date of the service." : (v.miles = String(v.miles).replace(/[,\s]/g, ""), +v.miles > 0 ? (v.cost = String(v.cost).replace(/[$,\s]/g, ""), v.cost && !(+v.cost >= 0) ? "Type the cost, like 89.99." : "") : "Type the odometer miles, like 84210.") : "Pick the vehicle.";
+  }
+  function rcptVehFields(v, isNew) {
+    if (v.cat !== "Fuel") return "";
+    let list = vehAll().filter((x) => x.active !== !1 || x.name === v.vehicle);
+    if (!list.length) return "";
+    let opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? " selected" : ""}>${esc(l)}</option>`, last = v.vehicle ? vLast(v.vehicle) : 0;
+    return `<div class="f2"><label class="fl">Vehicle<select data-ff="vehicle">${opt("", "Pick one", !v.vehicle)}${list.map((x) => opt(x.name, x.name, x.name === v.vehicle)).join("")}</select></label>
+    <label class="fl">Odometer<input data-ff="miles" inputmode="numeric" value="${esc(v.miles)}" placeholder="Miles now" autocomplete="off"></label></div>
+    ${last ? `<small class="fh vlast">Last reading for ${esc(v.vehicle)}: ${mi(last)}</small>` : ""}
+    ${v.cat === "Fuel" ? `<label class="fl">Gallons<input data-ff="gallons" inputmode="decimal" value="${esc(v.gallons)}" placeholder="18.4" autocomplete="off"></label>` : ""}`;
+  }
+  function rcptVehCheck(v, isNew, row) {
+    if (v.cat !== "Fuel")
+      return v.vehicle = "", v.miles = "", v.gallons = "", "";
+    if (!vehList().length || !isNew && !v.vehicle) return "";
+    if (!v.vehicle) return "Pick the vehicle you drove.";
+    if (v.miles = String(v.miles || "").replace(/[,\s]/g, ""), !/^\d+$/.test(v.miles) || !(+v.miles > 0)) return "Type the odometer miles, like 84210. It's needed to save a receipt.";
+    let ve = vehBy(v.vehicle), prev = canEdit() ? vLast(v.vehicle, v.date, row) : isNew && (!ve?.lastDate || v.date >= ve.lastDate) && +ve?.last || 0;
+    return prev && +v.miles < prev ? `That's lower than the last reading for ${v.vehicle} (${mi(prev)}). Check the odometer.` : prev && +v.miles > prev + 5e3 ? `That's over 5,000 miles since the last reading for ${v.vehicle} (${mi(prev)}). Check the number.` : v.cat === "Fuel" && (v.gallons = String(v.gallons || "").replace(/[,\s]/g, ""), !(+v.gallons > 0 && +v.gallons <= 150)) ? "Type the gallons from the receipt, like 18.4." : "";
+  }
+  function previewVeh(b) {
+    var _a, _b;
+    let it = b.item;
+    if (b.action === "veh") {
+      let list2 = (_a = S.data).vehicles || (_a.vehicles = []), x = b.row ? list2.find((v) => v.row === b.row) : null, nv = { name: it.name, plate: it.plate, details: it.details, oilEvery: +it.oilEvery || 5e3, regDue: it.regDue, insDue: it.insDue, start: +it.start || 0, active: it.active !== "no", notes: it.notes };
+      if (x) {
+        let old = x.name;
+        if (Object.assign(x, nv), old !== nv.name) for (let r of [...S.data.receipts || [], ...S.data.service || []]) r.vehicle === old && (r.vehicle = nv.name);
+      } else list2.push({ ...nv, row: 700 + list2.length, last: nv.start });
+      return { ok: !0 };
+    }
+    let list = (_b = S.data).service || (_b.service = []), i = list.findIndex((s) => s.row === b.row);
+    if (b.op === "delete")
+      return list.splice(i, 1), { ok: !0 };
+    let it2 = { vehicle: it.vehicle, date: it.date, miles: +it.miles, type: it.type, cost: +it.cost || 0, shop: it.shop, notes: it.notes };
+    return i >= 0 ? Object.assign(list[i], it2) : list.push({ ...it2, row: 800 + list.length, by: S.me }), { ok: !0 };
+  }
+  function demoVehicles(d) {
+    if (d.vehicles) return;
+    let t = today(), V = [["Truck 1", "2019 Ford F-250", "C48213K", 84210, 13.8, addDays(t, 140), addDays(t, 61)], ["Truck 2", "2017 Chevy Silverado 2500", "D11907P", 121530, 12.6, addDays(t, 18), addDays(t, 200)], ["Van", "2021 Ford Transit 250", "B77420Q", 39880, 16.4, addDays(t, 260), addDays(t, 9)]];
+    d.vehicles = V.map(([name, details, plate, start, , regDue, insDue], i) => ({ row: 2 + i, name, details, plate, start: start - 3400, oilEvery: 5e3, regDue, insDue, active: !0, notes: "" })), d.service = [];
+    let row = 900, who = (d.crew || []).map((c) => c.name), recs = d.receipts || (d.receipts = []);
+    V.forEach(([name, , , end, mpg], i) => {
+      let m = end - 3400, fills = 7 + i;
+      for (let k = 0; k < fills; k++) {
+        let date = addDays(t, -((fills - k) * 7) + i), gal = 15 + (k * 7 + i * 3) % 9, step = Math.round(gal * (mpg + (k % 3 - 1) * 0.6));
+        m += step, recs.push({ row: 600 + i * 20 + k, date, job: (d.jobs || [])[k % Math.max(1, (d.jobs || []).length)]?.id || "", amount: Math.round(gal * 4.39 * 100) / 100, cat: "Fuel", card: "Gas card", vendor: ["Chevron", "Shell", "Costco Gas", "Arco"][(k + i) % 4], notes: "", by: who[(k + i) % who.length] || "", vehicle: name, miles: m, gallons: gal });
+      }
+      d.vehicles[i].last = m, d.vehicles[i].lastDate = t;
+      let when = (at) => {
+        let f = recs.find((r) => r.vehicle === name && r.miles >= at);
+        return f ? addDays(f.date, -1) : addDays(t, -3);
+      }, oilAt = i === 1 ? m - 4720 : m - 2100 - i * 400;
+      d.service.push({ row: row++, date: when(oilAt), vehicle: name, miles: oilAt, type: "Oil change", cost: 89.99, shop: "Jiffy Lube", notes: "", by: d.demoUser }), i === 0 && d.service.push({ row: row++, date: when(m - 1300), vehicle: name, miles: m - 1300, type: "Tires", cost: 1184.6, shop: "Les Schwab", notes: "4 new, alignment", by: d.demoUser }), i === 2 && d.service.push({ row: row++, date: when(m - 2900), vehicle: name, miles: m - 2900, type: "Brakes", cost: 412.3, shop: "Les Schwab", notes: "Front pads and rotors", by: d.demoUser });
+    });
   }
   function siteMap(j) {
     if (!j.geo) return "";
@@ -1800,7 +2286,7 @@
   function openJobFrom(id, src) {
     if (!vtOK() || !src || desk()) return openJob(id);
     clearVT(), nameSource(src), document.startViewTransition(() => {
-      S.listY = scrollY, S.job = id, history.pushState({ job: id }, ""), scrollTo(0, 0), clearVT(), render("vt"), nameJobPage();
+      S.listY = scrollY, S.job = id, navPush("job"), scrollTo(0, 0), clearVT(), render("vt"), nameJobPage();
     }).finished.finally(() => {
       clearVT(), countUp();
     });
@@ -1826,7 +2312,7 @@
     requestAnimationFrame(f);
   }
   function cbarTitle() {
-    return S.job ? jobById(S.job)?.name || "" : S.tab === "week" ? S.week === mondayOf(today()) ? "This week" : `Week of ${fmtDay(S.week, { month: "short", day: "numeric" })}` : S.tab === "cal" ? fromKey(S.month).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : S.tab === "jobs" ? "Jobs" : S.tab === "labor" ? "Labor \xB7 " + fromKey(S.lmonth || today()).toLocaleDateString("en-US", { month: "long" }) : "Today \xB7 " + fmtDay(today(), { weekday: "short", month: "short", day: "numeric" });
+    return S.job ? jobById(S.job)?.name || "" : S.tab === "week" ? S.week === mondayOf(today()) ? "This week" : `Week of ${fmtDay(S.week, { month: "short", day: "numeric" })}` : S.tab === "cal" ? fromKey(S.month).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : S.tab === "jobs" ? "Jobs" : S.tab === "labor" ? OFFICE + " \xB7 " + lRange().title : "Today \xB7 " + fmtDay(today(), { weekday: "short", month: "short", day: "numeric" });
   }
   function cbarUpdate() {
     let bar = $("#cbar"), band = $("#app .band");
@@ -1866,8 +2352,30 @@
       }, 200)) : (a.style.transform = "", a.style.opacity = "");
       return;
     }
-    S.job || !["week", "cal"].includes(S.tab) || !quick || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || e.target.closest(".band, .tabbar, .fab, input, select, textarea") || $(`#app [data-act=${S.tab === "week" ? "w" : "m"}${dx < 0 ? "next" : "prev"}]`)?.click();
+    if (!(!quick || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || e.target.closest(".tabbar, .fab, input, select, textarea") || sideScroller(e.target))) {
+      if (S.job || !["week", "cal"].includes(S.tab) || S.tab === "cal" && !e.target.closest(".cal")) return swipeTabs(dx < 0 ? 1 : -1);
+      e.target.closest(".band") || $(`#app [data-act=${S.tab === "week" ? "w" : "m"}${dx < 0 ? "next" : "prev"}]`)?.click();
+    }
   }, { passive: !0 });
+  function sideScroller(el) {
+    for (; el && el !== document.body; el = el.parentElement)
+      if (el.scrollWidth > el.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return !0;
+    return !1;
+  }
+  function swipeTabs(dir) {
+    let pt = [...document.querySelectorAll("#app .ptabs [data-ptab]")], i = pt.findIndex((b) => b.getAttribute("aria-selected") === "true");
+    if (pt.length && pt[i + dir]) {
+      pt[i + dir].click(), chipInView(pt[i + dir].parentElement);
+      let k = pt[i + dir].dataset.ptab, panel = document.querySelector(`[data-ptp="${k}"]`);
+      panel && motionOK.matches && (panel.classList.remove("ptin", "ptinl"), panel.offsetWidth, panel.classList.add(dir > 0 ? "ptin" : "ptinl"));
+      let bar = pt[0].parentElement;
+      bar.getBoundingClientRect().top < 0 && scrollTo({ top: scrollY + bar.getBoundingClientRect().top - 8, behavior: "auto" });
+      return;
+    }
+    if (S.job) return;
+    let tabs = [...document.querySelectorAll("#tabs button[data-tab]")].map((b) => b.dataset.tab), j = tabs.indexOf(S.tab), nx = tabs[j + dir];
+    j < 0 || !nx || (buzz(), navTab(nx), S.tab = nx, scrollTo(0, 0), render(dir > 0 ? "next" : "prev"));
+  }
   var sd = null;
   function onSheetMove(e) {
     if (!sd) return;
@@ -1876,7 +2384,7 @@
   }
   document.addEventListener("touchstart", (e) => {
     let sheet = e.target.closest(".sheet");
-    if (!sheet || e.touches.length !== 1) return;
+    if (!sheet || sheet.classList.contains("pg") || e.touches.length !== 1) return;
     let top = e.target.closest(".sh, .sbar") || e.touches[0].clientY - sheet.getBoundingClientRect().top < 34, inScroll = e.target.closest("#sres"), field = e.target.closest("input, textarea, select");
     !top && (field || inScroll || sheet.scrollTop > 0) || (sd = { y: e.touches[0].clientY, t: Date.now(), sheet, ov: sheet.parentElement, dy: 0, on: !1 }, sd.ov.classList.remove("anim"), sheet.style.animation = "none", document.addEventListener("touchmove", onSheetMove, { passive: !1 }));
   }, { passive: !0 });
@@ -1901,11 +2409,46 @@
     return `<div class="card prog"><div class="ph"><b>${head}</b><span>${sub}</span></div><div class="pbar">${segs}</div>
     <div class="pends"><span>${fmtDay(days[0], { month: "short", day: "numeric" })}</span><span>${fmtDay(days[total - 1], { month: "short", day: "numeric" })}</span></div></div>`;
   }
-  var jdot = (id) => `<i class="sw" style="background:${jobColor(id)}"></i>`, motionOK = matchMedia("(prefers-reduced-motion: no-preference)"), sheetT = 0;
+  var jdot = (id) => `<i class="sw" style="background:${jobColor(id)}"></i>`, BRIEF = I('<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12.5h18"/>', 18), SCHED = I('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3M8 17h6"/>', 18), ADD_ITEMS = [
+    ["receipt", RCPT, "Receipt", "Gas, supplies, materials"],
+    ["job", BRIEF, "Job", "A new job and its address"],
+    ["sched", SCHED, "Schedule", "Crew on a job, or a day off"],
+    ["hours", CLOCK, "Hours", "Add worked hours for someone"],
+    ["pto", PLANE, "Time off", "PTO, or set a balance"],
+    ["svc", WRENCH, "Vehicle service", "Oil change, tires, repairs"]
+  ];
+  function addMenu() {
+    showSheet(`<div class="ov" data-act="fclose"><div class="sheet ed addm" role="dialog" aria-modal="true" aria-labelledby="amH">
+    <div class="sh"><h2 id="amH">Add</h2><button class="done" data-act="fclose">Cancel</button></div>
+    <div class="card aml">${ADD_ITEMS.map(([k, ic, t, sub]) => `<button class="amr" data-act="addpick" data-pick="${k}"><i class="ami">${ic}</i><span><b>${t}</b><small>${sub}</small></span>${R}</button>`).join("")}</div>
+  </div></div>`);
+  }
+  function addPick(k) {
+    if (k === "receipt") return rcptForm({ job: S.job || "" });
+    if (k === "job") return jobForm(null);
+    if (k === "sched") return editor({ date: S.tab === "cal" ? S.sel : S.tab === "week" && S.week > today() ? S.week : today() });
+    if (k === "hours")
+      return S.lsheet = null, hoursForm(null);
+    if (k === "pto") return ptoAdmin();
+    if (k === "svc") return vehList().length ? svcForm({}) : vehSheet();
+  }
+  var motionOK = matchMedia("(prefers-reduced-motion: no-preference)"), sheetT = 0;
+  function pageHead(ov) {
+    let sh = ov.querySelector(".sheet>.sh"), h2 = sh?.querySelector("h2");
+    if (!h2) return;
+    let up = h2.querySelector(".shb"), act = (up || sh.querySelector(".done"))?.dataset.act || "close", t = h2.cloneNode(!0);
+    t.querySelector(".shb")?.remove(), t.removeAttribute("id"), ov.insertAdjacentHTML("afterbegin", `<header class="band pgh">${TOPO("bar")}<div class="w jp"><div class="jtop"><button class="back" data-act="${act}">${L}Back</button></div><h1>${t.innerHTML}</h1></div></header>`);
+  }
   function showSheet(html) {
     clearTimeout(sheetT);
-    let box = $("#sheet"), fresh = !box.firstChild || box.querySelector(".ov.out");
-    box.innerHTML = html, document.documentElement.classList.add("locked");
+    let box = $("#sheet"), keep = $("#pgkeep"), was = box.querySelector(".ov:not(.out)"), t = document.createElement("template");
+    t.innerHTML = html;
+    let ovN = t.content.querySelector(".ov"), page = !!ovN?.querySelector(".sheet.pg"), fresh = !box.firstChild || !!box.querySelector(".ov.out");
+    !was && !keep.firstChild && TRAIL[TRAIL.length - 1] !== "sheet" && navPush("sheet"), page ? (ovN.classList.add("pg"), (keep.firstChild || was?.classList.contains("pg")) && (fresh = !1), keep.innerHTML = "") : was?.classList.contains("pg") && (was.classList.remove("anim"), was.inert = !0, keep.replaceChildren(was), fresh = !0);
+    let keepX = [...box.querySelectorAll(".tsp, .ptabs")].map((e) => e.scrollLeft);
+    box.replaceChildren(t.content), page && pageHead(box.querySelector(".ov")), box.querySelectorAll(".tsp, .ptabs").forEach((e, i) => {
+      e.scrollLeft = keepX[i] || 0, chipInView(e);
+    }), document.documentElement.classList.add("locked");
     let sh = box.querySelector(".sheet");
     if (sh) {
       let bar = sh.querySelector(":scope>.sh");
@@ -1913,15 +2456,28 @@
     }
     fresh && motionOK.matches && box.querySelector(".ov").classList.add("anim");
   }
-  function closeSheet() {
-    let box = $("#sheet"), ov = box.querySelector(".ov");
-    if (document.documentElement.classList.remove("locked"), !ov || !motionOK.matches) {
-      box.innerHTML = "";
-      return;
-    }
+  function chipInView(row) {
+    let c = row.querySelector("[aria-selected=true]");
+    if (!c || row.scrollWidth <= row.clientWidth) return;
+    let l = c.offsetLeft - row.offsetLeft, pad2 = 24;
+    l - pad2 < row.scrollLeft ? row.scrollLeft = Math.max(0, l - pad2) : l + c.offsetWidth + pad2 > row.scrollLeft + row.clientWidth && (row.scrollLeft = l + c.offsetWidth + pad2 - row.clientWidth);
+  }
+  function closeSheet(now) {
+    let box = $("#sheet"), keep = $("#pgkeep"), ov = box.querySelector(".ov");
+    if (document.documentElement.classList.remove("locked"), !ov || !motionOK.matches || now)
+      return box.innerHTML = "", keep.innerHTML = "", navSettle();
     ov.classList.remove("anim"), ov.classList.add("out"), clearTimeout(sheetT), sheetT = setTimeout(() => {
-      box.innerHTML = "";
-    }, 220);
+      box.innerHTML = "", keep.innerHTML = "";
+    }, 220), navSettle();
+  }
+  var navST = 0;
+  function navSettle() {
+    clearTimeout(navST), navST = setTimeout(() => {
+      !openTop() && !$("#pgkeep .ov") && navDrop("sheet");
+    }, 320);
+  }
+  function leavePages() {
+    return $("#sheet .ov.pg, #pgkeep .ov") ? (Object.assign(S, { lsheet: null, ts: null, pt: null, ptBack: !1, vw: null, vAll: !1, rpBack: !1, fromTs: !1 }), closeSheet(!0), !0) : !1;
   }
   var PRESS = "button, a.btn, .ov .pick button, label.ck", pressEl = null, pressT = 0, pressXY = null, unpress = () => {
     clearTimeout(pressT), pressEl?.classList.remove("press"), pressEl = null;
@@ -1976,13 +2532,13 @@
   }
   var navT = 0;
   function render(nav) {
-    if (S.splashHold) {
+    if (applyAccent(), S.splashHold) {
       S.splashDirty = !0;
       return;
     }
     render2();
-    let fab = canEdit() && S.me && (!S.job || desk() && S.tab === "jobs") && ["today", "week", "cal", "jobs", "labor"].includes(S.tab) && !!S.data && !(desk() && S.tab === "labor");
-    fab && $("#app").insertAdjacentHTML("beforeend", S.tab === "labor" ? `<button class="fab" data-act="hadd">${PLUS}Add hours</button>` : S.tab === "jobs" ? `<button class="fab" data-act="jnew">${PLUS}New job</button>` : `<button class="fab" data-act="edadd">${PLUS}Add</button>`);
+    let fab = canEdit() && S.me && (!S.job || desk() && S.tab === "jobs") && ["today", "week", "cal", "jobs", "labor"].includes(S.tab) && !!S.data && desk() && S.tab !== "labor";
+    fab && $("#app").insertAdjacentHTML("beforeend", `<button class="fab" data-act="addmenu" aria-haspopup="dialog">${PLUS}Add</button>`);
     let a = $("#app");
     a.className = "", fab && a.classList.add("has-fab"), nav && motionOK.matches && (a.offsetWidth, a.classList.add("nv-" + nav), clearTimeout(navT), navT = setTimeout(() => {
       a.classList.remove("nv-" + nav);
@@ -1998,13 +2554,15 @@
   });
   function sideBar() {
     let nav = $("#tabs");
-    nav.querySelector(".slg") || (nav.insertAdjacentHTML("afterbegin", `<div class="slg" aria-hidden="true">${LOGO}</div>`), nav.insertAdjacentHTML("beforeend", '<div class="sfoot"></div>')), nav.querySelector(".sfoot").innerHTML = `<span class="av" style="background:${avColor(S.me)}">${esc(S.me[0])}</span><span><b>${esc(first(S.me))}</b><small>${DEMO ? "Demo" : canEdit() ? "Can edit" : "Crew"}</small></span>`, nav.querySelector(".scol") || nav.querySelector(".slg").insertAdjacentHTML("afterend", `<button class="scol" data-act="slim" aria-label="Collapse the sidebar" title="Collapse the sidebar">${I('<path d="M15 6l-6 6 6 6"/>', 18)}</button>`), canEdit() && !nav.querySelector("[data-tab=labor]") && nav.querySelector("[data-tab=jobs]").insertAdjacentHTML("afterend", `<button data-tab="labor">${I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 24)}Labor</button>`), canEdit() || nav.querySelector("[data-tab=labor]")?.remove(), nav.style.setProperty("--tn", nav.querySelectorAll("button[data-tab]").length), nav.querySelectorAll("button[data-tab]").forEach((b) => {
+    nav.querySelector(".slg") || (nav.insertAdjacentHTML("afterbegin", `<div class="slg" aria-hidden="true">${LOGO}</div>`), nav.insertAdjacentHTML("beforeend", '<div class="sfoot"></div>')), nav.querySelector(".sfoot").innerHTML = `<span class="av" style="background:${avColor(S.me)}">${esc(S.me[0])}</span><span><b>${esc(first(S.me))}</b><small>${DEMO ? "Demo" : canEdit() ? "Can edit" : "Crew"}</small></span>`, nav.querySelector(".scol") || nav.querySelector(".slg").insertAdjacentHTML("afterend", `<button class="scol" data-act="slim" aria-label="Collapse the sidebar" title="Collapse the sidebar">${I('<path d="M15 6l-6 6 6 6"/>', 18)}</button>`), canEdit() && !nav.querySelector("[data-tab=labor]") && nav.querySelector("[data-tab=jobs]").insertAdjacentHTML("afterend", `<button data-tab="labor">${I('<path d="M4 20V4M4 20h16"/><path d="M8.5 16v-4M13 16V8M17.5 16v-6"/>', 24)}${OFFICE}</button>`), canEdit() || nav.querySelector("[data-tab=labor]")?.remove();
+    let tp = canEdit() && !desk(), pb = nav.querySelector(".tplus");
+    tp && !pb ? nav.querySelector("[data-tab=cal]").insertAdjacentHTML("afterend", `<button class="tplus" data-act="addmenu" aria-haspopup="dialog">${PLUS}Add</button>`) : tp || pb?.remove(), nav.classList.toggle("tp", tp), nav.style.setProperty("--tn", nav.querySelectorAll("button[data-tab]").length), nav.querySelectorAll("button[data-tab]").forEach((b) => {
       b.title = b.textContent.trim();
     });
     let lb = nav.querySelector("[data-tab=labor]");
     if (lb) {
       let w = addDays(mondayOf(today()), -7), np = S.data ? ptoGroups(ptoPending()).length : 0, n = S.data ? weekPeople(w).filter((x) => !reviewed(w, x)).length + np + notListed().length : 0, bd = lb.querySelector(".nbd");
-      n ? (bd || (lb.insertAdjacentHTML("beforeend", '<i class="nbd"></i>'), bd = lb.querySelector(".nbd")), bd.textContent = n, lb.title = `Labor \xB7 ${n - np ? `${n - np} to review for payroll` : ""}${n - np && np ? ", " : ""}${np ? `${np} time-off request${np > 1 ? "s" : ""}` : ""}`) : (bd?.remove(), lb.title = "Labor");
+      n ? (bd || (lb.insertAdjacentHTML("beforeend", '<i class="nbd"></i>'), bd = lb.querySelector(".nbd")), bd.textContent = n, lb.title = `${OFFICE} \xB7 ${n - np ? `${n - np} to review for payroll` : ""}${n - np && np ? ", " : ""}${np ? `${np} time-off request${np > 1 ? "s" : ""}` : ""}`) : (bd?.remove(), lb.title = OFFICE);
     }
   }
   var setSlim = (on) => {
@@ -2064,10 +2622,8 @@
     if (!desk() || S.tab !== "cal") return;
     let cal = $(".calw .cal");
     if (cal) {
-      let top = cal.getBoundingClientRect().top + scrollY, h = Math.max(460, innerHeight - top - 14);
+      let top = cal.getBoundingClientRect().top + scrollY, h = Math.max(560, innerHeight - top - 14);
       cal.style.height = h + "px";
-      let extra = document.documentElement.scrollHeight - innerHeight;
-      extra > 0 && (cal.style.height = Math.max(460, h - extra) + "px");
       let side = $(".calw > .day");
       side && (side.style.maxHeight = cal.style.height);
     }
@@ -2089,7 +2645,7 @@
     clearTimeout(calFit.t), calFit.t = setTimeout(calFit, 120);
   });
   function deskAfter() {
-    if (ctxClose(), hovHide(), calFit(), !desk() || !canEdit() || S.tab !== "week" || S.job) return;
+    if (ctxClose(), hovHide(), calFit(), !desk() || !canEdit() || S.tab !== "cal" || S.job) return;
     let board = $("main.board");
     board && (board.querySelectorAll(".as[data-edrow]").forEach((b) => {
       JSON.parse(b.dataset.edrow).job && (b.draggable = !0);
@@ -2208,6 +2764,12 @@
   window.crewOpenDay = (d) => {
     DAYQ = d, goShortcut();
   };
+  window.crewGo = (g) => {
+    GO = g, goShortcut();
+  };
+  "serviceWorker" in navigator && navigator.serviceWorker.addEventListener("message", (e) => {
+    e.data && e.data.go === "clock" && window.crewGo("clock");
+  });
   function goShortcut() {
     if (DAYQ && S.data && S.me && !S.splashHold) {
       let d = DAYQ;
@@ -2218,31 +2780,69 @@
     if (!GO || !S.data || !S.me || S.splashHold) return;
     let g = GO;
     if (GO = null, history.replaceState(null, "", location.pathname), g === "receipt") return rcptForm({ job: "" });
+    if (g === "clock") {
+      S.tab = "today", S.job = null, render("tab"), scrollTo(0, 0);
+      let open2 = myOpen();
+      return open2 ? (S.outArm = open2.job, clearTimeout(S.outArmT), S.outArmT = setTimeout(() => {
+        S.outArm = null, render();
+      }, 8e3), render()) : !rules().ot && weekSoFar(S.me) >= 39.99 ? void 0 : (S.sf = null, signSheet("in", (mineOn(today()).find((x) => x.job) || {}).job || ""));
+    }
     if (g === "newjob" && canEdit())
       return S.tab = "jobs", render("tab"), jobForm(null);
     (["week", "cal", "jobs", "today"].includes(g) || g === "newjob") && (S.tab = g === "newjob" ? "jobs" : g, S.job = null, render("tab"));
   }
   function openJob(id) {
     if (desk()) return deskOpen(id);
-    S.listY = scrollY, S.job = id, history.pushState({ job: id }, ""), scrollTo(0, 0), render("push");
+    S.listY = scrollY, S.job = id, navPush("job"), scrollTo(0, 0), render("push");
   }
   function closeJob() {
     S.job = null, render("pop"), scrollTo(0, S.listY || 0), parallax();
   }
+  function navPush(k) {
+    TRAIL.push(k), history.pushState({ cn: TRAIL.length }, "");
+  }
+  function navHome() {
+    if (!TRAIL.length) return;
+    let n = TRAIL.length;
+    TRAIL.length = 0, navIgnore = 1, history.go(-n);
+  }
+  function navDrop(k) {
+    TRAIL[TRAIL.length - 1] === k && (TRAIL.pop(), navIgnore = 1, history.back());
+  }
+  function openTop() {
+    return $("#sheet .ov:not(.out)");
+  }
   addEventListener("popstate", () => {
-    if (S.skipPop) {
-      S.skipPop = !1;
+    if (navIgnore) {
+      navIgnore = 0;
       return;
     }
-    S.job && closeJobAnimated();
+    if (!TRAIL.length) {
+      S.job ? closeJobAnimated() : openTop() && closeSheet();
+      return;
+    }
+    let k = TRAIL.pop(), skip = () => TRAIL.length && history.back();
+    if (k === "sheet") {
+      if (!openTop()) return skip();
+      ($("#sheet .ov:not(.out) .pgh .back") || $("#sheet .ov:not(.out) .sh .done") || $("#sheet .ov:not(.out) [data-act=sclose]") || { click: () => closeSheet() }).click(), openTop() && navPush("sheet");
+      return;
+    }
+    if (openTop() && (leavePages(), openTop() && closeSheet(!0)), k === "job") return S.job ? closeJobAnimated() : skip();
+    if (Array.isArray(k)) {
+      if (k[1] === S.tab && !S.job) return skip();
+      S.tab = k[1], S.job = null, scrollTo(0, 0), render("tab");
+    }
   });
+  function navTab(to) {
+    to === "today" ? navHome() : (to !== S.tab || S.job) && navPush(["tab", S.tab]);
+  }
   function render2() {
-    if (S.key && !S.bad && !S.offline && !S.data) return skeletonScreen();
+    if (S.tab === "week" && (S.tab = "cal", S.sel = S.week === mondayOf(today()) ? today() : S.week, S.month = S.sel.slice(0, 8) + "01"), S.key && !S.bad && !S.offline && !S.data) return skeletonScreen();
     if (!S.key || S.bad || !S.me || !S.data) return linkScreen();
     if ($("#tabs").hidden = !1, sideBar(), desk() && S.tab === "jobs")
       return document.querySelectorAll("#tabs button").forEach((b) => b.toggleAttribute("aria-current", b.dataset.tab === "jobs")), deskJobs();
     document.querySelectorAll("#tabs button[data-tab]").forEach((b, i) => {
-      b.toggleAttribute("aria-current", !1), b.dataset.tab === S.tab && (b.setAttribute("aria-current", "page"), $("#tabs").style.setProperty("--ti", i));
+      b.toggleAttribute("aria-current", !1), b.dataset.tab === S.tab && (b.setAttribute("aria-current", "page"), $("#tabs").style.setProperty("--ti", i), $("#tabs").style.setProperty("--tg", i >= 2 && $("#tabs.tp") ? "100%" : "0px"));
     }), S.job ? jobScreen() : S.tab === "week" ? weekScreen() : S.tab === "jobs" ? jobsScreen() : S.tab === "cal" ? calScreen() : S.tab === "labor" && canEdit() ? laborScreen() : todayScreen();
   }
   document.addEventListener("click", (e) => {
@@ -2254,8 +2854,19 @@
       closeSheet(), S.sAll = null;
       return;
     }
+    if (d.ptab) {
+      let k = d.ptab.split("|")[0];
+      PTAB[k] = d.ptab.split("|")[1], buzz(), document.querySelectorAll(`[data-ptab^="${k}|"]`).forEach((x) => x.setAttribute("aria-selected", x === b)), document.querySelectorAll(`[data-ptp^="${k}|"]`).forEach((x) => {
+        x.hidden = x.dataset.ptp !== d.ptab, x.hidden || x.querySelectorAll(".rv").forEach((e2) => e2.classList.remove("rv"));
+      });
+      return;
+    }
     if (d.jf) {
       S.jf = d.jf, $(".jlist").innerHTML = deskList();
+      return;
+    }
+    if (d.accentSet) {
+      buzz(), store.set("accent", d.accentSet), applyAccent(d.accentSet), document.querySelectorAll("[data-accent-set]").forEach((x) => x.setAttribute("aria-pressed", x === b));
       return;
     }
     if (d.themeSet) {
@@ -2283,7 +2894,11 @@
       S.week = mondayOf(nx ? nx.date : today()), render("tab"), scrollTo(0, 0);
     });
     if (d.act === "fclose") {
-      S.form = null, S.nlAfter = null, closeSheet();
+      let k = S.form?.kind;
+      if (S.form = null, S.nlAfter = null, (k === "veh" || k === "svc") && S.vw && vehBy(S.vw)) return vehDetail(S.vw);
+      if (k === "veh" && S.vlist)
+        return S.vlist = !1, vehSheet();
+      closeSheet();
       return;
     }
     if (d.clock) {
@@ -2336,7 +2951,7 @@
       return S.ts = { jump: !0 }, timesheet(d.tsfix.slice(0, i), mondayOf(d.tsfix.slice(i + 1)));
     }
     if (d.tsp) {
-      let mm = S.lmonth.slice(0, 7), ds = (S.data.hours || []).filter((e2) => e2.who === d.tsp && e2.date.startsWith(mm)).map((e2) => e2.date).sort();
+      let R2 = lRange(), ds = (S.data.hours || []).filter((e2) => e2.who === d.tsp && inL(e2.date, R2)).map((e2) => e2.date).sort();
       return S.ts = null, timesheet(d.tsp, mondayOf(ds.length ? ds[ds.length - 1] : today()));
     }
     if (d.lsheet) {
@@ -2429,10 +3044,32 @@
       }, { once: !0 }), window.print();
     }
     if (d.act === "lprev" || d.act === "lnext" || d.act === "lnow") {
-      let f = fromKey(S.lmonth);
-      return d.act === "lnow" ? S.lmonth = today().slice(0, 8) + "01" : (f.setMonth(f.getMonth() + (d.act === "lprev" ? -1 : 1)), S.lmonth = keyOf(f)), render(d.act === "lprev" ? "prev" : d.act === "lnext" ? "next" : "tab");
+      if (lper() === "week") S.lweek = d.act === "lnow" ? mondayOf(today()) : addDays(lRange().a, d.act === "lprev" ? -7 : 7);
+      else {
+        let f = fromKey(lRange().a);
+        d.act === "lnow" ? S.lmonth = today().slice(0, 8) + "01" : (f.setMonth(f.getMonth() + (d.act === "lprev" ? -1 : 1)), S.lmonth = keyOf(f));
+      }
+      return render(d.act === "lprev" ? "prev" : d.act === "lnext" ? "next" : "tab");
     }
-    if (d.sidx !== void 0) return scopeForm(jobById(S.job), +d.sidx);
+    if (d.lper) {
+      if (d.lper === lper()) return;
+      buzz();
+      let was = lRange();
+      return store.set("lper", d.lper), d.lper === "month" ? S.lmonth = was.a.slice(0, 8) + "01" : S.lweek = was.cur ? mondayOf(today()) : mondayOf(was.a) < was.a ? addDays(mondayOf(was.a), 7) : was.a, render("tab");
+    }
+    if (d.veh)
+      return S.vAll = !1, vehDetail(d.veh);
+    if (d.svc) return svcForm((S.data.service || []).find((s) => s.row === +d.svc) || {});
+    if (d.act === "vehopen") return vehSheet();
+    if (d.act === "vclose")
+      return S.vw = null, S.vAll = !1, closeSheet();
+    if (d.act === "vback") return vehSheet();
+    if (d.act === "vall")
+      return S.vAll = !0, vehDetail(S.vw);
+    if (d.act === "vadd")
+      return S.vlist = !0, vehForm(null);
+    if (d.act === "vedit") return vehForm(vehBy(S.vw));
+    if (d.act === "svcadd") return vehList().length ? svcForm({}) : vehSheet();
     if (d.rrow) return rcptForm((canEdit() ? S.data.receipts : S.data.myReceipts).find((r) => r.row === +d.rrow));
     if (d.rpnew) {
       let [jb, dt] = d.rpnew.split("|");
@@ -2440,7 +3077,7 @@
     }
     if (d.rpview) {
       let [jb, dt] = d.rpview.split("|");
-      return rpView(jb, dt);
+      return S.rpBack = !!d.rpback, d.rpback && (S.rpOpen = jb), rpView(jb, dt);
     }
     if (S.rp && d.rpcrew) {
       S.rp.err = "";
@@ -2458,7 +3095,11 @@
       return S.rp.issues = c.includes(n) ? c.filter((x) => x !== n) : [...c, n], drawRp();
     }
     if (d.act === "rpclose")
-      return S.rp = null, closeSheet();
+      return S.rp = null, S.rpd = null, closeSheet();
+    if (S.rpd && d.rptab) {
+      S.rpd.cur = d.rptab, S.rp = S.rpd.by[d.rptab], S.rp.err = "", drawRp(), $("#sheet .sheet")?.scrollTo(0, 0);
+      return;
+    }
     if (d.act === "rpsend") return rpSend();
     if (d.act === "pinedit")
       return S.pinDraft = null, pinEditor();
@@ -2476,25 +3117,34 @@
       i < 0 ? c.push(d.crew) : c.splice(i, 1), b.setAttribute("aria-pressed", i < 0);
       return;
     }
-    if (d.tab)
-      return buzz(), d.tab === S.tab && !S.job ? scrollTo({ top: 0, behavior: motionOK.matches ? "smooth" : "auto" }) : (S.tab = d.tab, S.job = null, scrollTo(0, 0), render("tab"));
+    if (d.tab) {
+      buzz();
+      let left = leavePages();
+      return d.tab === S.tab && !S.job ? left ? void 0 : scrollTo({ top: 0, behavior: motionOK.matches ? "smooth" : "auto" }) : (navTab(d.tab), S.tab = d.tab, S.job = null, scrollTo(0, 0), render("tab"));
+    }
     if (d.job) return openJobFrom(d.job, b.closest("[data-vt], .jl, .as, .card"));
     if (d.day)
       return S.sel = d.day, d.day.slice(0, 7) !== S.month.slice(0, 7) && (S.month = d.day.slice(0, 8) + "01"), render();
     let act = d.act;
     if (act === "back")
-      history.state?.job && (S.skipPop = !0, history.back()), closeJobAnimated();
+      navDrop("job"), closeJobAnimated();
     else if (act === "wprev" || act === "wnext")
-      S.week = addDays(S.week, act === "wprev" ? -7 : 7), render(act === "wprev" ? "prev" : "next");
+      S.sel = addDays(S.sel, act === "wprev" ? -7 : 7), S.week = mondayOf(S.sel), S.month = S.sel.slice(0, 8) + "01", render();
     else if (act === "mprev" || act === "mnext" || act === "mnow") {
       let f = fromKey(S.month);
       act === "mnow" ? S.month = today().slice(0, 8) + "01" : (f.setMonth(f.getMonth() + (act === "mprev" ? -1 : 1)), S.month = keyOf(f)), S.sel = S.month.slice(0, 7) === today().slice(0, 7) ? today() : S.month, render(act === "mprev" ? "prev" : act === "mnext" ? "next" : "tab");
-    } else if (act === "edadd") editor({ date: S.tab === "cal" ? S.sel : S.tab === "week" && S.week > today() ? S.week : today() });
+    } else if (act === "addmenu") addMenu();
+    else if (act === "addpick") addPick(d.pick);
+    else if (act === "edadd") editor({ date: S.tab === "cal" ? S.sel : S.tab === "week" && S.week > today() ? S.week : today() });
     else if (act === "edsave") edSave(!1);
     else if (act === "jedit") jobForm(jobById(S.job));
     else if (act === "jnew") jobForm(null);
     else if (act === "sadd") scopeForm(jobById(S.job), -1);
     else if (act === "radd") rcptForm({ job: S.job || "" });
+    else if (act === "pushon") pushSet(!0);
+    else if (act === "pushoff") pushSet(!1);
+    else if (act === "pushask")
+      pushOK() && (!isIOS || installed()) ? pushSet(!0) : settings();
     else if (act === "slim") {
       let on = !document.documentElement.classList.contains("slim");
       store.set("slim", on), setSlim(on);
@@ -2510,7 +3160,11 @@
       S.ed.del ? edSave(!0) : (S.ed.del = !0, drawEditor());
     else if (act === "settings") settings();
     else if (act === "search") searchOpen();
-    else if (act === "close") closeSheet();
+    else if (act === "close") {
+      if (S.rpBack && $("#sheet .sheet.rp")) return reportsAll();
+      S.rpBack = !1, closeSheet();
+    } else if (act === "rpall")
+      S.rpOpen = null, reportsAll();
     else if (act === "refresh")
       closeSheet(), load(!0);
     else if (act === "widgets") location.href = APP_HOME + "#widgets";
@@ -2546,6 +3200,12 @@
       q.focus(), q.setSelectionRange(pos, pos);
     }
   });
+  addEventListener("online", () => {
+    CQ().length && load();
+  });
+  setInterval(() => {
+    CQ().length && !document.hidden && navigator.onLine && load();
+  }, 3e4);
   document.addEventListener("visibilitychange", () => {
     document.hidden || (S.badge = 0, navigator.clearAppBadge?.().catch(() => {
     }), load());
@@ -2569,7 +3229,7 @@
   });
   var fField = (e) => {
     let el = e.target.closest("[data-ff]");
-    !el || !S.form || (S.form.v[el.dataset.ff] = el.value, S.form.del = !1, el.dataset.ff === "status" && drawForm(), el.dataset.ff === "card" && S.form.kind === "rcpt" && (S.form.v.cat = el.value === "Gas card" ? "Fuel" : S.form.v.cat === "Fuel" ? "Materials" : S.form.v.cat, drawForm()));
+    !el || !S.form || (S.form.v[el.dataset.ff] = el.value, S.form.del = !1, el.dataset.ff === "status" && drawForm(), ((el.dataset.ff === "cat" || el.dataset.ff === "vehicle") && S.form.kind === "rcpt" || el.dataset.ff === "vehicle" && S.form.kind === "svc") && drawForm(), el.dataset.ff === "card" && S.form.kind === "rcpt" && (S.form.v.cat = el.value === "Gas card" ? "Fuel" : S.form.v.cat === "Fuel" ? "Materials" : S.form.v.cat, drawForm()));
   };
   document.addEventListener("input", fField);
   var hField = (e) => {

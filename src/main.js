@@ -15,6 +15,7 @@ const fromKey = k => { const [y, m, d] = k.split('-').map(Number); return new Da
 const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return keyOf(d); };
 const today = () => keyOf(new Date());
 const mondayOf = k => { const d = fromKey(k); return addDays(k, -((d.getDay() + 6) % 7)); };
+const sundayOf = k => addDays(k, -fromKey(k).getDay());  // the calendar's weeks start on Sunday (payroll weeks stay Mon-Sun)
 const fmtDay = (k, o) => fromKey(k).toLocaleDateString('en-US', o);
 const first = n => String(n || '').split(' ')[0];
 const time12 = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${(h % 12) || 12}:${pad(m || 0)} ${h < 12 ? 'AM' : 'PM'}`; };
@@ -34,6 +35,43 @@ function applyTheme(mode) {
   document.documentElement.style.colorScheme = forced ? mode : ''; document.documentElement.dataset.theme = forced ? mode : 'auto';
 }
 applyTheme(store.get('theme'));
+// App color: green is the company look. Each person can switch theirs in Settings (kept on that phone or computer);
+// ACCENT_DEF sets someone's starting color. Every brand green in the styles is swapped for the same shade in the new hue.
+const ACCENT_DEF = { 'Brock Castleberry': 'red' };
+// Anyone can pick their app color in Settings (Riley, 2026-12-09). Each is the forest green's shades turned to a new hue; sat scales how colorful.
+const ACC = { green: ['Green'], teal: ['Teal', 174], blue: ['Blue', 212], indigo: ['Indigo', 236], purple: ['Purple', 272], pink: ['Pink', 330],
+  red: ['Red', 356], orange: ['Orange', 20], gold: ['Gold', 40], graphite: ['Graphite', 212, .16] };
+const ACCENTS = Object.fromEntries(Object.entries(ACC).map(([k, v]) => [k, v[0]])), ACC_HUE = Object.fromEntries(Object.entries(ACC).filter(([, v]) => v[1] != null).map(([k, v]) => [k, v[1]]));
+const accHex = (hex, a) => hueHex(hex, ACC[a][1], ACC[a][2]);
+// Brand greens in the styles (forest green) and the original shade each came from; other colors are made from the original so they keep their look.
+const BRAND = new Map(('101811:111714 edf3ee:eef2ee 3cb554:3fb27a 90d09d:9cc4a8 43c15d:4fb576 31693c:3b5e4a 64cb78:5fd08e 2e8b41:2f8a57 245f30:2f5442 0d130e:0e1210 f1f6f2:f3f5f2 ecf3ed:edf2ee e8f0e9:e9efea e3ece5:e4ebe6 dde9e0:dfe7e1 cee3d2:d2dfd6 aad9b4:b3d0bd 9ad4a6:a5c9b1 317c40:3f6e57 2d733b:3a6651 277436:2f6b45 265530:2f4c3c 245c2f:2e5141 21562c:2b4c3c 273f2b:2b3a30 287938:277a4c 1b3520:20302a 17271a:1a241e 162319:18211b 142217:16201b 0e150f:0f1412 3a904b:4a8066 1d4726:253f33 3d9c50:4f8a6c').split(' ').map(p => p.split(':')));
+const TRAIL = []; let navIgnore = 0;  // Android back trail, see navPush
+const ACC_SEEN = []; let accNow = 'green';
+const accentOf = () => (ACCENTS[store.get('accent')] ? store.get('accent') : ACCENT_DEF[S.me] || 'green');
+function hueHex(hex, hue, sm = 1) {  // same lightness, new hue, a bit more color so it reads as red rather than brown
+  const n = parseInt(hex.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+  let s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+  s = (l < 0.12 || l > 0.86 ? Math.min(0.3, s * 1.4) : Math.min(0.72, s * 2.1)) * sm;
+  const k = x => (x + hue / 30) % 12, a = s * Math.min(l, 1 - l), f = x => l - a * Math.max(-1, Math.min(k(x) - 3, 9 - k(x), 1));
+  return '#' + [f(0), f(8), f(4)].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('');
+}
+function swapGreens(v, hue, sm) {
+  return v.replace(/#[0-9a-f]{6}\b/gi, h => BRAND.has(h.slice(1).toLowerCase()) ? hueHex('#' + BRAND.get(h.slice(1).toLowerCase()), hue, sm) : h)
+    .replace(/rgba?\((\d+),\s*(\d+),\s*(\d+)([^)]*)\)/g, (m, r, g, b, rest) => { const h = '#' + [r, g, b].map(x => (+x).toString(16).padStart(2, '0')).join('');
+      if (!BRAND.has(h.slice(1))) return m; const t = hueHex('#' + BRAND.get(h.slice(1)), hue, sm), q = [1, 3, 5].map(i => parseInt(t.slice(i, i + 2), 16));
+      return rest ? `rgba(${q.join(', ')}${rest})` : `rgb(${q.join(', ')})`; });
+}
+function applyAccent(a = accentOf()) {
+  if (a === accNow) return; accNow = a;
+  if (!ACC_SEEN.length) {
+    const walk = rules => { for (const r of rules) { if (r.cssRules) walk(r.cssRules); if (!r.style) continue;
+      for (let i = 0; i < r.style.length; i++) { const p = r.style[i], v = r.style.getPropertyValue(p); if (swapGreens(v, 0) !== v) ACC_SEEN.push([r.style, p, v, r.style.getPropertyPriority(p)]); } } };
+    for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch (e) {} }
+  }
+  for (const [st, p, v, pr] of ACC_SEEN) st.setProperty(p, ACC_HUE[a] == null ? v : swapGreens(v, ACC_HUE[a], ACC[a][2]), pr);
+  const m = $('meta[name=theme-color]'); if (m) { m.dataset.c ||= m.content; m.content = ACC_HUE[a] == null ? m.dataset.c : accHex(m.dataset.c, a); }
+}
 // Inside the Crew Hub Android app, which adds "CrewHubApp/<build>" to the browser name. The app keeps the sign-in for its home screen widgets.
 const APP = (/CrewHubApp\/(\d+)/.exec(navigator.userAgent) || [])[1] || '';
 const ANDROID = /Android/i.test(navigator.userAgent) || navigator.userAgentData?.platform === 'Android';
@@ -53,6 +91,8 @@ const INFO = I('<path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6M9 18h4"/>')
 const GEAR = I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>');
 const WARN = I('<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/>', 18);
 const L = I('<path d="M15 5l-7 7 7 7"/>'), R = I('<path d="M9 5l7 7-7 7"/>');
+const RIGHT = R;  // the right arrow, for screens that use R for something else
+const OFFICE = 'Overview';  // the editors-only tab: labor, payroll, time off, vehicles, pay rates
 const SEARCH = I('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>');
 const LINK = I('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', 18);
 // Header map (Cascade volcanoes + Columbia River), drawn once and reused by every dark header.
@@ -91,7 +131,7 @@ const TOPO = spot => {
     const [nx, ny, fy, end] = side === 'r' ? [px + s + 5, py + 1, py + 11, false] : side === 'a' ? [px + s, py - s - 15, py - s - 6, true] : [px + s, py + s + 12, py + s + 21, true];
     return tri + t(nx, ny, m.n, m.main ? 10.5 : 9, m.main ? 800 : 750, col, op, end) + t(nx, fy, m.f, m.main ? 8.5 : 8, 600, col, op * .8, end);
   }).join('');
-  return `<svg class="topo${wide ? ' wide' : ''}" aria-hidden="true" focusable="false"><svg x="${x}" y="${y}" overflow="visible"><g transform="scale(${k})"><use href="#${wide ? 'topo-desk' : 'topo-map'}"/></g>${marks}</svg></svg>`;
+  return `<svg class="topo${wide ? ' wide' : ''}" aria-hidden="true" focusable="false"><g class="tsh"><svg x="${x}" y="${y}" overflow="visible"><g transform="scale(${k})"><use href="#${wide ? 'topo-desk' : 'topo-map'}"/></g>${marks}</svg></g></svg>`;
 };
 const LOGO = '<div class="logo">MP<i>NW</i><small>CREW HUB</small></div>';
 
@@ -164,6 +204,7 @@ function demoLabor(d) {
   }
   const now = new Date().getHours() * 60 + new Date().getMinutes();
   if (wd0 % 6 && now > 430 && now < 19 * 60) people.filter(p => p !== me).forEach((who, i) => add(t, who, i ? 'D-103' : 'D-101', 415 + i * 17, 0));
+  if (wd0 % 6 && now > 430) { add(t, me, 'D-101', 420, 690, '', false); add(t, me, 'D-103', 715, now > 19 * 60 ? 930 : 0); }  // two jobs today, the second one not scheduled
   const yd = addDays(t, -1) >= mondayOf(t) ? addDays(t, -1) : mondayOf(t);  // a job someone typed in because it isn't in the app yet
   out.push({ row: row++, date: yd, job: 'NEW', sub: 'Camas library', who: people[2], in: '07:00', out: '15:30', lunch: 30, type: 'Reg', rate: d.pay[people[2]], note: '', flag: '' },
     { row: row++, date: yd, job: 'NEW', sub: 'Camas library', who: people[3], in: '07:00', out: '15:30', lunch: 30, type: 'Reg', rate: d.pay[people[3]], note: '', flag: '' });
@@ -180,11 +221,12 @@ function demoLabor(d) {
 async function load(manual) {
   if (!S.key) return render();
   if (DEMO && S.data) { render(); if (manual) toast('Demo: nothing to refresh. Your changes stay until you close it.'); return; }
+  if (CQ().length) { await flushClock(); if (CQ().length) { S.offline = true; render(); if (manual) toast('No signal. Your sign-in is saved on your phone and sends when you have service.'); return; } }
   let fresh = [];
   try {
     const r = await fetch(DEMO ? 'demo.json' : PREVIEW ? DATA_URL : DATA_URL + '?u=' + encodeURIComponent(S.key), { cache: 'no-store' });
     if (!r.ok) throw new Error('http');
-    let d = await r.json(); if (DEMO) { d = demoDates(d); demoLabor(d); }
+    let d = await r.json(); if (DEMO) { d = demoDates(d); demoLabor(d); demoVehicles(d); }
     if (DEMO) { d.me = d.demoUser; d.canEdit = !/[?&]crew\b/.test(location.search); if (!d.canEdit) { d.myHours = (d.hours || []).filter(h => h.who === d.me).map(({ rate, ...h }) => h); d.myPto = (d.pto || []).filter(p => p.who === d.me); delete d.hours; delete d.pay; delete d.pto; } }
     else if (__PREVIEW__) { d.me = (d.mockKeys || {})[S.key] || null; d.canEdit = (d.mockEditors || []).includes(d.me); if (!d.canEdit) { d.myReceipts = (d.receipts || []).filter(r => r.by === d.me); delete d.receipts; } } // preview only: sample data carries test codes
     S.offline = false;
@@ -220,17 +262,42 @@ function assignCard(r, label, small) {
   const others = r.crew.filter(n => n !== S.me);
   return `<div class="card${small ? ' sm' : ' hero'}${!small && r.date === today() ? ' live' : ''}${S.changed.has(r.date) ? ' chg' : ''}" data-date="${r.date}" data-vt="${j.id}">
     <div class="kick">${label}${S.changed.has(r.date) ? '<strong class="ctag">Updated</strong>' : ''}<span class="time">${time12(r.start).replace(/ (AM|PM)$/, '<small>$1</small>')}</span></div>
-    <div class="jn">${jdot(j.id)}${esc(j.name)}</div>
+    <div class="jn">${jdot(j.id)}${esc(r.title || j.name)}</div>
     <div class="meta">${esc(j.gc ? 'GC: ' + j.gc : '')}</div>
     ${j.address ? `<div class="addr">${PIN}<span>${esc(j.address)}</span></div>` : ''}
     ${wxLine(j, r.date)}
     ${pwStrip(j)}
-    ${small ? '' : `<div class="btns">${j.address ? `<a class="btn go" href="${mapsUrl(j.address)}" target="_blank" rel="noopener">${NAV}Navigate</a>` : '<span></span>'}<button class="btn" data-job="${j.id}">${INFO}Job info</button></div>`}
+    ${small || NONJOB[j.id] || j.id === 'NEW' ? '' : `<div class="btns">${j.address ? `<a class="btn go" href="${mapsUrl(j.address)}" target="_blank" rel="noopener">${NAV}Navigate</a>` : '<span></span>'}<button class="btn" data-job="${j.id}">${INFO}Job info</button></div>`}
     ${r.date === today() && r.crew.includes(S.me) ? clockRow(r) : ''}
     ${others.length ? `<div class="with">With ${crewChips(others)}</div>` : ''}
     ${r.notes ? `<div class="note">${WARN}<span>${esc(r.notes)}</span></div>` : ''}
     ${small ? `<div class="btns" style="grid-template-columns:1fr"><button class="btn" data-job="${j.id}">${INFO}Job info</button></div>` : ''}
-    ${r.date === today() && r.crew.includes(S.me) && !S.rpTop ? rpRow(r) : ''}
+    ${r.date === today() && r.crew.includes(S.me) && !S.rpTop && r.job === (S.leadJob || mineOn(r.date)[0]?.job) ? rpDay(r.date) : ''}
+  </div>`;
+}
+
+// Scheduled on more than one job that day: one card that lists every stop in time order, each with its own
+// time, place, crew and directions. The clock and the report button sit once at the bottom.
+function dayCard(rows, label, small) {
+  if (rows.length < 2 || rows.some(r => !r.job)) return rows.map(r => assignCard(r, r.signed ? 'Signed in' : label, small)).join('');
+  rows = rows.slice().sort((a, b) => mins(a.start) - mins(b.start));
+  const d = rows[0].date, isToday = d === today(), open = isToday ? myOpen() : null;
+  const stop = r => { const j = jobById(r.job) || { id: r.job, name: r.job }, others = r.crew.filter(n => n !== S.me), on = open && open.job === r.job;
+    return `<div class="stop${on ? ' on' : ''}" style="--jc:${jobColor(j.id)}">
+      <div class="stt">${time12(r.start).replace(/ (AM|PM)$/, '<small>$1</small>')}</div>
+      <div class="stb"><button class="stj" data-job="${esc(j.id)}">${esc(r.title || j.name)}${pwPill(j)}</button>
+        ${on ? '<span class="ston"><i class="cdot"></i>Signed in</span>' : ''}
+        ${j.address ? `<div class="sta">${esc(cleanAddr(j.address))}</div>` : ''}
+        <div class="stm">${others.length ? `With ${esc(others.map(first).join(', '))}` : 'Just you'}${wxMini(j, d)}</div>
+        ${r.notes ? `<div class="stn">${esc(r.notes)}</div>` : ''}</div>
+      ${j.address && !NONJOB[j.id] && j.id !== 'NEW' ? `<a class="stgo" href="${mapsUrl(j.address)}" target="_blank" rel="noopener" aria-label="Directions to ${esc(j.name)}">${NAV}</a>` : ''}
+    </div>`; };
+  const lead = rows.find(r => r.job === S.leadJob) || rows[0];
+  return `<div class="card multi${small ? ' sm' : ' hero'}${!small && isToday ? ' live' : ''}${S.changed.has(d) ? ' chg' : ''}" data-date="${d}">
+    <div class="kick">${label}${S.changed.has(d) ? '<strong class="ctag">Updated</strong>' : ''}<span class="mjn">${rows.length} jobs</span></div>
+    <div class="stops">${rows.map(stop).join('')}</div>
+    ${isToday && rows.some(r => r.crew.includes(S.me)) ? clockRow(lead) : ''}
+    ${isToday && !S.rpTop ? rpDay(d) : ''}
   </div>`;
 }
 
@@ -238,24 +305,47 @@ function assignCard(r, label, small) {
 const CLIP = I('<path d="M9 4h6v3H9z"/><path d="M9 5.5H6.5v15h11v-15H15"/><path d="M9.5 12l2 2 3.5-4"/>', 18);
 const ISSUES = ['Weather', 'Waiting on GC', 'Other trades in the way', 'Site access', 'Short on material', 'Equipment', 'Injury or near miss'];
 const rpFor = (job, date) => (S.data?.reports || []).find(x => x.job === job && x.date === date);
+// Every job you were on that day: scheduled with you, or signed into (Drive time, Shop and Job not listed don't get reports).
+function myJobsOn(date) {
+  const ids = [...mineOn(date).map(r => r.job), ...hoursAll().filter(e => e.who === S.me && e.date === date).sort((a, b) => mins(a.in) - mins(b.in)).map(e => e.job)];
+  return [...new Set(ids)].filter(id => id && !NONJOB[id] && id !== 'NEW' && jobById(id));
+}
+// One report button for the whole day. With more than one job it covers all of them.
+function rpDay(date = today()) {
+  const jobs = myJobsOn(date); if (!jobs.length) return '';
+  if (jobs.length === 1) return rpRow({ job: jobs[0], date });
+  const sent = jobs.filter(j => rpFor(j, date)), late = new Date().getHours() >= 14, all = sent.length === jobs.length;
+  const names = jobs.map(j => jobById(j)?.name || j).join(', ');
+  return `<button class="rpr${all ? ' sent' : late ? ' due' : ''}" data-rpnew="${jobs[0]}|${date}">${CLIP}<span><b>${all ? 'Reports sent' : late ? 'Send today\'s report' : 'Daily report'} · ${jobs.length} jobs</b><small>${all ? esc(names) : sent.length ? `${sent.length} of ${jobs.length} sent · ${esc(names)}` : esc(names)}</small></span><em>${all ? 'Edit' : late ? 'Start' : 'Open'}</em></button>`;
+}
 function rpRow(r) {  // on today's card: send the report, or see who sent it
   const sent = rpFor(r.job, r.date), late = new Date().getHours() >= 14;
   if (sent) return `<button class="rpr sent" data-rpview="${r.job}|${r.date}">${CLIP}<span><b>Report sent</b><small>${esc(first(sent.by))} · ${new Date(sent.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</small></span><em>View</em></button>`;
   return `<button class="rpr${late ? ' due' : ''}" data-rpnew="${r.job}|${r.date}">${CLIP}<span><b>${late ? 'Send today\'s report' : 'Daily report'}</b><small>${late ? 'Before you leave the site' : 'Fill it out when you wrap up'}</small></span><em>${late ? 'Start' : 'Open'}</em></button>`;
 }
-function rpNew(job, date) {
-  const r = rowsOn(date).find(x => x.job === job) || { crew: [S.me] }, x = rpFor(job, date), j = jobById(job) || { scope: [] };
-  S.rp = { job, date, edit: !!x, crew: x ? [...x.crew] : [...r.crew], scope: {}, issues: x ? [...x.issues] : [], issueNote: x?.issueNote || '', notes: x?.notes || '', need: x?.need || '', busy: false, err: '' };
-  for (const p of x?.progress || []) { const i = (j.scope || []).findIndex(s => (s.scope || s.product) === p.scope && (!p.area || s.area === p.area)); if (i >= 0) S.rp.scope[i] = p.status; }
-  drawRp();
+function rpState(job, date) {
+  const r = rowsOn(date).find(x => x.job === job), x = rpFor(job, date), j = jobById(job) || { scope: [] };
+  const signed = hoursAll().filter(e => e.job === job && e.date === date).map(e => e.who);
+  const st = { job, date, edit: !!x, crew: x ? [...x.crew] : [...new Set([...(r?.crew || []), ...signed, S.me])], scope: {}, issues: x ? [...x.issues] : [], issueNote: x?.issueNote || '', notes: x?.notes || '', need: x?.need || '', busy: false, err: '' };
+  for (const p of x?.progress || []) { const i = (j.scope || []).findIndex(s => (s.scope || s.product) === p.scope && (!p.area || s.area === p.area)); if (i >= 0) st.scope[i] = p.status; }
+  return st;
 }
+// The report covers every job you were on that day; each job is its own tab and is saved as its own report.
+function rpNew(job, date) {
+  const mine = myJobsOn(date), jobs = mine.includes(job) ? mine : [job];
+  S.rpd = { date, jobs, by: Object.fromEntries(jobs.map(j => [j, rpState(j, date)])), cur: job };
+  S.rp = S.rpd.by[job]; drawRp();
+}
+const rpFilled = st => !!(st.notes.trim() || Object.keys(st.scope).length);
 function drawRp() {
   const v = S.rp, j = jobById(v.job) || { scope: [] }, w = wxFor(j, v.date), crew = S.data?.crew || [];
   const lines = (j.scope || []).map((s, i) => ({ ...s, i })), areas = [];
   for (const s of lines) { const g = areas[areas.length - 1]; if (g && g.area === s.area) g.items.push(s); else areas.push({ area: s.area, items: [s] }); }
   const st = (i, val, l) => `<button data-rpst="${i}|${val}" aria-pressed="${(v.scope[i] || '') === val}">${l}</button>`;
   showSheet(`<div class="ov" data-act="rpclose"><div class="sheet ed rp" role="dialog" aria-modal="true" aria-labelledby="rpH">
-    <div class="sh"><h2 id="rpH">${v.edit ? 'Edit daily report' : 'Daily report'}</h2><button class="done" data-act="rpclose">Cancel</button></div>
+    <div class="sh"><h2 id="rpH">${v.edit && S.rpd.jobs.length < 2 ? 'Edit daily report' : 'Daily report'}</h2><button class="done" data-act="rpclose">Cancel</button></div>
+    ${S.rpd.jobs.length > 1 ? `<p class="hint rph">You were on ${S.rpd.jobs.length} jobs ${v.date === today() ? 'today' : 'that day'}. Fill in each one. Send covers all of them.</p><div class="rptabs" role="tablist">${S.rpd.jobs.map(id => { const st = S.rpd.by[id];
+      return `<button role="tab" data-rptab="${id}" aria-selected="${id === v.job}">${jdot(id)}<span>${esc(jobById(id)?.name || id)}</span>${rpFilled(st) ? '<i class="rpok">✓</i>' : ''}</button>`; }).join('')}</div>` : ''}
     <div class="rpj">${jdot(j.id)}<span><b>${esc(j.name || v.job)}</b><small>${fmtDay(v.date, { weekday: 'long', month: 'short', day: 'numeric' })}${w ? ` · ${w.hi}°/${w.lo}° · ${w.pop}% rain` : ''}</small></span></div>
     <div class="fl">Crew on site<div class="pick">${crew.map(c => `<button data-rpcrew="${esc(c.name)}" aria-pressed="${v.crew.includes(c.name)}">${esc(first(c.name))}</button>`).join('')}</div></div>
     ${areas.length ? `<div class="fl">Where you're at<div class="rps">${areas.map(g => `<div class="rpa">${esc(g.area)}</div>${g.items.map(s => `<div class="rpl"><span>${esc(s.scope || s.product)}${s.scope && s.product ? `<small>${esc(String(s.product).replace(/\s*\(.*?\)\s*/g, ' ').trim())}</small>` : ''}</span><span class="seg3">${st(s.i, '', 'Not yet')}${st(s.i, 'prog', 'Started')}${st(s.i, 'done', 'Done')}</span></div>`).join('')}`).join('')}</div></div>` : ''}
@@ -264,34 +354,42 @@ function drawRp() {
     ${v.issues.length ? `<label class="fl">What happened<textarea data-rpf="issueNote" rows="2" placeholder="${v.issues.some(x => x.startsWith('Injury')) ? 'Who, what happened, and if anyone needs to follow up' : 'How long, and what it held up'}">${esc(v.issueNote)}</textarea></label>` : ''}
     <label class="fl">Need for tomorrow<textarea data-rpf="need" rows="2" placeholder="Materials, tools, a lift, more hands">${esc(v.need)}</textarea></label>
     ${v.err ? `<p class="ferr" role="alert">${esc(v.err)}</p>` : ''}
-    <div class="btns one"><button class="btn go" data-act="rpsend"${v.busy ? ' disabled' : ''}>${v.busy ? 'Sending…' : v.edit ? 'Save changes' : 'Send report'}</button></div>
+    <div class="btns one"><button class="btn go" data-act="rpsend"${v.busy ? ' disabled' : ''}>${v.busy ? 'Sending…' : S.rpd.jobs.length > 1 ? `Send ${S.rpd.jobs.length} reports` : v.edit ? 'Save changes' : 'Send report'}</button></div>
     <p class="empty" style="margin:2px 0 0;font-size:13px;text-align:center">Shows on the job page for Riley, Paul and the crew.</p>
   </div></div>`);
 }
 async function rpSend() {
-  const v = S.rp;
-  if (!v.notes.trim() && !Object.keys(v.scope).length) { v.err = 'Mark where you\'re at or write what got done.'; return drawRp(); }
-  if (!v.crew.length) { v.err = 'Tick who was on site.'; return drawRp(); }
-  v.busy = true; v.err = ''; drawRp();
-  const j = jobById(v.job) || { scope: [] };
-  const rep = { job: v.job, date: v.date, by: S.me, at: new Date().toISOString(), crew: v.crew, notes: v.notes.trim(), need: v.need.trim(), issues: v.issues, issueNote: v.issueNote.trim(),
-    progress: Object.entries(v.scope).filter(([, s]) => s).map(([i, s]) => ({ area: j.scope[i]?.area || '', scope: j.scope[i]?.scope || j.scope[i]?.product, status: s })) };
-  const was = rpFor(v.job, v.date); if (was) { rep.by = was.by; }
+  const D = S.rpd;
+  for (const id of D.jobs) { const st = D.by[id], nm = D.jobs.length > 1 ? ` for ${jobById(id)?.name || id}` : '';
+    const err = !rpFilled(st) ? `Mark where you're at or write what got done${nm}.` : !st.crew.length ? `Tick who was on site${nm}.` : '';
+    if (err) { S.rp = st; D.cur = id; st.err = err; return drawRp(); } }
+  const v = S.rp; v.busy = true; v.err = ''; drawRp();
+  const done = [];
   try {
-    if (__PREVIEW__ || DEMO) S.data.reports = [...(S.data.reports || []).filter(x => !(x.job === v.job && x.date === v.date)), rep];
-    else {
-      const res = await fetch(DATA_URL, { method: 'POST', body: JSON.stringify({ u: S.key, action: 'report', item: rep }) }).then(r => r.json());
-      if (!res.ok) throw new Error(res.error || 'Could not send.');
+    for (const id of D.jobs) {
+      const st = D.by[id], j = jobById(id) || { scope: [] };
+      const rep = { job: id, date: st.date, by: S.me, at: new Date().toISOString(), crew: st.crew, notes: st.notes.trim(), need: st.need.trim(), issues: st.issues, issueNote: st.issueNote.trim(),
+        progress: Object.entries(st.scope).filter(([, s]) => s).map(([i, s]) => ({ area: j.scope[i]?.area || '', scope: j.scope[i]?.scope || j.scope[i]?.product, status: s })) };
+      const was = rpFor(id, st.date); if (was) { rep.by = was.by; }
+      if (__PREVIEW__ || DEMO) S.data.reports = [...(S.data.reports || []).filter(x => !(x.job === id && x.date === st.date)), rep];
+      else {
+        const res = await fetch(DATA_URL, { method: 'POST', body: JSON.stringify({ u: S.key, action: 'report', item: rep }) }).then(r => r.json());
+        if (!res.ok) throw new Error((D.jobs.length > 1 ? (jobById(id)?.name || id) + ': ' : '') + (res.error || 'Could not send.'));
+      }
+      done.push(id);
     }
-    const edit = v.edit; S.rp = null; closeSheet();
+    const edit = D.jobs.every(id => D.by[id].edit), n = D.jobs.length; S.rp = null; S.rpd = null; closeSheet();
     if (__PREVIEW__ || DEMO) render(); else await load();
-    toast(edit ? 'Report updated.' : 'Report sent. Thanks.');
-  } catch (e) { v.busy = false; v.err = S.offline || !navigator.onLine ? 'No signal. Nothing was sent. Try again when you have service, your answers are still here.' : e.message; drawRp(); }
+    toast(edit ? (n > 1 ? 'Reports updated.' : 'Report updated.') : n > 1 ? `${n} reports sent. Thanks.` : 'Report sent. Thanks.');
+  } catch (e) {
+    D.jobs = D.jobs.filter(id => !done.includes(id)); if (!D.jobs.includes(D.cur)) { D.cur = D.jobs[0]; S.rp = D.by[D.cur]; }
+    S.rp.busy = false; v.busy = false; S.rp.err = (S.offline || !navigator.onLine ? 'No signal. Nothing was sent. Try again when you have service, your answers are still here.' : e.message) + (done.length ? ` (${done.length} sent already)` : ''); drawRp();
+  }
 }
 function rpView(job, date) {
   const x = rpFor(job, date), j = jobById(job) || {};
   if (!x) return;
-  showSheet(`<div class="ov" data-act="close"><div class="sheet ed rp" role="dialog" aria-modal="true" aria-labelledby="rvH">
+  showSheet(`<div class="ov" data-act="close"><div class="sheet pg ed rp" role="dialog" aria-modal="true" aria-labelledby="rvH">
     <div class="sh"><h2 id="rvH">Daily report</h2><button class="done" data-act="close">Done</button></div>
     ${rpBody(x, j)}
     ${x.by === S.me || canEdit() ? `<div class="btns one"><button class="btn" data-rpnew="${x.job}|${x.date}">${PENCIL}Edit report</button></div>` : ''}
@@ -308,6 +406,29 @@ function rpBody(x, j) {
       ${x.need ? `<div class="rvk">Need tomorrow</div><div class="rvt">${esc(x.need)}</div>` : ''}
     </div>`;
 }
+// Every daily report in one place, grouped by job (Riley, 2026-12-09). Jobs with the newest report come first;
+// the first job is open, tap any other to see its reports. Opening a report and tapping Done comes back here.
+const rpItem = x => `<button class="rpi" data-rpview="${x.job}|${x.date}" data-rpback="1"><span class="d">${fmtDay(x.date, { weekday: 'short', month: 'short', day: 'numeric' })}<small>${esc(first(x.by))}</small></span>
+    <span class="s">${esc(x.notes || (x.progress || []).map(p => p.scope).join(', '))}</span>${x.issues?.length ? `<span class="tag tbd">${esc(x.issues[0])}${x.issues.length > 1 ? ' +' + (x.issues.length - 1) : ''}</span>` : ''}</button>`;
+function rpGroups() {
+  const by = {};
+  for (const x of S.data?.reports || []) (by[x.job] ||= []).push(x);
+  return Object.entries(by).map(([job, l]) => [job, l.sort((a, b) => b.date.localeCompare(a.date))]).sort((a, b) => b[1][0].date.localeCompare(a[1][0].date));
+}
+function rpAllBtn() {
+  const g = rpGroups(), n = g.reduce((t, x) => t + x[1].length, 0);
+  return `<button class="rbtn rpab" data-act="rpall">${CLIP}<span><b>Daily reports</b><small>${n ? `${n} report${n > 1 ? 's' : ''} on ${g.length} job${g.length > 1 ? 's' : ''} · latest ${fmtDay(g[0][1][0].date, { weekday: 'short', month: 'short', day: 'numeric' })}` : 'No reports yet'}</small></span></button>`;
+}
+function reportsAll() {
+  S.rpBack = false;
+  const g = rpGroups();
+  showSheet(`<div class="ov" data-act="close"><div class="sheet pg ed rpall" role="dialog" aria-modal="true" aria-labelledby="raH">
+    <div class="sh"><h2 id="raH">Daily reports</h2><button class="done" data-act="close">Done</button></div>
+    ${g.length ? g.map(([job, l], i) => { const j = jobById(job) || {};
+      return `<details class="rpg"${(S.rpOpen ? S.rpOpen === job : i === 0) ? ' open' : ''} data-rpg="${esc(job)}"><summary>${jdot(job)}<span class="rgn"><b>${esc(j.name || job)}</b><small>${l.length} report${l.length > 1 ? 's' : ''} · latest ${fmtDay(l[0].date, { weekday: 'short', month: 'short', day: 'numeric' })}</small></span><i class="rgc" aria-hidden="true">${RIGHT}</i></summary>
+        <div class="card rpls">${l.map(rpItem).join('')}</div></details>`; }).join('') : '<p class="empty">No daily reports yet. Crew send one from Today after they leave a job.</p>'}
+  </div></div>`);
+}
 function rpSection(j) {  // job page: recent reports, newest first
   const list = (S.data?.reports || []).filter(x => x.job === j.id).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
   if (!list.length) return '';
@@ -319,6 +440,49 @@ function rpSection(j) {  // job page: recent reports, newest first
 // Each sign-in is one row on the sheet's Hours tab. The rate is saved on the row when it's made (the job's prevailing
 // wage, or the person's own pay rate), so changing a rate later never rewrites past months.
 const CLOCK = I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 18);
+const CLOUD_OFF = I('<path d="M2 2l20 20M5.8 8.2A5 5 0 0 0 6.5 18H17M21.5 15.4A4 4 0 0 0 18 10h-.6A7 7 0 0 0 9.6 5.4"/>', 15);
+const BELL = I('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>', 18);
+
+/* ---------- sign-out reminder (phones using the website, mainly iPhones) ----------
+   Turned on per phone. Around 5 PM the office's reminder job pushes "Don't forget to sign out" to phones whose
+   person is still signed in. iPhones only allow this once the hub is on the home screen and opened from there. */
+const VAPID = () => S.data?.pushPub || '';  // set up by the office's reminder job; empty until then
+const pushOK = () => !APP && !!VAPID() && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const pushOnNow = () => !!store.get('push') && pushOK() && Notification.permission === 'granted';
+const pushAsk = () => !APP && !desk() && !DEMO && !!VAPID() && (isIOS || ANDROID) && !pushOnNow();
+const b64u = s => { const b = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function pushSet(on) {
+  if (S.pushBusy) return; S.pushBusy = true; if ($('.sheet')) settings();
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (on) {
+      const perm = await Notification.requestPermission();
+      if (perm !== 'granted') throw new Error(isIOS ? 'Notifications are off for MPNW Crew. Turn them on in iPhone Settings, Notifications, MPNW Crew.' : 'Notifications are blocked for the hub. Allow them in your browser settings.');
+      sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID()) });
+    }
+    if (sub) {
+      const res = await fetch(DATA_URL, { method: 'POST', body: JSON.stringify({ u: S.key, action: 'push', op: on ? 'on' : 'off', sub: sub.toJSON(), device: isIOS ? 'iPhone' : ANDROID ? 'Android' : 'Computer' }) }).then(r => r.json());
+      if (!res.ok) throw new Error(res.error || 'Could not save. Try again.');
+      if (!on) await sub.unsubscribe().catch(() => {});
+    }
+    store.set('push', on ? sub.endpoint : null); buzz();
+    toast(on ? "Reminder on. If you're still signed in at 5 PM, you'll get a nudge." : 'Reminder off.');
+  } catch (e) { toast(e.message || 'Could not turn on the reminder.'); }
+  S.pushBusy = false; if ($('.sheet')) settings(); else render();
+}
+function pushCard() {
+  if (!pushAsk()) return '';
+  return `<button class="rbtn" data-act="pushask">${BELL}<span><b>Sign-out reminder</b><small>Get a nudge at 5 PM if you're still signed in.</small></span></button>`;
+}
+function pushSection() {
+  if (APP || DEMO || !VAPID()) return '';
+  const head = '<div class="sec">Sign-out reminder</div>', can = pushOK() && (!isIOS || installed());
+  if (!can) return isIOS ? head + `<p class="empty" style="margin:0 0 4px;font-size:14px">Get a nudge at 5 PM if you're still signed in. On iPhone this works once the hub is on your home screen: follow the steps below, open MPNW Crew from the new icon, then turn it on here.</p>` : '';
+  const on = pushOnNow(), blocked = Notification.permission === 'denied';
+  return head + `<p class="empty" style="margin:0 0 4px;font-size:14px">${on ? "On. If you're still signed in at 5 PM, this phone gets a nudge." : blocked ? (isIOS ? 'Notifications are off for MPNW Crew. Turn them on in iPhone Settings, Notifications, MPNW Crew, then come back here.' : 'Notifications are blocked for the hub in this browser. Allow them, then come back here.') : "Get a nudge at 5 PM if you're still signed in. Nothing comes if you've already signed out."}</p>
+    <button class="btn${on ? '' : ' go'}" data-act="${on ? 'pushoff' : 'pushon'}"${S.pushBusy ? ' disabled' : ''}>${S.pushBusy ? 'One moment…' : on ? 'Turn off' : 'Turn on the reminder'}</button>`;
+}
 const RULES0 = { ot: true, lunch: 30, lunchOver: 5, close: '19:00', burden: 0, shopSubs: ['Shop work', 'Office work', 'Social media'], ptoCarry: 40 };
 const rules = () => ({ ...RULES0, ...(S.data?.laborRules || {}) });
 const hoursAll = () => canEdit() ? (S.data?.hours || []) : (S.data?.myHours || []);
@@ -370,18 +534,18 @@ const hmLeft = h => { const m = Math.max(0, Math.round(h * 60)); return (m >= 60
 // On today's job card (the first one, if there are several) and on the "not scheduled" card: the person's clock.
 // Signing in or switching jobs always goes through a confirm sheet where the job can be changed.
 function clockRow(r) {
-  const first = mineOn(today()).find(x => x.job);
-  if (r && first && first.job !== r.job) return '';
+  const lead = S.leadJob || mineOn(today()).find(x => x.job)?.job;  // the card on top of Today holds the clock
+  if (r && lead && lead !== r.job) return '';
   const def = r?.job || '', all = hoursAll().filter(e => e.who === S.me && e.date === today()), open = all.find(e => !e.out), done = all.filter(e => e.out);
   const capOn = !rules().ot, wkH = capOn ? weekSoFar(S.me) : 0, full = capOn && !open && wkH >= 39.99;
   if (open) { const here = !def || open.job === def, cap = capOn && capAt(open), past = cap && nowHM() >= cap;
     const capw = cap && mins(cap) - mins(nowHM()) <= 240 ? `<p class="capw">${WARN}<span>${past ? `<b>You've reached 40 hrs this week.</b> Overtime is off. You're signed out at ${time12(cap)}.` : `Overtime is off. At 40 hrs this week you'll be signed out automatically, at <b>${time12(cap)}</b>.`}</span></p>` : '';
     return `<div class="clk on"><i class="cdot" aria-hidden="true"></i><span><b>On the clock${here && !open.sub ? '' : ' at ' + esc(here ? open.sub : lineName(open))}</b><small>Since ${time12(open.in)} · <span data-tick="${open.in}">${dur(spanM(open))}</span>${here && def ? '' : ''}</small></span>
-      ${capw}${all.length > 1 ? dayRecap(all) : ''}<span class="cbtns"><button class="cbtn ghost" data-act="cswitch">Switch job</button><button class="cbtn${S.outArm ? ' arm' : ''}" data-clock="out|${open.job}">${S.outArm ? 'Tap to confirm' : 'Sign out'}</button></span></div>`; }
+      ${capw}${qTag()}${all.length > 1 ? dayRecap(all) : ''}<span class="cbtns"><button class="cbtn ghost" data-act="cswitch">Switch job</button><button class="cbtn${S.outArm ? ' arm' : ''}" data-clock="out|${open.job}">${S.outArm ? 'Tap to confirm' : 'Sign out'}</button></span></div>`; }
   if (done.length) {
     const h = done.reduce((t, e) => t + worked(e), 0), l = done.reduce((t, e) => t + (+e.lunch || 0), 0);
-    return `<div class="clk done">${CLOCK}<span><b>Signed out · ${hrsL(h)}</b><small>${time12(done[0].in)} – ${time12(done[done.length - 1].out)}${l ? ` · ${l} min unpaid lunch` : ''}</small></span>
-      ${full ? '' : `<button class="cbtn ghost" data-csign="${esc(def)}">Sign in again</button>`}${full ? capFull() : ''}${dayRecap(done)}</div>`;
+    return `<div class="clk done">${CLOCK}<span><b>Signed out · ${hrsL(h)}</b><small>${time12(done[0].in)} – ${time12(done[done.length - 1].out)}${l ? ` · ${l}m lunch` : ''}</small></span>
+      ${full ? '' : `<button class="cbtn ghost" data-csign="${esc(def)}">Sign in again</button>`}${full ? capFull() : ''}${qTag()}${dayRecap(done)}</div>`;
   }
   if (full) return `<div class="clk cap">${WARN}<span><b>40 hrs reached this week</b><small>Overtime is off, so you can't sign in again until Monday. Talk to the office if you need more hours.</small></span></div>`;
   return `<button class="clk go" data-csign="${esc(def)}">${CLOCK}<span><b>Sign in</b><small>${capOn && wkH >= 32 ? `${hmLeft(40 - wkH)} left this week before 40 hrs` : def ? 'Tap to start your clock' : 'Pick the job you are at'}</small></span><em>${time12(nowHM())}</em></button>`;
@@ -437,9 +601,13 @@ async function clock(op, job, note, at, sub, wt, st) {
   const sw = op === 'in' && myOpen();
   if (op === 'out' && S.outArm !== job) { S.outArm = job; clearTimeout(S.outArmT); S.outArmT = setTimeout(() => { S.outArm = null; render(); }, 3500); buzz(); return render(); }
   S.outArm = null; S.clockBusy = true;
-  const body = { u: S.key, action: 'clock', op, job, sub: sub || '', wt: wt || '', st: st || '', date: today(), time: at || nowHM(), at: at || '', note: note || '' };
+  const tap = nowHM(), body = { u: S.key, action: 'clock', op, job, sub: sub || '', wt: wt || '', st: st || '', date: today(), time: at || tap, at: at || '', note: note || '' };
   try {
-    const res = (__PREVIEW__ || DEMO) ? previewClock(body) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
+    const live = !(__PREVIEW__ || DEMO);
+    // No signal, or something is already waiting to send: keep it on the phone, in order.
+    if (live && (!navigator.onLine || CQ().length)) { queueClock(body, tap); return; }
+    let res;
+    try { res = live ? await postT(body) : previewClock(body); } catch (e) { if (live) { queueClock(body, tap); return; } throw e; }
     if (!res.ok) throw new Error(res.error || 'Could not save.');
     if (!(__PREVIEW__ || DEMO)) { if (res.today) applyClock(res); else await load(); }  // an older sheet script doesn't send today's lines
     render(); soonLoad(20000);  // the sheet's reply has today's lines; a full refresh follows quietly
@@ -447,9 +615,48 @@ async function clock(op, job, note, at, sub, wt, st) {
     const e = res.entry;
     S.sf = null; if ($('#sheet .sgn')) closeSheet();
     toast(res.removed && op === 'out' ? 'Signed out right away, so that sign-in was removed.' : e?.flag === 'cap40' ? `Signed out at 40 hrs, ${time12(e.out)}. Overtime is off.` : op === 'in' ? `${sw ? 'Switched to ' + lineName({ job, sub }) : 'Signed in'} at ${time12(body.time)}.` : `Signed out. ${hrsL(e ? worked(e) : 0)} today${e?.lunch ? ` after a ${e.lunch} min lunch` : ''}.`);
-  } catch (err) { toast(!navigator.onLine ? 'No signal. You are not signed ' + op + ' yet. Try again when you have service.' : err.message); }
-  S.clockBusy = false;
+  } catch (err) { toast(err.message); }
+  finally { S.clockBusy = false; }
 }
+/* Offline sign in/out. With no signal the tap is saved on the phone (clockQ) and shown right away, worked out with the
+   same rules as the sheet. It sends, oldest first, as soon as there's signal: when the app opens, comes back online, or
+   every 30 seconds while something waits. The sheet counts it at the time it was tapped and ignores repeats. */
+const CQ = () => store.get('clockQ') || [];
+const OFFLINE = new Error('offline');
+async function postT(body, ms = 12000) {  // a weak signal that never answers counts as no signal
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+  try { return await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body), signal: ac.signal }).then(r => r.json()); }
+  catch (e) { throw OFFLINE; } finally { clearTimeout(t); }
+}
+function queueClock(body, tap) {
+  const res = previewClock(body);  // this phone's copy of the sheet's rules
+  if (!res.ok) return toast(res.error);
+  if (res.entry) { res.entry.q = 1; if (body.op === 'in') res.entry.row = -Date.now(); }
+  // An older sheet script reads "at" but not "tap", so a sign-in still lands at the time it was tapped.
+  store.set('clockQ', [...CQ(), { ...body, q: 1, tap, at: body.at || (body.op === 'in' ? body.time : '') }]);
+  store.set('data', S.data); buzz();
+  S.sf = null; if ($('#sheet .sgn')) closeSheet();
+  render();
+  const what = body.op === 'in' ? (myOpen() && myOpen() !== res.entry ? 'Switched' : 'Signed in') : 'Signed out';
+  toast(navigator.onLine && !S.offline ? `${what} at ${time12(body.time)}. Saved on your phone, sending now.` : `No signal. ${what} at ${time12(body.time)}, saved on your phone. It sends when you have service.`);
+  if (navigator.onLine) setTimeout(() => load(), 300);
+}
+async function flushClock() {
+  if (S.qBusy || DEMO || __PREVIEW__ || !CQ().length) return;
+  S.qBusy = true; let sent = 0, bad = 0, lastOp = '';
+  try {
+    while (CQ().length) {
+      const it = CQ()[0]; let res;
+      try { res = await postT(it); } catch { break; }  // still no signal: try again later
+      if (!res.ok && res.busy) break;
+      if (!res.ok) { bad++; toast(`Your ${it.op === 'in' ? 'sign-in' : 'sign-out'} from ${time12(it.time)} didn't save: ${res.error}`); }
+      store.set('clockQ', CQ().slice(1)); sent++; lastOp = it.op;
+    }
+  } finally { S.qBusy = false; }
+  if (sent && !bad && !CQ().length) toast(sent > 1 ? 'Signal is back. Your saved sign-ins and sign-outs were sent.' : `Signal is back. Your saved ${lastOp === 'in' ? 'sign-in' : 'sign-out'} was sent.`);
+  return sent;
+}
+const qTag = () => CQ().length ? `<p class="qtag">${CLOUD_OFF}<span>Saved on your phone. It sends when you have signal.</span></p>` : '';
 function previewClock(b) {  // preview only: what the sheet script does
   const list = S.data[canEdit() ? 'hours' : 'myHours'] ||= [], r = rules();
   const close = (e, t) => {  // lunch once per day, like the sheet script
@@ -470,9 +677,32 @@ setInterval(() => document.querySelectorAll('[data-tick]').forEach(el => { el.te
 
 /* Labor tab (Can edit only): a month of hours and cost, regular vs prevailing, by job and person, plus payroll weeks. */
 const C_REG = '#2f7be0', C_PW = '#22a861';
+// The Office page looks at one week (Mon-Sun, like payroll) by default; switch to a month to see the bigger picture.
+const lper = () => store.get('lper') === 'month' ? 'month' : 'week';
+function lRange() {
+  if (lper() === 'week') {
+    const a = S.lweek ||= mondayOf(today()), b = addDays(a, 6), cur = a === mondayOf(today());
+    const span = `${fmtDay(a, { month: 'short', day: 'numeric' })} – ${fmtDay(b, a.slice(5, 7) === b.slice(5, 7) ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}`;
+    return { a, b, cur, unit: 'week', title: cur ? 'This week' : span, sub: cur ? span : 'Week of ' + span, name: cur ? 'this week' : 'week of ' + span };
+  }
+  const a = S.lmonth ||= today().slice(0, 8) + '01', f = fromKey(a), b = keyOf(new Date(f.getFullYear(), f.getMonth() + 1, 0)), cur = a.slice(0, 7) === today().slice(0, 7);
+  return { a, b, cur, unit: 'month', title: f.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }), sub: cur ? 'This month' : '', name: f.toLocaleDateString('en-US', { month: 'long' }) };
+}
+const inL = (d, R) => d >= R.a && d <= R.b;
+const lperSeg = () => `<div class="seg2 lper" role="group" aria-label="Show a week or a month">${[['week', 'Week'], ['month', 'Month']].map(([v, l]) => `<button data-lper="${v}" aria-pressed="${lper() === v}">${l}</button>`).join('')}</div>`;
+// Pages with several sections show them as tabs instead of one long scroll (Riley, 2026-12-09).
+// tabs: [id, label, html, badge]. Empty tabs are left out; the picked tab is remembered per page while the app is open.
+const PTAB = {};
+function ptabs(key, tabs) {
+  tabs = tabs.filter(t => t && String(t[2] || '').trim());
+  if (!tabs.length) return '';
+  const cur = tabs.some(t => t[0] === PTAB[key]) ? PTAB[key] : tabs[0][0];
+  return `<div class="ptabs" role="tablist">${tabs.map(([id, l, , n]) => `<button role="tab" data-ptab="${key}|${id}" aria-selected="${id === cur}">${l}${n ? `<span class="ptn">${n}</span>` : ''}</button>`).join('')}</div>
+  ${tabs.map(([id, , h]) => `<div class="ptp" role="tabpanel" data-ptp="${key}|${id}"${id === cur ? '' : ' hidden'}>${h}</div>`).join('')}`;
+}
 function laborScreen() {
-  const m0 = S.lmonth ||= today().slice(0, 8) + '01', mm = m0.slice(0, 7), all = S.data.hours || [], split = otSplit(all);
-  const list = all.filter(e => e.date.startsWith(mm)), t = { Reg: { h: 0, c: 0 }, PW: { h: 0, c: 0 } }, jobs = {}, ppl = {};
+  const R = lRange(), all = S.data.hours || [], split = otSplit(all);
+  const list = all.filter(e => inL(e.date, R)), t = { Reg: { h: 0, c: 0 }, PW: { h: 0, c: 0 } }, jobs = {}, ppl = {};
   let ot = 0;
   for (const e of list) {
     const s = split.get(e), h = worked(e), c = costOf(e, s), k = e.type === 'PW' ? 'PW' : 'Reg';
@@ -483,38 +713,40 @@ function laborScreen() {
   const H = t.Reg.h + t.PW.h, Ct = t.Reg.c + t.PW.c, fix = all.filter(needsLook), live = all.filter(e => !e.out && e.date === today());
   const wk0 = mondayOf(today()), near = [...new Set(all.filter(e => e.date >= wk0).map(e => e.who))].map(n => [n, weekSoFar(n, all)]).filter(x => x[1] >= 32).sort((a, b) => b[1] - a[1]);
   const nearTxt = h => h >= 40 ? (rules().ot ? `+${hm(h - 40)} OT` : '40 reached') : `${hm(40 - h)} left`;
-  const thisMonth = mm === today().slice(0, 7), mName = fromKey(m0).toLocaleDateString('en-US', { month: 'long' });
-  const mon0 = mondayOf(m0), weeks = [];
-  for (let w = mon0; w.slice(0, 7) <= mm; w = addDays(w, 7)) if (w <= today()) weeks.push(w);
+  const thisMonth = R.cur, mName = R.name, weeks = [];
+  if (R.unit === 'week') { for (let i = 5; i >= 0; i--) { const w = addDays(R.a, -7 * i); if (w <= today()) weeks.push(w); } }  // the 6 weeks up to this one
+  else for (let w = mondayOf(R.a); w <= R.b; w = addDays(w, 7)) if (w <= today()) weeks.push(w);
   const payList = `<div class="card">${weeks.length ? weeks.slice().reverse().map(w => { const end = addDays(w, 6), ready = addDays(w, 7);
       return `<button class="lr" data-tsweek="${w}"><span class="ln">${CLIP}<span>${fmtDay(w, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric' })}<small>${ready <= today() ? 'Ready ' + fmtDay(ready, { weekday: 'short', month: 'short', day: 'numeric' }) + ', 6 AM' : 'This week, so far'}</small></span></span><em>${(() => { const pp = weekPeople(w), k = pp.filter(x => reviewed(w, x)).length; return pp.length && k === pp.length ? 'Reviewed' : ready <= today() ? `Review ${k}/${pp.length}` : 'Preview'; })()}</em></button>`; }).join('') : '<div class="empty">No payroll weeks yet.</div>'}</div>`;
   const nearSub = rules().ot ? 'Overtime starts at 40' : 'Overtime is off. They are signed out at 40';
-  if (desk()) return laborDesk({ m0, mm, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, ppl, near, nearTxt, nearSub });
+  if (desk()) return laborDesk({ R, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, ppl, near, nearTxt, nearSub });
   const row = (attrs, icon, name, sub, h, c, col) => `<button class="lr lrw" ${attrs}><span class="ln">${icon}<span><b class="lnn">${name}</b><small>${hrsL(h)}${sub ? ' · ' + sub : ''}</small></span></span><span class="lc">${money0(c)}</span>${Ct ? `<i class="lsh"><i style="width:${Math.max(2, Math.round(c / Ct * 100))}%;background:${col || 'var(--green2)'}"></i></i>` : ''}</button>`;
   $('#app').innerHTML = `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="lrates" aria-label="Pay rates and rules" title="Pay rates and rules">${DOLLAR}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
-    <div class="wk"><button data-act="lprev" aria-label="Previous month">${L}</button><b>${fromKey(m0).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}<br>${thisMonth ? '<span class="mt">Labor this month</span>' : '<button class="jt" data-act="lnow">Back to this month</button>'}</b><button data-act="lnext" aria-label="Next month"${thisMonth ? ' disabled' : ''}>${R}</button></div></div></header>
-  <main class="w lab"><div class="col">
+    <div class="wk"><button data-act="lprev" aria-label="Previous ${R.unit}">${L}</button><b>${R.title}<br>${thisMonth ? `<span class="mt">${R.sub}</span>` : `<button class="jt" data-act="lnow">Back to this ${R.unit}</button>`}</b><button data-act="lnext" aria-label="Next ${R.unit}"${thisMonth ? ' disabled' : ''}>${RIGHT}</button></div></div></header>
+  <main class="w lab"><div class="col">${lperSeg()}
     <div class="card ltot"><div class="kick">Labor cost · ${mName}${thisMonth ? ' so far' : ''}</div>
       <div class="ctot"><b>${money(Ct)}</b><span>${hrsL(H)}${ot ? ` · ${hrs(ot)} OT` : ''}</span></div>
       ${H ? `<div class="cbar"><i style="flex:${t.Reg.c || .001};background:${C_REG}"></i><i style="flex:${t.PW.c || .001};background:${C_PW}"></i></div>` : ''}
       <div class="lsp"><div><i style="background:${C_REG}"></i><span>Regular</span><b>${money0(t.Reg.c)}</b><small>${hrsL(t.Reg.h)}</small></div><div><i style="background:${C_PW}"></i><span>Prevailing wage</span><b>${money0(t.PW.c)}</b><small>${hrsL(t.PW.h)}</small></div></div>
       ${rules().burden ? `<p class="lnote">Includes a ${rules().burden}% markup for payroll taxes and insurance.</p>` : ''}</div>
-    ${nlLabor()}
+    ${(() => { const todoN = notListed().length + fix.length + (near.length ? 1 : 0), ptoN = ptoGroups(ptoPending()).length;
+      const todo = `    ${nlLabor()}
     ${fix.length ? `<div class="sec">Needs a look</div><div class="card lfix">${fix.map(e => `<button class="lr warn" data-tsfix="${esc(e.who)}|${e.date}"><span class="ln">${WARN}<span>${esc(first(e.who))} · ${fmtDay(e.date, { weekday: 'short', month: 'short', day: 'numeric' })}<small>${e.flag === 'auto' ? `Forgot to sign out. Closed at ${time12(e.out)}.` : 'Still signed in from an earlier day.'} ${esc(jobById(e.job)?.name || e.job)}</small></span></span><em>Fix</em></button>`).join('')}</div>` : ''}
     ${near.length ? `<div class="sec">Close to 40 hrs this week${rules().ot ? '' : ' · overtime off'}</div><div class="card lnear">${near.map(([n, h]) => `<button class="lr${h >= 40 ? ' warn' : ''}" data-tsfix="${esc(n)}|${today()}"><span class="ln"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(first(n))}<small>${hm(h)} this week${h >= 40 && !rules().ot ? ' · signed out at 40' : ''}</small></span></span><em>${nearTxt(h)}</em></button>`).join('')}</div>` : ''}
-    ${thisMonth && live.length ? `<div class="sec">On the clock now</div><div class="card">${live.map(e => `<button class="lr" data-tsfix="${esc(e.who)}|${e.date}"><span class="ln"><i class="av" style="background:${avColor(e.who)}">${esc(e.who[0])}</i><span>${esc(first(e.who))}<small>${jdot(e.job)}${esc(jobById(e.job)?.name || e.job)} · since ${time12(e.in)}</small></span></span><span class="lh live"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span></button>`).join('')}</div>` : ''}
-    <button class="btn lrb tsb" data-act="tsopen">${PENCIL}Edit timesheets</button>
-    ${ptoLabor()}
-    <div class="sec">Payroll reports</div>${payList}
-    <button class="btn lrb" data-act="lrates">${DOLLAR}Pay rates and rules</button></div><div class="col">
-    <div class="sec">By job</div><div class="card">${Object.keys(jobs).length ? Object.entries(jobs).sort((a, b) => b[1].c - a[1].c).map(([id, v]) => { const j = jobById(id);
-      return row(`data-lsheet="job|${id}"`, jdot(id).replace('class="sw"', 'class="sw big"'), esc(j?.name || id), j?.pw ? `<span class="pwt">PW ${usd(j.pw.rate)}/hr</span>` : id === 'NEW' ? 'Needs matching' : j?.nonjob ? 'Not a job' : 'Regular', v.h, v.c, jobColor(id)); }).join('') : '<div class="empty">No hours yet this month.</div>'}</div>
-    <div class="sec">By person</div><div class="card">${Object.keys(ppl).length ? Object.entries(ppl).sort((a, b) => b[1].h - a[1].h).map(([n, v]) =>
-      row(`data-tsp="${esc(n)}"`, `<i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>`, esc(n), [(S.data.pay || {})[n] ? usd(S.data.pay[n]) + '/hr' : 'No pay rate yet', v.ot ? `<span class="ott">${hrs(v.ot)} OT</span>` : v.pw && hrs(v.pw) + ' PW'].filter(Boolean).join(' · '), v.h, v.c, avColor(n))).join('') : '<div class="empty">No hours yet this month.</div>'}</div>
+    ${thisMonth && live.length ? `<div class="sec">On the clock now</div><div class="card">${live.map(e => `<button class="lr" data-tsfix="${esc(e.who)}|${e.date}"><span class="ln"><i class="av" style="background:${avColor(e.who)}">${esc(e.who[0])}</i><span>${esc(first(e.who))}<small>${jdot(e.job)}${esc(jobById(e.job)?.name || e.job)} · since ${time12(e.in)}</small></span></span><span class="lh live"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></span></button>`).join('')}</div>` : ''}`;
+      return ptabs('ov', [
+        ['todo', 'To do', todo.trim() || `<div class="card calm"><div class="empty" style="margin:0">Nothing needs you right now.</div></div>`, todoN],
+        ['jobs', 'Jobs', `<div class="card">${Object.keys(jobs).length ? Object.entries(jobs).sort((a, b) => b[1].c - a[1].c).map(([id, v]) => { const j = jobById(id);
+      return row(`data-lsheet="job|${id}"`, jdot(id).replace('class="sw"', 'class="sw big"'), esc(j?.name || id), j?.pw ? `<span class="pwt">PW ${usd(j.pw.rate)}/hr</span>` : id === 'NEW' ? 'Needs matching' : j?.nonjob ? 'Not a job' : 'Regular', v.h, v.c, jobColor(id)); }).join('') : `<div class="empty">No hours yet this ${R.unit}.</div>`}</div>`],
+        ['people', 'People', `<div class="card">${Object.keys(ppl).length ? Object.entries(ppl).sort((a, b) => b[1].h - a[1].h).map(([n, v]) =>
+      row(`data-tsp="${esc(n)}"`, `<i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>`, esc(n), [(S.data.pay || {})[n] ? usd(S.data.pay[n]) + '/hr' : 'No pay rate yet', v.ot ? `<span class="ott">${hrs(v.ot)} OT</span>` : v.pw && hrs(v.pw) + ' PW'].filter(Boolean).join(' · '), v.h, v.c, avColor(n))).join('') : `<div class="empty">No hours yet this ${R.unit}.</div>`}</div>
+    ${ptoLabor()}`, ptoN],
+        ['pay', 'Payroll', `<button class="btn lrb tsb" data-act="tsopen">${PENCIL}Edit timesheets</button><div class="sec">Payroll reports</div>${payList}<button class="btn lrb" data-act="lrates">${DOLLAR}Pay rates and rules</button>`],
+        ['veh', 'Vehicles', vehLabor() || '<div class="card"><div class="empty">No vehicles yet.</div></div>']]); })()}
   </div></main>`;
 }
 // Computer layout: a toolbar of actions, one row of totals, then tables you can scan and click.
-function laborDesk({ m0, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, ppl, near, nearTxt, nearSub }) {
+function laborDesk({ R, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, ppl, near, nearTxt, nearSub }) {
   const pct = (a, b) => b ? Math.round(a / b * 100) : 0, pay = S.data.pay || {};
   const kpi = (l, v, sub, c) => `<div class="dk"><span>${c ? `<i style="background:${c}"></i>` : ''}${l}</span><b>${v}</b><small>${sub}</small></div>`;
   const jobRows = Object.entries(jobs).sort((a, b) => b[1].c - a[1].c).map(([id, v]) => { const j = jobById(id);
@@ -524,9 +756,9 @@ function laborDesk({ m0, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs,
   const weeksRows = weeks.slice().reverse().map(w => { const end = addDays(w, 6), ready = addDays(w, 7), done = ready <= today();
     return `<tr data-tsweek="${w}"><td><b>${fmtDay(w, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric' })}</b></td><td class="dmute">${done ? 'Ready ' + fmtDay(ready, { weekday: 'short', month: 'short', day: 'numeric' }) : 'This week, so far'}</td><td class="n"><span class="dlink">${(() => { const pp = weekPeople(w), k = pp.filter(x => reviewed(w, x)).length; return pp.length && k === pp.length ? 'Reviewed · open' : done ? `Review ${k}/${pp.length}` : 'Preview'; })()}</span></td></tr>`; }).join('');
   $('#app').innerHTML = `<header class="band dlh">${TOPO('lab')}<div class="w"><div class="dtool">
-      <div class="dmn"><button class="icb" data-act="lprev" aria-label="Previous month">${L}</button><button class="icb" data-act="lnext" aria-label="Next month"${thisMonth ? ' disabled' : ''}>${R}</button>
-        <h1>${fromKey(m0).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</h1>${thisMonth ? '<span class="mt">Labor this month</span>' : '<button class="jt" data-act="lnow">Back to this month</button>'}</div>
-      <div class="dact"><button class="dbtn" data-act="lrates">${DOLLAR}Pay rates</button><button class="dbtn" data-act="hadd">${PLUS}Add hours</button><button class="dbtn pri" data-act="tsopen">${PENCIL}Timesheets</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></div></div></div></header>
+      <div class="dmn"><button class="icb" data-act="lprev" aria-label="Previous ${R.unit}">${L}</button><button class="icb" data-act="lnext" aria-label="Next ${R.unit}"${thisMonth ? ' disabled' : ''}>${RIGHT}</button>
+        <h1>${R.title}</h1>${thisMonth ? `<span class="mt">${R.sub}</span>` : `<button class="jt" data-act="lnow">Back to this ${R.unit}</button>`}</div>
+      <div class="dact">${lperSeg()}<button class="dbtn" data-act="rpall">${CLIP}Reports</button><button class="dbtn" data-act="lrates">${DOLLAR}Pay rates</button><button class="dbtn" data-act="hadd">${PLUS}Add hours</button><button class="dbtn pri" data-act="tsopen">${PENCIL}Timesheets</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></div></div></div></header>
   <main class="w dlab">
     <section class="dkpi"><div class="dk big"><span>Labor cost · ${mName}${thisMonth ? ' so far' : ''}</span><b>${money(Ct)}</b>${H ? `<div class="cbar"><i style="flex:${t.Reg.c || .001};background:${C_REG}"></i><i style="flex:${t.PW.c || .001};background:${C_PW}"></i></div>` : ''}</div>
       ${kpi('Regular', money0(t.Reg.c), hrsL(t.Reg.h), C_REG)}${kpi('Prevailing wage', money0(t.PW.c), hrsL(t.PW.h), C_PW)}${kpi('Hours', hrs(H), Object.keys(ppl).length + ' people')}${kpi('Overtime', hrs(ot), ot ? 'over 40 hrs a week' : 'none yet')}</section>
@@ -536,20 +768,21 @@ function laborDesk({ m0, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs,
       ${near.length ? `<section class="dpan dnear"><h2>Close to 40 hrs <span>${near.length}</span></h2><p class="dsub">${nearSub}.</p>${near.map(([n, h]) => `<button class="drow" data-tsfix="${esc(n)}|${today()}"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><b>${esc(first(n))}</b><span>${hm(h)} this week</span><em class="${h >= 40 ? 'over' : ''}">${nearTxt(h)}</em></button>`).join('')}</section>` : ''}
       <section class="dpan"><h2>On the clock now <span>${thisMonth ? live.length : 0}</span></h2>${thisMonth && live.length ? live.map(e => `<button class="drow" data-tsfix="${esc(e.who)}|${e.date}"><i class="av" style="background:${avColor(e.who)}">${esc(e.who[0])}</i><b>${esc(first(e.who))}</b><span>${jdot(e.job)}${esc(jobById(e.job)?.name || e.job)}</span><em class="live"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></em></button>`).join('') : '<p class="dempty">Nobody is signed in right now.</p>'}</section>
       ${ptoLabor(true)}
+      ${vehLabor(true)}
       <section class="dpan"><h2>Payroll reports</h2>${weeksRows ? `<table class="dtab"><tbody>${weeksRows}</tbody></table>` : '<p class="dempty">No payroll weeks yet.</p>'}</section>
     </div><div class="dcol wide">
-      <section class="dpan"><h2>By job</h2>${jobRows ? `<table class="dtab"><thead><tr><th>Job</th><th>Pay</th><th class="n">Hours</th><th class="n">Cost</th><th class="n">Share</th></tr></thead><tbody>${jobRows}</tbody></table>` : '<p class="dempty">No hours yet this month.</p>'}</section>
-      <section class="dpan"><h2>By person</h2>${pplRows ? `<table class="dtab"><thead><tr><th>Person</th><th class="n">Rate</th><th class="n">Hours</th><th class="n">PW hrs</th><th class="n">OT</th><th class="n">Cost</th></tr></thead><tbody>${pplRows}</tbody></table>` : '<p class="dempty">No hours yet this month.</p>'}</section>
+      <section class="dpan"><h2>By job</h2>${jobRows ? `<table class="dtab"><thead><tr><th>Job</th><th>Pay</th><th class="n">Hours</th><th class="n">Cost</th><th class="n">Share</th></tr></thead><tbody>${jobRows}</tbody></table>` : `<p class="dempty">No hours yet this ${R.unit}.</p>`}</section>
+      <section class="dpan"><h2>By person</h2>${pplRows ? `<table class="dtab"><thead><tr><th>Person</th><th class="n">Rate</th><th class="n">Hours</th><th class="n">PW hrs</th><th class="n">OT</th><th class="n">Cost</th></tr></thead><tbody>${pplRows}</tbody></table>` : `<p class="dempty">No hours yet this ${R.unit}.</p>`}</section>
     </div></div></main>`;
 }
 // A list of entries for one job or one person this month, each one tappable to fix.
 function laborList(kind, key) {
   S.lsheet = kind + '|' + key;
-  const mm = S.lmonth.slice(0, 7), split = otSplit(S.data.hours || []), list = (S.data.hours || []).filter(e => e.date.startsWith(mm) && e[kind] === key).sort((a, b) => b.date.localeCompare(a.date) || mins(b.in) - mins(a.in));
+  const R = lRange(), split = otSplit(S.data.hours || []), list = (S.data.hours || []).filter(e => inL(e.date, R) && e[kind] === key).sort((a, b) => b.date.localeCompare(a.date) || mins(b.in) - mins(a.in));
   const title = kind === 'job' ? (jobById(key)?.name || key) : key, tot = list.reduce((t, e) => t + worked(e), 0), cost = list.reduce((t, e) => t + costOf(e, split.get(e)), 0);
-  showSheet(`<div class="ov" data-act="lclose"><div class="sheet ed lpop" role="dialog" aria-modal="true" aria-labelledby="lH">
+  showSheet(`<div class="ov" data-act="lclose"><div class="sheet pg ed lpop" role="dialog" aria-modal="true" aria-labelledby="lH">
     <div class="sh"><h2 id="lH">${kind === 'job' ? jdot(key) : ''}${esc(title)}</h2><button class="done" data-act="lclose">Done</button></div>
-    <p class="sub">${fromKey(S.lmonth).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })} · ${hrsL(tot)} · ${money(cost)}</p>
+    <p class="sub">${R.unit === 'week' ? R.sub : R.title} · ${hrsL(tot)} · ${money(cost)}</p>
     <div class="card hl">${list.map(e => { const s = split.get(e);
       return `<button class="he${needsLook(e) ? ' warn' : ''}" data-hrow="${e.row}"><span class="hd">${fmtDay(e.date, { weekday: 'short' })}<b>${+e.date.slice(8)}</b></span>
         <span class="hm"><b>${kind === 'job' ? esc(first(e.who)) + (e.sub ? ' · ' + esc(e.sub) : '') : esc(lineName(e))}</b><small>${time12(e.in)} – ${e.out ? time12(e.out) : 'still in'}${e.lunch ? ` · ${e.lunch}m lunch` : ''}${e.type === 'PW' ? ' · PW' : ''}${e.flag === 'auto' ? ' · auto sign-out' : ''}</small></span>
@@ -696,7 +929,7 @@ function payReport(w) {
       <div class="prk">${[...new Set(p.rows.map(e => e.job + '\u0000' + (e.sub || '')))].map(k => { const [id, sub] = k.split('\u0000'); return `<span style="--jc:${jobColor(id)}"><i class="jsw"></i>${esc(lineName({ job: id, sub }))} <b>${hm(p.rows.filter(e => e.job === id && (e.sub || '') === sub).reduce((t, e) => t + worked(e), 0))}</b></span>`; }).join('')}</div>
       <div class="prw"><table class="prt prd"><thead><tr><th class="dy">Day</th><th class="jh">Job</th><th class="n">Clock in</th><th class="n">Clock out</th><th class="n">Total</th><th class="n">Day total</th><th class="c">Prevailing</th><th class="c">Job type</th><th class="c st">State</th><th class="ad">Address</th><th class="ad">Manager notes</th></tr></thead><tbody>${body}</tbody></table></div></section>`; };
   const T = names.reduce((t, n) => { for (const k of ['reg', 'ot', 'pw', 'brk', 'gross', 'pto']) t[k] += ppl[n][k]; return t; }, { reg: 0, ot: 0, pw: 0, brk: 0, gross: 0, pto: 0 });
-  showSheet(`<div class="ov" data-act="close"><div class="sheet ed lpop payw" role="dialog" aria-modal="true" aria-labelledby="pH">
+  showSheet(`<div class="ov" data-act="close"><div class="sheet pg ed lpop payw" role="dialog" aria-modal="true" aria-labelledby="pH">
     <div class="sh"><h2 id="pH">${S.fromTs ? `<button class="shb" data-act="tsback" aria-label="Back to timesheets">${L}</button>` : ''}Payroll report</h2><button class="done" data-act="${S.fromTs ? 'tsclose' : 'close'}">Done</button></div>
     ${(() => { const left = names.filter(x => !reviewed(w, x)); return left.length ? `<p class="hint warnh">${WARN}<span>Not reviewed yet: ${left.map(x => esc(first(x))).join(', ')}. <button class="sgnw" data-act="${S.fromTs ? 'tsback' : 'tsopen'}">Review in timesheets</button></span></p>` : `<p class="hint okh">${CHECK}<span>Everyone is reviewed. Save the PDF and send it.</span></p>`; })()}
     ${open ? `<p class="hint warnh">${WARN}<span>${open} entr${open > 1 ? 'ies need' : 'y needs'} a look this week before you send it. Fix ${open > 1 ? 'them' : 'it'} in timesheets.</span></p>` : ''}
@@ -808,7 +1041,7 @@ async function ptoDecide(keys, op) {
 function ptoAdmin() {
   S.pt = null; S.ptBack = true;
   const pend = ptoGroups(ptoPending()), crew = (S.data.crew || []).map(c => c.name);
-  showSheet(`<div class="ov" data-act="ptclose"><div class="sheet ed lpop ptall" role="dialog" aria-modal="true" aria-labelledby="paH">
+  showSheet(`<div class="ov" data-act="ptclose"><div class="sheet pg ed lpop ptall" role="dialog" aria-modal="true" aria-labelledby="paH">
     <div class="sh"><h2 id="paH">Time off</h2><button class="done" data-act="ptclose">Done</button></div>
     <p class="sub">Everyone earns 1 hr of PTO for every 40 hrs worked (Washington paid sick leave). Tap a person to set their balance or add time off.</p>
     ${pend.length ? `<div class="sec">Waiting for you <span class="ptcount">${pend.length}</span></div><div class="card ptl">${pend.map(ptoReqRow).join('')}</div>` : ''}
@@ -900,7 +1133,7 @@ function timesheet(who, w) {
       <em>${rs.length ? (tot || rs.every(e => e.out) ? hm(tot) : 'On the clock') : offs.some(x => x.date === d) ? 'Time off' : fut ? '' : d === today() ? 'Not signed in yet' : 'No hours'}</em>${fut ? '' : `<button class="tsadd" data-tladd="${d}" aria-label="Add hours on ${fmtDay(d, { weekday: 'long' })}">${PLUS}</button>`}</div>
       ${rs.map(e => line(e, lineKey(e))).join('')}${dr.map(x => line(x, x.key)).join('')}${offs.filter(x => x.date === d).map(x => `<button class="tpto" data-ptwho="${esc(n)}">${PLANE}<b>PTO · ${hrsH(x.hours)}</b><span>${esc(x.note || 'Paid sick leave')}</span></button>`).join('')}</section>`; }).join('');
   const box = $('#sheet .sheet'), top = box?.scrollTop || 0, foc = document.activeElement?.dataset?.tl;
-  T.drawing = true; try { showSheet(`<div class="ov" data-act="tsclose"><div class="sheet ed lpop payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
+  T.drawing = true; try { showSheet(`<div class="ov" data-act="tsclose"><div class="sheet pg ed lpop payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
     <div class="sh"><h2 id="tH">Timesheets</h2><button class="done" data-act="tsclose">Done</button></div>
     <div class="tsp" role="tablist" aria-label="Person"><button role="tab" aria-selected="false" data-tsw="">${PEOPLE_I}Everyone</button>${tsPeople().map(x => `<button role="tab" aria-selected="${x === n}" data-tsw="${esc(x)}"><i class="av" style="background:${avColor(x)}">${esc(x[0])}</i>${esc(first(x))}</button>`).join('')}</div>
     <div class="wk tswk"><button data-act="tsprev" aria-label="Previous week">${L}</button><b>${range}<br>${now ? '<span class="mt">This week, to date</span>' : '<button class="jt" data-act="tsnow">Back to this week</button>'}</b><button data-act="tsnext" aria-label="Next week"${now ? ' disabled' : ''}>${R}</button></div>
@@ -1110,22 +1343,24 @@ function tsWeek() {
   for (const e of rows) { if (!e.out) continue; const s = split.get(e); t.reg += s.reg; t.ot += s.ot; t.brk += (+e.lunch || 0) / 60; t.gross += (s.reg + s.ot * 1.5) * (+e.rate || 0); if (e.type === 'PW') t.pw += s.reg + s.ot; }
   const look = rows.filter(needsLook).length;
   const range = `${fmtDay(wk, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+  // One clean grid: plain hours in fixed columns, with a reserved second line ("2 jobs", "Fix") so every row lines up.
   const cell = (n, d) => { const rs = rows.filter(e => e.who === n && e.date === d), h = rs.reduce((a, e) => a + worked(e), 0), live = rs.some(e => !e.out && e.date === today()), bad = rs.some(needsLook);
-    if (!rs.length) return `<td class="tgc${d > today() ? ' fut' : ''}">${d > today() ? '' : '–'}</td>`;
-    const lv = h >= 8.5 ? 4 : h >= 7.5 ? 3 : h >= 5 ? 2 : 1;
-    return `<td class="tgc"><span class="tgh l${live ? 'v' : lv}${bad ? ' bad' : ''}">${live ? `<i class="cdot"></i>${h ? hm(h) : 'In'}` : hm(h)}${bad ? WARN : ''}</span>${rs.length > 1 ? `<small>${rs.length} jobs</small>` : ''}</td>`; };
+    const cls = ['tgd', d === today() && 'td', d > today() && 'fut', !rs.length && 'none', live && 'live', bad && 'bad'].filter(Boolean).join(' ');
+    if (!rs.length) return `<span class="${cls}"><b>${d > today() ? '' : '–'}</b><small></small></span>`;
+    return `<span class="${cls}"><b>${live ? `<i class="cdot"></i>${h ? hm(h) : 'In'}` : hm(h)}</b><small>${bad ? 'Fix' : rs.length > 1 ? `${rs.length} jobs` : ''}</small></span>`; };
   const body = ppl.map(n => { const mine = rows.filter(e => e.who === n), tot = mine.reduce((a, e) => a + worked(e), 0), ot = mine.reduce((a, e) => a + (split.get(e)?.ot || 0), 0), iss = mine.filter(needsLook).length;
-    return `<tr class="tgr" data-tsw="${esc(n)}"><td class="tgn"><button data-tsw="${esc(n)}"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><em class="tgf">${esc(first(n))}</em><span>${esc(n)}${reviewed(wk, n) ? `<small class="pqk">${CHECK}Reviewed</small>` : mine.length ? '<small class="pqn">To review</small>' : ''}${iss ? `<small class="wn">${iss} to fix</small>` : ''}</span></button></td>${days.map(d => cell(n, d)).join('')}<td class="tgt"><b>${tot ? hm(tot) : '–'}</b>${ot ? `<small>${hm(ot)} OT</small>` : ''}</td></tr>`; }).join('');
+    const st = iss ? `<small class="tgst wn">${iss} to fix</small>` : reviewed(wk, n) ? `<small class="tgst ok">${CHECK}Reviewed</small>` : mine.length ? '<small class="tgst">To review</small>' : '';
+    return `<button class="tgrow" data-tsw="${esc(n)}"><span class="tgp"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><b class="tgf">${esc(first(n))}</b><b class="tgfl">${esc(n)}</b>${st}</span>${days.map(d => cell(n, d)).join('')}<span class="tgw"><b>${tot ? hm(tot) : '–'}</b><small>${ot ? `${hm(ot)} OT` : ''}</small></span></button>`; }).join('');
   const stat = [[hm(t.reg), 'Regular'], [hm(t.ot), 'Overtime'], [hm(t.reg + t.ot), 'Total paid'], [hm(t.brk), 'Unpaid breaks'], [hm(t.pw), 'Prevailing wage'], [money0(t.gross), 'Gross est.']];
-  showSheet(`<div class="ov" data-act="tsclose"><div class="sheet ed lpop payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
+  showSheet(`<div class="ov" data-act="tsclose"><div class="sheet pg ed lpop payw tsw" role="dialog" aria-modal="true" aria-labelledby="tH">
     <div class="sh"><h2 id="tH">Timesheets</h2><button class="done" data-act="tsclose">Done</button></div>
     <div class="tsp" role="tablist" aria-label="Person"><button role="tab" aria-selected="true" data-tsw="">${PEOPLE_I}Everyone</button>${ppl.map(x => `<button role="tab" aria-selected="false" data-tsw="${esc(x)}"><i class="av" style="background:${avColor(x)}">${esc(x[0])}</i>${esc(first(x))}</button>`).join('')}</div>
     <div class="wk tswk"><button data-act="tsprev" aria-label="Previous week">${L}</button><b>${range}<br>${now ? '<span class="mt">This week, to date</span>' : '<button class="jt" data-act="tsnow">Back to this week</button>'}</b><button data-act="tsnext" aria-label="Next week"${now ? ' disabled' : ''}>${R}</button></div>
     ${revBar(wk)}
     ${look ? `<p class="hint warnh">${WARN}<span>${look} line${look > 1 ? 's need' : ' needs'} a real sign-out time before payroll. Tap the person to fix.</span></p>` : ''}
     <div class="payrep tsr tgw"><div class="prst tgs">${stat.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
-      <div class="prw"><table class="prt tgt0"><thead><tr><th>Person</th>${days.map(d => `<th class="${d === today() ? 'td' : ''}">${fmtDay(d, { weekday: 'short' })}<small>${+d.slice(5, 7)}/${+d.slice(8)}</small></th>`).join('')}<th>Week</th></tr></thead><tbody>${body}</tbody></table></div></div>
-    <p class="tsn">Each box is that day's paid hours, after lunch. Tap a person to see every line and fix anything.</p>
+      <div class="tg" style="--n:${days.length}"><div class="tghd"><span class="tgp">Person</span>${days.map(d => `<span class="tgd${d === today() ? ' td' : ''}"><b>${fmtDay(d, { weekday: 'short' })}</b><small>${+d.slice(5, 7)}/${+d.slice(8)}</small></span>`).join('')}<span class="tgw"><b>Week</b><small>paid</small></span></div>${body}</div></div>
+    <p class="tsn">Hours are paid time, after lunch. Tap a person to see every line and fix anything.</p>
   </div></div>`);
 }
 const backTo = b => !b ? closeSheet() : b.startsWith('ts|') ? timesheet() : laborList(...b.split('|'));
@@ -1142,21 +1377,30 @@ function linkScreen() {
 }
 function todayScreen() {
   const pinBtn = canEdit() ? `<button class="icb${S.data?.pinned?.text ? ' on' : ''}" data-act="pinedit" aria-label="Pinned note for the crew" title="Pinned note for the crew">${PUSHPIN}</button>` : '';
-  const k = today(), mine = mineOn(k), all = rowsOn(k), off = all.find(r => !r.job);
+  const k = today(), all = rowsOn(k), off = all.find(r => !r.job), open = myOpen();
+  // Signed in: the top card is the job you're on. A scheduled job you're on moves to the top; a job that isn't on
+  // your schedule (switched, or signed in somewhere else) replaces the scheduled ones.
+  let mine = mineOn(k);
+  if (open && open.job) {
+    const at = mine.find(r => r.job === open.job);
+    mine = at ? [at, ...mine.filter(r => r !== at)]
+      : [{ date: k, job: open.job, start: open.in, crew: [S.me], notes: '', title: open.job === 'NEW' ? lineName(open) : '', signed: true }];
+  }
+  S.leadJob = mine.find(r => r.job)?.job || '';
   let next = null;
   for (let i = 1; i <= 21 && !next; i++) { const d = addDays(k, i), m = mineOn(d); if (m.length) next = { d, r: m }; }
   const tmr = addDays(k, 1), tmrRows = mineOn(tmr), evening = new Date().getHours() >= 15 && tmrRows.length;
   S.rpTop = !!evening;
-  const todayBlock = mine.length ? mine.map(r => assignCard(r, 'Today', !!evening)).join('') : `<div class="card calm${evening ? ' sm' : ' hero'}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || 'No work today') : 'Not scheduled today'}</div><div class="empty">${off ? '' : canEdit() ? 'Nothing on the schedule for you today.' : 'Nothing on the schedule for you. Check with Riley if that seems wrong.'}</div>${evening ? '' : clockRow(null)}</div>`;
+  const todayBlock = mine.length ? dayCard(mine, 'Today', !!evening) : (evening ? '' : rpDay()) + `<div class="card calm${evening ? ' sm' : ' hero'}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || 'No work today') : 'Not scheduled today'}</div><div class="empty">${off ? '' : canEdit() ? 'Nothing on the schedule for you today.' : 'Nothing on the schedule for you. Check with Riley if that seems wrong.'}</div>${evening ? '' : clockRow(null)}</div>`;
   const tmrLabel = fmtDay(tmr, { weekday: 'short', month: 'short', day: 'numeric' });
   $('#app').innerHTML = `<header class="band tall">${TOPO('today')}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="hi"><h1>Hi ${esc(first(S.me))}</h1><p>${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}</p>${DEMO ? '<span class="demo-pill">Demo · made-up company</span>' : updated()}</div></div></header>`;
   // After 3 PM the day flips to tomorrow, so today's report prompt moves to the top.
-  const colA = evening ? (myOpen() ? clockRow(null) : '') + mine.map(r => rpRow(r)).join('') + tmrRows.map(r => assignCard(r, 'Tomorrow · ' + tmrLabel, false)).join('') : todayBlock;
+  const colA = evening ? (myOpen() ? clockRow(null) : '') + rpDay() + dayCard(tmrRows, 'Tomorrow · ' + tmrLabel, false) : todayBlock;
   const colB = (evening ? `<div class="sec">Earlier today</div>` + todayBlock
-      : tmrRows.length ? `<div class="sec">Tomorrow · ${tmrLabel}</div>` + tmrRows.map(r => assignCard(r, fmtDay(tmr, { weekday: 'long' }), true)).join('')
-      : next ? `<div class="sec">Next up · ${fmtDay(next.d, { weekday: 'short', month: 'short', day: 'numeric' })}</div>` + next.r.map(r => assignCard(r, fmtDay(next.d, { weekday: 'long' }), true)).join('') : '')
-    + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>` + ptoCard();
+      : tmrRows.length ? `<div class="sec">Tomorrow · ${tmrLabel}</div>` + dayCard(tmrRows, fmtDay(tmr, { weekday: 'long' }), true)
+      : next ? `<div class="sec">Next up · ${fmtDay(next.d, { weekday: 'short', month: 'short', day: 'numeric' })}</div>` + dayCard(next.r, fmtDay(next.d, { weekday: 'long' }), true) : '')
+    + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>` + pushCard() + ptoCard();
   // Two columns on a computer; on a phone the columns just stack. Office people on a computer also see every crew's day.
   const board = desk() && canEdit() ? crewsToday(all) : '';
   $('#app').innerHTML += `<main class="w lift tcols">${pinCard()}<div class="col">${colA}</div><div class="col">${board}${colB}</div></main>`;
@@ -1169,7 +1413,7 @@ function crewsToday(all) {
     const st = open ? `<em class="on"><i class="cdot"></i>${time12(open.in)}</em>` : es.length ? `<em class="done">${hm(h)}</em>` : `<em${mins(nowHM()) > mins(start) + 30 ? ' class="late"' : ''}>Not in</em>`;
     return `<span class="ctw"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>${esc(first(n))}${st}</span>`; };
   const ins = new Set(hrsT.filter(e => !e.out).map(e => e.who)).size, crew = new Set(jobs.flatMap(r => r.crew)).size;
-  return `<section class="dpan ctd"><h2>Crews today <span>${ins} of ${crew} signed in</span><button class="dlinkb" data-tab="week">Week</button></h2>
+  return `<section class="dpan ctd"><h2>Crews today <span>${ins} of ${crew} signed in</span><button class="dlinkb" data-tab="cal">Week</button></h2>
     ${jobs.length ? jobs.map(r => { const j = jobById(r.job) || {};
       return `<button class="ctr" data-job="${esc(r.job)}" style="--jc:${jobColor(r.job)}"><span class="ctj"><b>${esc(j.name || r.job)}</b><small>${time12(r.start)}${j.pw ? ' · PW' : ''}${j.address ? ' · ' + esc(cleanAddr(j.address).split(',').slice(-2, -1)[0]?.trim() || '') : ''}</small></span><span class="ctc">${r.crew.map(n => who(n, r.job, r.start)).join('')}</span></button>`; }).join('') : '<p class="dempty">Nothing on the schedule today.</p>'}</section>`;
 }
@@ -1183,24 +1427,39 @@ function daySection(d, rows) {
 const PALETTE = ['#22a861', '#2f7be0', '#eba312', '#ec5b37', '#8b5cf6', '#0ea5a5', '#e0418f', '#7fae12', '#b5793a', '#4f6bd8', '#1f4e9c', '#6b7a8f', '#821717', '#824417', '#826717', '#678217', '#3b8217', '#17823b', '#178270', '#176782', '#174482', '#201782', '#551782', '#821770', '#da6262', '#da9462', '#dabc62', '#bcda62', '#8ada62', '#62da8a', '#62dac6', '#62bcda', '#6294da', '#6c62da', '#a862da', '#da62c6', '#914646', '#916546', '#917e46', '#7e9146', '#5f9146', '#46915f', '#469184', '#467e91', '#466591', '#4c4691', '#714691', '#914684'];
 const jobColor = id => { const c = jobById(id)?.color; if (c) return c; const ids = [...new Set((S.data?.schedule || []).filter(r => r.job).map(r => r.job))].sort(); const i = ids.indexOf(id); return i < 0 ? '#8a938c' : PALETTE[i % PALETTE.length]; };
 function calScreen() {
-  const m0 = S.month, first = fromKey(m0), start = mondayOf(m0), mm = m0.slice(0, 7);
-  const lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0), weeks = Math.ceil(((first.getDay() + 6) % 7 + lastDay.getDate()) / 7);
+  const m0 = S.month, first = fromKey(m0), start = sundayOf(m0), mm = m0.slice(0, 7);
+  const lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0), weeks = Math.ceil((first.getDay() + lastDay.getDate()) / 7);
   const rowsFor = d => rowsOn(d);  // everyone; your own days get a dot
   const cells = [...Array(weeks * 7)].map((_, i) => {
     const d = addDays(start, i), rows = rowsFor(d), jobs = rows.filter(r => r.job), off = rows.find(r => !r.job), out = d.slice(0, 7) !== mm;
-    const cls = ['cd', jobs.some(r => r.crew.includes(S.me)) && 'mine', out && 'out', d === today() && 'tdy', d === S.sel && 'sel', off && 'off', S.changed.has(d) && 'chg', i % 7 > 4 && 'we', d < today() && 'past'].filter(Boolean).join(' ');
+    const cls = ['cd', jobs.some(r => r.crew.includes(S.me)) && 'mine', out && 'out', d === today() && 'tdy', d === S.sel && 'sel', off && 'off', S.changed.has(d) && 'chg', (i % 7 === 0 || i % 7 === 6) && 'we', d < today() && 'past'].filter(Boolean).join(' ');
     const label = `${fmtDay(d, { weekday: 'long', month: 'long', day: 'numeric' })}: ${off ? esc(off.notes || 'off') : jobs.length ? jobs.map(r => esc(jobById(r.job)?.name || r.job)).join(', ') : 'nothing scheduled'}`;
     return `<button class="${cls}" data-day="${d}" aria-label="${label}"${d === S.sel ? ' aria-pressed="true"' : ''}><b>${+d.slice(8)}</b>${off ? '<span class="ofl">Off</span>' : `<span class="bars">${jobs.slice(0, 3).map(r => `<i style="background:${jobColor(r.job)}"></i>`).join('')}${jobs.length > 3 ? `<span class="more">+${jobs.length - 3}</span>` : ''}</span><span class="cn">${jobs.map(r => `<i data-cj="${r.job}" style="--c:${jobColor(r.job)}"><b>${esc(jobById(r.job)?.name || r.job)}</b><s>${esc(r.crew.map(n => String(n).split(' ')[0]).join(', '))}</s></i>`).join('')}</span>`}</button>`;
   }).join('');
   const seen = [...new Set((S.data?.schedule || []).filter(r => r.job && r.date.startsWith(mm)).map(r => r.job))];
+  // Weekends are rare: a Sat or Sun column shrinks unless something is scheduled on it this month.
+  const weWork = k => [...Array(weeks)].some((_, w) => rowsFor(addDays(start, w * 7 + k)).some(r => r.job)), weW = on => on ? (desk() ? '.6fr' : '1fr') : (desk() ? '.32fr' : '.5fr');
   const dayN = id => new Set((S.data?.schedule || []).filter(r => r.job === id && r.date.startsWith(mm)).map(r => r.date)).size;
   const legend = seen.map(id => `<button class="lg" data-job="${id}"><i style="background:${jobColor(id)}"></i><span class="lgt">${esc(jobById(id)?.name || id)}</span><small class="lgn">${(n => n + (n > 1 ? ' days' : ' day'))(dayN(id))}</small></button>`).join('');
   $('#app').innerHTML = `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="wk"><button data-act="mprev" aria-label="Previous month">${L}</button><b>${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}<br>${mm === today().slice(0, 7) ? '<span class="mt">This month</span>' : '<button class="jt" data-act="mnow">Back to this month</button>'}</b><button data-act="mnext" aria-label="Next month">${R}</button></div></div></header>
-  <main class="w calw" style="--wk:${weeks}"><div class="cal"><div class="cw" aria-hidden="true">${['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => `<span>${x}</span>`).join('')}</div><div class="cg">${cells}</div>
+  <main class="w calw" style="--wk:${weeks};--sa:${weW(weWork(6))};--su:${weW(weWork(0))}"><div class="cal"><div class="cw" aria-hidden="true">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => `<span>${x}</span>`).join('')}</div><div class="cg">${cells}</div>
     ${legend ? `<p class="mykey"><i></i>Days you're on the schedule</p>` : `<p class="empty" style="margin:12px 4px 2px">Nothing scheduled this month.</p>`}</div>
-    ${daySection(S.sel, rowsFor(S.sel))}
-    ${legend ? `<div class="sec">Jobs this month</div><div class="legend${desk() ? '' : ' card lgc'}">${legend}</div>` : ''}</main>`;
+    ${legend && desk() ? `<div class="sec">Jobs this month</div><div class="legend">${legend}</div>` : ''}</main>
+  ${weekBoard()}
+  ${legend && !desk() ? `<main class="w calw calx"><div class="sec">Jobs this month</div><div class="legend card lgc">${legend}</div></main>` : ''}`;
+}
+// Under the calendar: the week of the picked day, one section per day (weekends only when something is on).
+function weekBoard() {
+  const w = sundayOf(S.sel), days = [...Array(7)].map((_, i) => addDays(w, i)), cur = w === sundayOf(today());
+  const span = `${fmtDay(days[0], { month: 'short', day: 'numeric' })} – ${fmtDay(days[6], { month: 'short', day: 'numeric' })}`;
+  return `<div class="w wkhd"><button class="icb" data-act="wprev" aria-label="Previous week">${L}</button><b>${cur ? 'This week' : 'Week of ' + fmtDay(w, { month: 'short', day: 'numeric' })}<small>${span}</small></b><button class="icb" data-act="wnext" aria-label="Next week">${RIGHT}</button></div>
+  <main class="w board wkb">${days.map(d => {
+    const rows = rowsOn(d), wkend = [0, 6].includes(fromKey(d).getDay());
+    if (wkend && !rows.length) return '';
+    const html = daySection(d, rows);
+    return d === S.sel ? html.replace('<section class="day', '<section class="day dpk') : html;
+  }).join('')}</main>`;
 }
 function weekScreen() {
   const days = [...Array(7)].map((_, i) => addDays(S.week, i));
@@ -1221,12 +1480,12 @@ function jobsScreen() { $('#app').innerHTML = jobsHTML(); }
 function jobsHTML(listOnly) {
   const { on, up } = jobLists();
   const row = j => `<button class="jl${desk() && j.id === S.job ? ' sel' : ''}" data-job="${j.id}"><div class="n">${jdot(j.id)}${esc(j.name)}<span class="jid">${esc(j.id)}</span>${pwPill(j)}</div>
-    <div class="m"><span>${esc([j.gc, city(j.address)].filter(Boolean).join(' · '))}${j.start && j.status !== 'In Progress' && j.start >= today() ? ' · starts ' + fmtDay(j.start, { month: 'short', day: 'numeric', year: j.start.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' }) : ''}</span>${canEdit() && jobTotal(j.id) ? `<b class="jt2" title="Receipts">${money0(jobTotal(j.id))}</b>` : ''}</div></button>`;
+    <div class="m"><span>${esc([j.gc, city(j.address)].filter(Boolean).join(' · '))}${j.start && j.status !== 'In Progress' && j.start >= today() ? ' · starts ' + fmtDay(j.start, { month: 'short', day: 'numeric', year: j.start.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' }) : ''}</span>${canEdit() && jobTotal(j.id) ? `<b class="jt2" title="Labor and receipts">${money0(jobTotal(j.id))}</b>` : ''}</div></button>`;
   const list = `${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join('')}` : ''}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join('')}` : ''}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ''}`;
   if (listOnly) return list;
   return `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <label class="search">${SEARCH}<input id="q" type="search" placeholder="Search jobs, GCs, cities" value="${esc(S.q)}" autocomplete="off"></label></div></header>
-  <main class="w">${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join('')}` : ''}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join('')}` : ''}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ''}</main>`;
+  <main class="w">${rpAllBtn()}${on.length ? `<div class="sec">In progress <span class="secn">${on.length}</span></div>${on.map(row).join('')}` : ''}${up.length ? `<div class="sec">Coming up <span class="secn">${up.length}</span></div>${up.map(row).join('')}` : ''}${!on.length && !up.length ? '<p class="empty" style="margin-top:20px">No jobs match.</p>' : ''}</main>`;
 }
 // Computer: a compact job list on the left and a job overview built for a wide screen on the right.
 const JF = [['all', 'All'], ['on', 'Active'], ['up', 'Upcoming'], ['done', 'Done']];
@@ -1240,7 +1499,7 @@ function deskList() {
       <span class="jn2"><span>${esc(meta)}</span>${canEdit() && jobTotal(j.id) ? `<em>${money(jobTotal(j.id))}</em>` : soon ? `<em>Starts ${soon}</em>` : ''}</span></button>`; };
   const sect = (k, label) => grp[k].length && (f === 'all' || f === k) ? `<div class="jgh">${label}<span>${grp[k].length}</span></div>${grp[k].map(row).join('')}` : '';
   const body = sect('on', 'In progress') + sect('up', 'Coming up') + sect('done', 'Complete');
-  return `<div class="jfil" role="group" aria-label="Show">${JF.map(([k, l]) => `<button data-jf="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>
+  return `${rpAllBtn()}<div class="jfil" role="group" aria-label="Show">${JF.map(([k, l]) => `<button data-jf="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>
     <div class="jrows">${body || '<p class="empty" style="padding:24px 16px">No jobs match.</p>'}</div>`;
 }
 function deskPane(j) {
@@ -1255,7 +1514,7 @@ function deskPane(j) {
   const nr = sched.find(r => r.date >= k), crewT = nr ? tile(nr.date === k ? 'Crew today' : 'Next crew', `<span class="kav">${nr.crew.map(n => `<i class="av" style="background:${avColor(n)}" title="${esc(n)}">${esc(first(n)[0] || '')}</i>`).join('')}</span>`, `${esc(nr.crew.map(first).join(', '))} · ${nr.date === k ? time12(nr.start) : f(nr.date)}`)
     : tile('Crew', '—', 'No one scheduled');
   const w = j.geo ? wxFor(j, k) : null, wxT = w ? tile('Weather today', `${wxIcon(w.code, 22)} ${w.hi}° <small>${w.lo}°</small>`, `${w.pop}% chance of rain`) : tile('Weather', '—', j.geo ? 'Loading' : 'No location yet');
-  const recs = recsFor(j.id), cost = canEdit() ? tile('Costs so far', money(recs.reduce((t, r) => t + (+r.amount || 0), 0)), `${recs.length} receipt${recs.length === 1 ? '' : 's'}`) : tile('Your receipts', String(recs.length), recs.length ? money(recs.reduce((t, r) => t + (+r.amount || 0), 0)) : 'None yet');
+  const recs = recsFor(j.id), cost = canEdit() ? tile('Costs so far', money(jobTotal(j.id)), `<span class="ks2">Labor <b>${money0(jobLabor(j.id).c)}</b></span><span class="ks2">Receipts <b>${money0(rcptTotal(j.id))}</b></span>`) : tile('Your receipts', String(recs.length), recs.length ? money(recs.reduce((t, r) => t + (+r.amount || 0), 0)) : 'None yet');
   const cell = (v, tbd) => v ? `<span class="${tbd || /tbd|confirm/i.test(v) ? 'tbd' : ''}">${esc(v)}</span>` : '<span class="dash">—</span>';
   let lastArea = null;
   const rows = (j.scope || []).map((s, i) => { const head = s.area !== lastArea ? `<tr class="ga"><td colspan="${canEdit() ? 8 : 7}">${esc(s.area || 'General')}</td></tr>` : ''; lastArea = s.area;
@@ -1302,11 +1561,12 @@ function jobScreen() {
     ${j.geo && WX.data[geoKey(j)] ? `<div class="sec">Weather at the site</div><div class="card wxd">${[...Array(5)].map((_, n) => { const d = addDays(today(), n), w = wxFor(j, d); if (!w) return '';
       return `<div class="wd"><b>${n ? fmtDay(d, { weekday: 'short' }) : 'Today'}</b>${wxIcon(w.code, 24)}<span>${w.hi}° <i>${w.lo}°</i></span><small>${w.pop}%</small></div>`; }).join('')}</div>` : ''}
     </div><div class="col">
-    <div class="sech"><div class="sec">Scope &amp; products</div>${canEdit() ? '<button class="addl" data-act="sadd">+ Add line</button>' : ''}</div><div class="card">${groups.length ? groups.map(spec).join('') : '<div class="empty">Scope hasn\'t been entered yet. Check with Riley before starting.</div>'}</div>
-    ${rpSection(j)}
-    ${rcptSection(j)}
-    <div class="sech"><div class="sec">Site &amp; contacts</div>${canEdit() ? '<button class="addl" data-act="jedit">Edit</button>' : ''}</div><div class="card">${Object.keys(site).length ? `<dl class="kv">${[['Contact', site.contact], ['Phone', site.phone], ['Email', site.email], ['Access', site.access]].filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${linkify(v)}</dd>`).join('')}</dl>` : '<div class="empty">No site contact entered yet.</div>'}</div>
-    ${wk.length ? `<div class="sec">On the schedule</div><div class="card">${wk.map(r => `<div class="sr"><div class="sd">${fmtDay(r.date, { weekday: 'short', month: 'short', day: 'numeric' })}<span>${time12(r.start)}</span></div><div class="c">${crewChips(r.crew)}</div></div>`).join('')}</div>` : ''}
+    ${ptabs('job', [
+      ['scope', 'Scope', `<div class="sech"><div class="sec">Scope &amp; products</div>${canEdit() ? '<button class="addl" data-act="sadd">+ Add line</button>' : ''}</div><div class="card">${groups.length ? groups.map(spec).join('') : '<div class="empty">Scope hasn\'t been entered yet. Check with Riley before starting.</div>'}</div>`],
+      ['sched', 'Schedule', wk.length ? `<div class="card">${wk.map(r => `<div class="sr"><div class="sd">${fmtDay(r.date, { weekday: 'short', month: 'short', day: 'numeric' })}<span>${time12(r.start)}</span></div><div class="c">${crewChips(r.crew)}</div></div>`).join('')}</div>` : '<div class="card"><div class="empty">Nothing on the schedule.</div></div>'],
+      ['site', 'Site', `<div class="sech"><div class="sec">Site &amp; contacts</div>${canEdit() ? '<button class="addl" data-act="jedit">Edit</button>' : ''}</div><div class="card">${Object.keys(site).length ? `<dl class="kv">${[['Contact', site.contact], ['Phone', site.phone], ['Email', site.email], ['Access', site.access]].filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${linkify(v)}</dd>`).join('')}</dl>` : '<div class="empty">No site contact entered yet.</div>'}</div>`],
+      ['rp', 'Reports', rpSection(j)],
+      ['cost', 'Costs', rcptSection(j)]])}
   </div></main>`;
 }
 function settings() {
@@ -1314,9 +1574,13 @@ function settings() {
     <p class="empty" style="margin:0">Signed in as <b style="color:var(--ink)">${esc(S.me)}</b></p>
     <p class="empty" style="margin:4px 0 0;font-size:14px">Not you, or got a new phone? Ask Paul for your link.</p>
     <button class="btn go" data-act="refresh">Refresh schedule</button>
+    ${pushSection()}
     <div class="sec">Appearance</div>
     <div class="seg2 seg3" role="group" aria-label="Appearance">${[['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<button data-theme-set="${v}" aria-pressed="${(store.get('theme') || 'auto') === v}">${l}</button>`).join('')}</div>
-    <p class="empty" style="margin:6px 0 0;font-size:13px">Auto matches your ${desk() ? 'computer' : 'phone'}'s setting. This only changes ${desk() ? 'this computer' : 'this phone'}.</p>
+
+    <p class="empty" style="margin:6px 0 0;font-size:13px">Auto matches your ${desk() ? 'computer' : 'phone'}'s setting. Your look and color only change ${desk() ? 'this computer' : 'this phone'}.</p>
+    <div class="sec">App color</div>
+    <div class="accg" role="group" aria-label="App color">${Object.entries(ACCENTS).map(([v, l]) => `<button data-accent-set="${v}" aria-pressed="${accentOf() === v}" aria-label="${l}"><i class="accsw" style="background:linear-gradient(135deg,${v === 'green' ? '#3a904b,#1d4726' : accHex('#4a8066', v) + ',' + accHex('#253f33', v)})"></i><span>${l}</span></button>`).join('')}</div>
     ${APP ? `<div class="sec">Home screen widgets</div>
     <p class="empty" style="margin:0 0 4px;font-size:14px">Your day and week on the home screen. Add them, pick when they flip to tomorrow, and turn weather on or off.</p>
     <button class="btn" data-act="widgets">Widgets and app settings</button>${S.appUpd ? '<button class="btn go" data-act="appupd">Update the Crew Hub app</button>' : ''}` : ''}
@@ -1493,6 +1757,8 @@ function scopeForm(j, i) {  // i: index into j.scope, or -1 for a new line
 }
 function drawForm() {
   if (S.form.kind === 'rcpt') return drawRcpt();
+  if (S.form.kind === 'veh') return drawVeh();
+  if (S.form.kind === 'svc') return drawSvc();
   const f = S.form, v = f.v, job = f.kind === 'scope' && jobById(f.job), isJob = f.kind === 'job';
   const areas = job ? [...new Set(job.scope.map(s => s.area).filter(Boolean))] : [];
   const field = ([k, label, type, opts]) => {
@@ -1518,7 +1784,9 @@ function drawForm() {
 }
 function formCheck() {
   const f = S.form, v = f.v;
-  if (f.kind === 'rcpt') return rcptCheck(v);
+  if (f.kind === 'rcpt') return rcptCheck(v) || rcptVehCheck(v, !f.row, f.row);
+  if (f.kind === 'veh') return vehCheck(v);
+  if (f.kind === 'svc') return svcCheck(v);
   if (f.kind === 'job') {
     if (!f.row) {
       const id = String(v.id).trim().toUpperCase(); v.id = id;
@@ -1536,13 +1804,15 @@ async function formSave(del) {
   const item = Object.fromEntries(Object.entries(f.v).map(([k, x]) => [k, typeof x === 'string' ? x.trim() : x]));
   const body = { u: S.key, action: f.kind, op: del ? 'delete' : f.row ? 'update' : 'add', row: f.row, expect: f.expect, job: f.job, item };
   try {
-    const res = (__PREVIEW__ || DEMO) ? (f.kind === 'rcpt' ? previewRcpt(body) : previewForm(body)) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
+    const res = (__PREVIEW__ || DEMO) ? (f.kind === 'rcpt' ? previewRcpt(body) : f.kind === 'veh' || f.kind === 'svc' ? previewVeh(body) : previewForm(body)) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
     if (!res.ok) throw new Error(res.error || 'Could not save.');
     S.form = null; closeSheet();
     if (f.kind === 'job' && !f.row) S.job = item.id;
+    if (f.kind === 'rcpt' && item.vehicle) store.set('veh', item.vehicle);
     if (__PREVIEW__ || DEMO) render(); else await load();
+    if (f.kind === 'veh' || f.kind === 'svc') { const back = f.kind === 'veh' ? (del ? null : item.name) : S.vw || item.vehicle; if (back && vehBy(back)) vehDetail(back); else vehSheet(); }
     if (f.kind === 'job' && !f.row && S.nlAfter) { const nm = S.nlAfter; S.nlAfter = null; nlMatch(nm, item.id); return; }
-    buzz(); toast(del ? 'Deleted.' : f.kind === 'rcpt' ? 'Receipt saved.' : 'Saved to the sheet.');
+    buzz(); toast(del ? 'Deleted.' : f.kind === 'rcpt' ? 'Receipt saved.' : f.kind === 'svc' ? 'Service logged.' : 'Saved to the sheet.');
   } catch (err) { f.busy = false; f.err = !navigator.onLine ? 'No signal. Nothing was saved, try again when you have service.' : err.message; drawForm(); }
 }
 function previewForm(b) {  // preview only: apply the change to the sample data the way the sheet script would
@@ -1566,15 +1836,28 @@ function previewForm(b) {  // preview only: apply the change to the sample data 
    job totals and everyone's receipts only reach people with Can edit. */
 const CATS = ['Fuel', 'Materials', 'Food', 'Lodging', 'Equipment', 'Other'], CARDS = ['Gas card', 'General card'];
 const money = n => '$' + (+n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const CAT_COLOR = { Fuel: '#ec5b37', Materials: '#2f7be0', Food: '#eba312', Lodging: '#8b5cf6', Equipment: '#0ea5a5', Other: '#8a938c' };
+const CAT_COLOR = { Labor: '#5b6b8c', Fuel: '#ec5b37', Materials: '#2f7be0', Food: '#eba312', Lodging: '#8b5cf6', Equipment: '#0ea5a5', Other: '#8a938c' };
 const RCPT = I('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>', 18);
 const recsFor = id => (canEdit() ? S.data?.receipts : S.data?.myReceipts || []).filter(r => r.job === id).sort((a, b) => b.date.localeCompare(a.date) || b.row - a.row);
-const jobTotal = id => (S.data?.receipts || []).filter(r => r.job === id).reduce((t, r) => t + (+r.amount || 0), 0);
+const rcptTotal = id => (S.data?.receipts || []).filter(r => r.job === id).reduce((t, r) => t + (+r.amount || 0), 0);
+// Labor on a job: every hour line for it (overtime split across each person's whole week), at the rate saved on the line.
+let jlCache = null;
+function jobLabor(id) {
+  const all = S.data?.hours || [];
+  if (!jlCache || jlCache.src !== all || jlCache.n !== all.length || jlCache.burden !== rules().burden || jlCache.ot !== rules().ot) {
+    const split = otSplit(all), by = {};
+    for (const e of all) { const s = split.get(e); if (!s) continue; const J = by[e.job] ||= { h: 0, c: 0, ppl: {} }, c = costOf(e, s), h = s.reg + s.ot;
+      J.h += h; J.c += c; const P = J.ppl[e.who] ||= { h: 0, c: 0 }; P.h += h; P.c += c; }
+    jlCache = { src: all, n: all.length, burden: rules().burden, ot: rules().ot, by };
+  }
+  return jlCache.by[id] || { h: 0, c: 0, ppl: {} };
+}
+const jobTotal = id => rcptTotal(id) + jobLabor(id).c;
 function rcptForm(src) {  // src: a receipt to edit, or { job } to add
   const r = src.row ? src : null, job = src.job || mineOn(today())[0]?.job || '';
   S.form = { kind: 'rcpt', row: r?.row || null, expect: r ? { job: r.job, amount: r.amount, date: r.date } : null, del: false, busy: false, err: '',
-    v: r ? { job: r.job, date: r.date, amount: String(r.amount), card: r.card, cat: r.cat, vendor: r.vendor || '', notes: r.notes || '' }
-      : { job, date: today(), amount: '', card: 'Gas card', cat: 'Fuel', vendor: '', notes: '' } };
+    v: r ? { job: r.job, date: r.date, amount: String(r.amount), card: r.card, cat: r.cat, vendor: r.vendor || '', notes: r.notes || '', vehicle: r.vehicle || '', miles: r.miles ? String(r.miles) : '', gallons: r.gallons ? String(r.gallons) : '' }
+      : { job, date: today(), amount: '', card: 'Gas card', cat: 'Fuel', vendor: '', notes: '', vehicle: vehList().some(x => x.name === store.get('veh')) ? store.get('veh') : vehList().length === 1 ? vehList()[0].name : '', miles: '', gallons: '' } };
   drawForm();
 }
 function drawRcpt() {
@@ -1587,6 +1870,7 @@ function drawRcpt() {
       <label class="fl">Date<input type="date" data-ff="date" value="${v.date}" max="${today()}"></label></div>
     <div class="f2"><label class="fl">Card<select data-ff="card">${CARDS.map(c => opt(c, c, c === v.card)).join('')}</select></label>
       <label class="fl">Category<select data-ff="cat">${CATS.map(c => opt(c, c, c === v.cat)).join('')}</select></label></div>
+    ${rcptVehFields(v, !f.row)}
     <label class="fl">Where<input data-ff="vendor" value="${esc(v.vendor)}" placeholder="Chevron, Sherwin-Williams…" autocomplete="off"></label>
     <label class="fl">Note<textarea data-ff="notes" rows="2" placeholder="Optional">${esc(v.notes)}</textarea></label>
     ${f.err ? `<p class="ferr" role="alert">${esc(f.err)}</p>` : ''}
@@ -1608,22 +1892,225 @@ function rcptRow(r, who) {
 function rcptSection(j) {
   const list = recsFor(j.id), add = `<button class="addl" data-act="radd">+ Add receipt</button>`;
   if (!canEdit()) return `<div class="sech"><div class="sec">Your receipts</div>${add}</div><div class="card rcl">${list.length ? list.map(r => rcptRow(r, false)).join('') : '<div class="empty">Got a gas or supply receipt for this job? Add it here.</div>'}</div>`;
-  const total = list.reduce((t, r) => t + (+r.amount || 0), 0), by = {};
+  const lab = jobLabor(j.id), total = list.reduce((t, r) => t + (+r.amount || 0), 0) + lab.c, by = { Labor: lab.c };
   list.forEach(r => { by[r.cat] = (by[r.cat] || 0) + (+r.amount || 0); });
-  const cats = CATS.filter(c => by[c]), shown = S.allRcpt === j.id ? list : list.slice(0, 6);
+  const cats = ['Labor', ...CATS].filter(c => by[c]), shown = S.allRcpt === j.id ? list : list.slice(0, 6);
+  const ppl = Object.entries(lab.ppl).sort((a, b) => b[1].c - a[1].c);
+  const labRows = lab.h ? `<div class="jlab"><div class="jlh"><b>Labor</b><span>${hrsL(lab.h)} · ${money(lab.c)}</span></div>${ppl.map(([n, p]) => `<div class="jlp"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(first(n))}</span><small>${hrsL(p.h)}</small><b>${money0(p.c)}</b></div>`).join('')}</div>` : '';
   return `<div class="sech"><div class="sec">Costs <span class="only">only you and editors see this</span></div>${add}</div>
-  <div class="card rcl">${list.length ? `<div class="ctot"><b>${money(total)}</b><span>${list.length} receipt${list.length > 1 ? 's' : ''}</span></div>
+  <div class="card rcl">${list.length || lab.h ? `<div class="ctot"><b>${money(total)}</b><span>${[lab.h ? 'labor' : '', list.length ? `${list.length} receipt${list.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' + ')}</span></div>
     <div class="cbar">${cats.map(c => `<i style="flex:${by[c]};background:${CAT_COLOR[c]}"></i>`).join('')}</div>
     <div class="clg">${cats.map(c => `<span><i style="background:${CAT_COLOR[c]}"></i>${c} <b>${money(by[c])}</b></span>`).join('')}</div>
-    ${shown.map(r => rcptRow(r, true)).join('')}${list.length > shown.length ? `<button class="lnk more" data-act="rall">Show all ${list.length}</button>` : ''}`
+    ${labRows}${shown.map(r => rcptRow(r, true)).join('')}${list.length > shown.length ? `<button class="lnk more" data-act="rall">Show all ${list.length}</button>` : ''}`
     : '<div class="empty">No receipts yet.</div>'}</div>`;
 }
 function previewRcpt(b) {  // preview only: same as the sheet script would do
   const key = canEdit() ? 'receipts' : 'myReceipts', list = S.data[key] = S.data[key] || [], i = list.findIndex(r => r.row === b.row);
   if (b.op === 'delete') { list.splice(i, 1); return { ok: true }; }
-  const it = { ...b.item, amount: +b.item.amount, by: i >= 0 ? list[i].by : S.me };
+  const it = { ...b.item, amount: +b.item.amount, miles: +b.item.miles || 0, gallons: +b.item.gallons || 0, by: i >= 0 ? list[i].by : S.me };
   if (i >= 0) Object.assign(list[i], it); else list.push({ ...it, row: 500 + list.length });
   return { ok: true };
+}
+
+/* ---------- vehicles: odometer on every receipt, MPG from fill-ups, a service log and reminders ----------
+   Everyone picks the vehicle and types its miles and gallons on each fuel receipt. Editors see the
+   numbers per vehicle under Labor > Vehicles and log oil changes, tires, repairs and so on. */
+const TRUCK = I('<path d="M2.5 7.5h11v8.5h-11zM13.5 10.5h4.2l3.3 3.2v2.3h-7.5"/><circle cx="6.5" cy="17.2" r="1.9"/><circle cx="17" cy="17.2" r="1.9"/>', 18);
+const WRENCH = I('<path d="M14.7 6.3a4.2 4.2 0 0 0-5.2 5.4L3.8 17.4a1.9 1.9 0 0 0 2.8 2.8l5.7-5.7a4.2 4.2 0 0 0 5.4-5.2l-2.6 2.6-2.4-.4-.4-2.4z"/>', 18);
+const SVC_TYPES = ['Oil change', 'Tires', 'Brakes', 'Repair', 'Inspection', 'Registration', 'Insurance', 'Other'];
+const vehAll = () => S.data?.vehicles || [], vehList = () => vehAll().filter(v => v.active !== false), vehBy = n => vehAll().find(v => v.name === n);
+const vSvc = n => (S.data?.service || []).filter(s => s.vehicle === n).sort((a, b) => a.date.localeCompare(b.date) || a.miles - b.miles);
+const vFills = n => (S.data?.receipts || []).filter(r => r.vehicle === n && r.cat === 'Fuel' && +r.miles).sort((a, b) => a.date.localeCompare(b.date) || a.miles - b.miles);
+const mi = n => Math.round(+n || 0).toLocaleString('en-US') + ' mi';
+const dDiff = (a, b) => Math.round((fromKey(b) - fromKey(a)) / 864e5);
+function vReads(n) {
+  const v = vehBy(n), out = v?.start ? [{ date: '', miles: +v.start }] : [];
+  for (const r of (canEdit() ? S.data?.receipts : S.data?.myReceipts) || []) if (r.vehicle === n && +r.miles) out.push({ date: r.date, miles: +r.miles, rrow: r.row });
+  for (const s of vSvc(n)) if (+s.miles) out.push({ date: s.date, miles: +s.miles });
+  return out.sort((a, b) => a.date.localeCompare(b.date) || a.miles - b.miles);
+}
+const vLast = (n, upTo, skipRow) => { const v = vehBy(n); let m = upTo ? +v?.start || 0 : Math.max(+v?.last || 0, +v?.start || 0);
+  for (const x of vReads(n)) if ((!upTo || x.date <= upTo) && (!skipRow || x.rrow !== skipRow)) m = Math.max(m, x.miles); return m; };
+function vStats(n) {
+  const v = vehBy(n) || {}, now = today(), miles = vLast(n), reads = vReads(n), fills = vFills(n), svc = vSvc(n);
+  const at = d => { let m = null; for (const x of reads) if (x.date <= d) m = x.miles; return m; };
+  const legs = []; for (let i = 1; i < fills.length; i++) { const d = fills[i].miles - fills[i - 1].miles, g = +fills[i].gallons; if (d > 0 && g > 0 && d / g < 60) legs.push({ d, g, date: fills[i].date }); }
+  const recent = legs.slice(-6), mpg = recent.length ? recent.reduce((t, x) => t + x.d, 0) / recent.reduce((t, x) => t + x.g, 0) : null;
+  const a30 = at(addDays(now, -30)), m30 = a30 != null ? miles - a30 : null, mo = now.slice(0, 7), y0 = addDays(now, -365);
+  const fuelMo = fills.filter(r => r.date.startsWith(mo)).reduce((t, r) => t + (+r.amount || 0), 0);
+  const fuelYr = (S.data?.receipts || []).filter(r => r.vehicle === n && r.cat === 'Fuel' && r.date >= y0).reduce((t, r) => t + (+r.amount || 0), 0);
+  const svcYr = svc.filter(s => s.date >= y0).reduce((t, s) => t + (+s.cost || 0), 0);
+  const ay = at(y0) ?? reads[0]?.miles, milesYr = ay != null ? miles - ay : 0, cpm = milesYr > 200 ? (fuelYr + svcYr) / milesYr : null;
+  const oil = svc.filter(s => s.type === 'Oil change' && +s.miles).at(-1), every = +v.oilEvery || 5000, oilLeft = oil ? +oil.miles + every - miles : null;
+  return { v, miles, mpg, legs, m30, fuelMo, fuelYr, svcYr, cpm, oil, every, oilLeft, svc, fills };
+}
+// What needs a look: oil change due or overdue, registration or insurance due within 30 days.
+function vAlerts(n) {
+  const st = vStats(n), v = st.v, out = [];
+  if (st.oilLeft != null && st.oilLeft <= 500) out.push({ bad: st.oilLeft < 0, t: st.oilLeft < 0 ? `Oil change ${mi(-st.oilLeft)} overdue` : `Oil change due in ${mi(st.oilLeft)}` });
+  for (const [k, l] of [['regDue', 'Registration'], ['insDue', 'Insurance']]) if (v[k]) { const d = dDiff(today(), v[k]);
+    if (d <= 30) out.push({ bad: d < 0, t: d < 0 ? `${l} expired ${fmtDay(v[k], { month: 'short', day: 'numeric' })}` : d === 0 ? `${l} due today` : `${l} due in ${d} day${d === 1 ? '' : 's'}` }); }
+  return out;
+}
+const vAlertsAll = () => vehList().flatMap(v => vAlerts(v.name).map(a => ({ ...a, name: v.name })));
+const vSub = v => [v.details, v.plate].filter(Boolean).join(' · ');
+
+// Labor page card (phone) or panel (computer)
+function vehLabor(deskMode) {
+  if (!canEdit()) return '';
+  const al = vAlertsAll(), list = vehList();
+  const rows = al.map(a => `<button class="lr warn" data-veh="${esc(a.name)}"><span class="ln">${WARN}<span>${esc(a.name)}<small>${esc(a.t)}</small></span></span></button>`).join('');
+  if (deskMode) return `<section class="dpan${al.length ? ' warn' : ''}"><h2>Vehicles${al.length ? ` <span>${al.length}</span>` : ''}</h2>${al.length ? al.map(a => `<button class="drow" data-veh="${esc(a.name)}">${WARN}<b>${esc(a.name)}</b><span>${esc(a.t)}</span></button>`).join('') : `<p class="dempty">${list.length ? 'Nothing due.' : 'No vehicles yet.'}</p>`}<button class="drow" data-act="vehopen">${TRUCK}<b>All vehicles</b><span>Mileage, MPG, service</span></button></section>`;
+  return `<div class="sec">Vehicles${al.length ? ` · ${al.length} need${al.length === 1 ? 's' : ''} a look` : ''}</div><div class="card">${rows}<button class="lr" data-act="vehopen"><span class="ln">${TRUCK}<span>${list.length ? 'All vehicles' : 'Set up your vehicles'}<small>${list.length ? list.map(v => esc(v.name)).join(', ') : 'Mileage, MPG, oil changes, registration'}</small></span></span>${R}</button></div>`;
+}
+
+// The Vehicles sheet: one card per vehicle with its numbers
+function vehSheet() {
+  S.vw = null;
+  const list = vehList(), off = vehAll().filter(v => v.active === false);
+  const card = v => { const s = vStats(v.name), al = vAlerts(v.name);
+    return `<button class="vcard" data-veh="${esc(v.name)}"><span class="vtop"><i class="vic">${TRUCK}</i><span class="vnm"><b>${esc(v.name)}</b><small>${esc(vSub(v)) || 'Tap to see details'}</small></span><span class="vmi">${s.miles ? Math.round(s.miles).toLocaleString('en-US') : '–'}<small>miles</small></span></span>
+      <span class="vst"><span><b>${s.mpg ? s.mpg.toFixed(1) : '–'}</b><small>MPG</small></span><span><b>${s.m30 != null ? Math.round(s.m30).toLocaleString('en-US') : '–'}</b><small>Miles, 30 days</small></span><span><b>${money0(s.fuelMo)}</b><small>Fuel this month</small></span></span>
+      ${al.length ? `<span class="val">${al.map(a => `<em class="${a.bad ? 'bad' : ''}">${WARN}${esc(a.t)}</em>`).join('')}</span>` : s.oilLeft != null ? `<span class="vok">Next oil change in ${mi(s.oilLeft)}</span>` : ''}</button>`; };
+  showSheet(`<div class="ov" data-act="vclose"><div class="sheet pg ed vhs" role="dialog" aria-modal="true" aria-labelledby="vhH">
+    <div class="sh"><h2 id="vhH">Vehicles</h2><button class="done" data-act="vclose">Done</button></div>
+    <p class="sub">Miles come from receipts. Everyone types the odometer and gallons on fuel receipts, so MPG fills in by itself.</p>
+    ${list.length ? `<div class="vlist">${list.map(card).join('')}</div>` : '<div class="card"><div class="empty">No vehicles yet. Add your trucks and vans, then the crew picks one on every receipt.</div></div>'}
+    <div class="btns ${list.length ? '' : 'one'}"><button class="btn go" data-act="vadd">${PLUS}Add a vehicle</button>${list.length ? `<button class="btn" data-act="svcadd">${WRENCH}Log service</button>` : ''}</div>
+    ${off.length ? `<div class="sec">Not in use</div><div class="card">${off.map(v => `<button class="lr" data-veh="${esc(v.name)}"><span class="ln">${TRUCK}<span>${esc(v.name)}<small>${mi(vLast(v.name))}</small></span></span>${R}</button>`).join('')}</div>` : ''}
+  </div></div>`);
+}
+// One vehicle: numbers, what's coming up, history
+function vehDetail(n) {
+  const st = vStats(n), v = st.v; if (!v.name) return vehSheet();
+  S.vw = n;
+  const tile = (b, s) => `<div class="vt"><b>${b}</b><small>${s}</small></div>`;
+  const due = (k, l) => { if (!v[k]) return `<div class="vdue"><span>${l}</span><em class="mute">Add the date</em></div>`; const d = dDiff(today(), v[k]);
+    return `<div class="vdue"><span>${l}</span><em class="${d < 0 ? 'bad' : d <= 30 ? 'warn' : ''}">${fmtDay(v[k], { month: 'short', day: 'numeric', year: 'numeric' })}${d < 0 ? ' · expired' : d <= 30 ? ` · ${d} day${d === 1 ? '' : 's'}` : ''}</em></div>`; };
+  const oilTxt = st.oil ? (st.oilLeft < 0 ? `<em class="bad">${mi(-st.oilLeft)} overdue</em>` : `<em class="${st.oilLeft <= 500 ? 'warn' : ''}">in ${mi(st.oilLeft)}</em>`) : '<em class="mute">Log the last one</em>';
+  const hist = [...st.fills.map(r => ({ date: r.date, miles: +r.miles, k: 'fuel', r })), ...st.svc.map(s => ({ date: s.date, miles: +s.miles, k: 'svc', s }))]
+    .sort((a, b) => b.date.localeCompare(a.date) || b.miles - a.miles);
+  const legBy = Object.fromEntries(st.legs.map(l => [l.date + '|' + l.d, l]));
+  const shown = S.vAll ? hist : hist.slice(0, 12);
+  const line = h => { if (h.k === 'svc') { const s = h.s; return `<button class="rc vh" data-svc="${s.row}"><span class="rcd"><small>${fmtDay(s.date, { month: 'short' })}</small>${+s.date.slice(8, 10)}</span><span class="rcm"><b>${WRENCH}${esc(s.type)}</b><small>${esc([mi(s.miles), s.shop].filter(Boolean).join(' · '))}</small></span><span class="rca">${s.cost ? money(s.cost) : ''}</span></button>`; }
+    const r = h.r, i = st.fills.indexOf(r), prev = st.fills[i - 1], d = prev ? r.miles - prev.miles : 0, mpg = d > 0 && +r.gallons ? d / r.gallons : 0;
+    return `<button class="rc vh" data-rrow="${r.row}"><span class="rcd"><small>${fmtDay(r.date, { month: 'short' })}</small>${+r.date.slice(8, 10)}</span><span class="rcm"><b>${esc(r.vendor || 'Fuel')}</b><small>${esc([mi(r.miles), r.gallons ? (+r.gallons).toFixed(1) + ' gal' : '', mpg && mpg < 60 ? mpg.toFixed(1) + ' MPG' : ''].filter(Boolean).join(' · '))}</small></span><span class="rca">${money(r.amount)}</span></button>`; };
+  showSheet(`<div class="ov" data-act="vclose"><div class="sheet pg ed vhs" role="dialog" aria-modal="true" aria-labelledby="vdH">
+    <div class="sh"><h2 id="vdH"><button class="shb" data-act="vback" aria-label="All vehicles">${L}</button>${esc(v.name)}</h2><button class="done" data-act="vclose">Done</button></div>
+    ${vSub(v) ? `<p class="sub">${esc(vSub(v))}</p>` : ''}
+    <div class="vhero"><div><b>${st.miles ? Math.round(st.miles).toLocaleString('en-US') : '–'}</b><span>miles on the odometer</span></div>${TRUCK}</div>
+    <div class="vtiles">${tile(st.mpg ? st.mpg.toFixed(1) : '–', 'MPG')}${tile(st.m30 != null ? Math.round(st.m30).toLocaleString('en-US') : '–', 'Miles, 30 days')}${tile(money0(st.fuelMo), 'Fuel this month')}${tile(st.cpm ? '$' + st.cpm.toFixed(2) : '–', 'Per mile, 12 mo')}${tile(money0(st.fuelYr), 'Fuel, 12 mo')}${tile(money0(st.svcYr), 'Service, 12 mo')}</div>
+    <div class="sec">Coming up</div>
+    <div class="card vdues"><div class="vdue"><span>Oil change <small>every ${mi(st.every)}</small></span>${oilTxt}</div>${due('regDue', 'Registration')}${due('insDue', 'Insurance')}</div>
+    <div class="btns"><button class="btn go" data-act="svcadd">${WRENCH}Log service</button><button class="btn" data-act="vedit">${PENCIL}Edit vehicle</button></div>
+    <div class="sec">History</div>
+    <div class="card rcl">${shown.length ? shown.map(line).join('') : '<div class="empty">Fill-ups and service show up here.</div>'}${hist.length > shown.length ? `<button class="lnk more" data-act="vall">Show all ${hist.length}</button>` : ''}</div>
+  </div></div>`);
+}
+function vehForm(v) {
+  S.form = { kind: 'veh', row: v?.row || null, expect: v ? { name: v.name } : null, del: false, busy: false, err: '',
+    v: v ? { name: v.name, plate: v.plate || '', details: v.details || '', oilEvery: String(v.oilEvery || 5000), regDue: v.regDue || '', insDue: v.insDue || '', start: v.start ? String(v.start) : '', active: v.active !== false ? 'yes' : 'no', notes: v.notes || '' }
+      : { name: '', plate: '', details: '', oilEvery: '5000', regDue: '', insDue: '', start: '', active: 'yes', notes: '' } };
+  drawForm();
+}
+function drawVeh() {
+  const f = S.form, v = f.v, inp = (k, l, ph = '', t = 'text', extra = '') => `<label class="fl">${l}<input data-ff="${k}" value="${esc(v[k])}" placeholder="${ph}"${t === 'num' ? ' inputmode="numeric"' : t === 'date' ? ' type="date"' : ''} autocomplete="off"${extra}></label>`;
+  showSheet(`<div class="ov" data-act="fclose"><div class="sheet ed" role="dialog" aria-modal="true" aria-labelledby="fH">
+    <div class="sh"><h2 id="fH">${f.row ? 'Edit vehicle' : 'Add a vehicle'}</h2><button class="done" data-act="fclose">Cancel</button></div>
+    ${inp('name', 'Name', 'Truck 1, White van…')}
+    <div class="f2">${inp('details', 'Year, make, model', '2019 Ford F-250')}${inp('plate', 'Plate', 'C12345A')}</div>
+    <div class="f2">${inp('start', 'Odometer now', '84210', 'num')}${inp('oilEvery', 'Oil change every (mi)', '5000', 'num')}</div>
+    <div class="f2">${inp('regDue', 'Registration due', '', 'date')}${inp('insDue', 'Insurance due', '', 'date')}</div>
+    ${f.row ? `<label class="fl">In use<select data-ff="active"><option value="yes"${v.active === 'yes' ? ' selected' : ''}>Yes, the crew can pick it</option><option value="no"${v.active === 'no' ? ' selected' : ''}>No, sold or parked</option></select></label>` : ''}
+    <label class="fl">Note<textarea data-ff="notes" rows="2" placeholder="Optional">${esc(v.notes)}</textarea></label>
+    ${f.err ? `<p class="ferr" role="alert">${esc(f.err)}</p>` : ''}
+    <div class="btns one"><button class="btn go" data-act="fsave"${f.busy ? ' disabled' : ''}>${f.busy ? 'Saving…' : 'Save vehicle'}</button></div>
+  </div></div>`);
+}
+function vehCheck(v) {
+  v.name = String(v.name).trim(); if (!v.name) return 'Give the vehicle a name, like Truck 1.';
+  if (vehAll().some(x => x.name.toLowerCase() === v.name.toLowerCase() && x.row !== S.form.row)) return 'There is already a vehicle with that name.';
+  for (const k of ['start', 'oilEvery']) { v[k] = String(v[k]).replace(/[,\s]/g, ''); if (v[k] && !(+v[k] > 0)) return k === 'start' ? 'Odometer should be a number, like 84210.' : 'Oil change miles should be a number, like 5000.'; }
+  return '';
+}
+function svcForm(src) {
+  const s = src.row ? src : null, veh = s?.vehicle || src.vehicle || S.vw || (vehList().length === 1 ? vehList()[0].name : '');
+  S.form = { kind: 'svc', row: s?.row || null, expect: s ? { vehicle: s.vehicle, date: s.date } : null, del: false, busy: false, err: '',
+    v: s ? { vehicle: s.vehicle, date: s.date, miles: String(s.miles || ''), type: s.type, cost: s.cost ? String(s.cost) : '', shop: s.shop || '', notes: s.notes || '' }
+      : { vehicle: veh, date: today(), miles: '', type: 'Oil change', cost: '', shop: '', notes: '' } };
+  drawForm();
+}
+function drawSvc() {
+  const f = S.form, v = f.v, opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
+  const last = v.vehicle ? vLast(v.vehicle) : 0;
+  showSheet(`<div class="ov" data-act="fclose"><div class="sheet ed" role="dialog" aria-modal="true" aria-labelledby="fH">
+    <div class="sh"><h2 id="fH">${f.row ? 'Edit service' : 'Log service'}</h2><button class="done" data-act="fclose">Cancel</button></div>
+    <label class="fl">Vehicle<select data-ff="vehicle">${opt('', 'Pick a vehicle', !v.vehicle)}${vehAll().filter(x => x.active !== false || x.name === v.vehicle).map(x => opt(x.name, x.name, x.name === v.vehicle)).join('')}</select></label>
+    <div class="f2"><label class="fl">What<select data-ff="type">${SVC_TYPES.map(t => opt(t, t, t === v.type)).join('')}</select></label><label class="fl">Date<input type="date" data-ff="date" value="${v.date}" max="${today()}"></label></div>
+    <div class="f2"><label class="fl">Odometer<input data-ff="miles" inputmode="numeric" value="${esc(v.miles)}" placeholder="${last ? Math.round(last) : '84210'}" autocomplete="off">${last ? `<small class="fh">Last reading ${mi(last)}</small>` : ''}</label>
+      <label class="fl">Cost<span class="amt"><i>$</i><input data-ff="cost" inputmode="decimal" placeholder="0.00" value="${esc(v.cost)}" autocomplete="off"></span></label></div>
+    <label class="fl">Shop<input data-ff="shop" value="${esc(v.shop)}" placeholder="Les Schwab, Jiffy Lube…" autocomplete="off"></label>
+    <label class="fl">Note<textarea data-ff="notes" rows="2" placeholder="Optional">${esc(v.notes)}</textarea></label>
+    ${f.err ? `<p class="ferr" role="alert">${esc(f.err)}</p>` : ''}
+    <div class="btns ${f.row ? '' : 'one'}"><button class="btn go" data-act="fsave"${f.busy ? ' disabled' : ''}>${f.busy ? 'Saving…' : 'Save'}</button>${f.row ? `<button class="btn del" data-act="fdel"${f.busy ? ' disabled' : ''}>${f.del ? 'Tap again to delete' : 'Delete'}</button>` : ''}</div>
+  </div></div>`);
+}
+function svcCheck(v) {
+  if (!v.vehicle) return 'Pick the vehicle.';
+  if (!v.date || v.date > today()) return 'Pick the date of the service.';
+  v.miles = String(v.miles).replace(/[,\s]/g, ''); if (!(+v.miles > 0)) return 'Type the odometer miles, like 84210.';
+  v.cost = String(v.cost).replace(/[$,\s]/g, ''); if (v.cost && !(+v.cost >= 0)) return 'Type the cost, like 89.99.';
+  return '';
+}
+// Receipt form: vehicle, odometer and gallons on Fuel receipts only. Required on new fuel receipts once vehicles are set up.
+function rcptVehFields(v, isNew) {
+  if (v.cat !== 'Fuel') return '';  // vehicle and odometer only on fuel receipts
+  const list = vehAll().filter(x => x.active !== false || x.name === v.vehicle); if (!list.length) return '';
+  const opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? ' selected' : ''}>${esc(l)}</option>`, last = v.vehicle ? vLast(v.vehicle) : 0;
+  return `<div class="f2"><label class="fl">Vehicle<select data-ff="vehicle">${opt('', 'Pick one', !v.vehicle)}${list.map(x => opt(x.name, x.name, x.name === v.vehicle)).join('')}</select></label>
+    <label class="fl">Odometer<input data-ff="miles" inputmode="numeric" value="${esc(v.miles)}" placeholder="Miles now" autocomplete="off"></label></div>
+    ${last ? `<small class="fh vlast">Last reading for ${esc(v.vehicle)}: ${mi(last)}</small>` : ''}
+    ${v.cat === 'Fuel' ? `<label class="fl">Gallons<input data-ff="gallons" inputmode="decimal" value="${esc(v.gallons)}" placeholder="18.4" autocomplete="off"></label>` : ''}`;
+}
+function rcptVehCheck(v, isNew, row) {
+  if (v.cat !== 'Fuel') { v.vehicle = ''; v.miles = ''; v.gallons = ''; return ''; }
+  if (!vehList().length || (!isNew && !v.vehicle)) return '';
+  if (!v.vehicle) return 'Pick the vehicle you drove.';
+  v.miles = String(v.miles || '').replace(/[,\s]/g, ''); if (!/^\d+$/.test(v.miles) || !(+v.miles > 0)) return 'Type the odometer miles, like 84210. It\'s needed to save a receipt.';
+  const ve = vehBy(v.vehicle), prev = canEdit() ? vLast(v.vehicle, v.date, row) : isNew && (!ve?.lastDate || v.date >= ve.lastDate) ? +ve?.last || 0 : 0;
+  if (prev && +v.miles < prev) return `That's lower than the last reading for ${v.vehicle} (${mi(prev)}). Check the odometer.`;
+  if (prev && +v.miles > prev + 5000) return `That's over 5,000 miles since the last reading for ${v.vehicle} (${mi(prev)}). Check the number.`;
+  if (v.cat === 'Fuel') { v.gallons = String(v.gallons || '').replace(/[,\s]/g, ''); if (!(+v.gallons > 0 && +v.gallons <= 150)) return 'Type the gallons from the receipt, like 18.4.'; }
+  return '';
+}
+function previewVeh(b) {  // preview only: what the sheet script does
+  const it = b.item;
+  if (b.action === 'veh') { const list = S.data.vehicles ||= [], x = b.row ? list.find(v => v.row === b.row) : null;
+    const nv = { name: it.name, plate: it.plate, details: it.details, oilEvery: +it.oilEvery || 5000, regDue: it.regDue, insDue: it.insDue, start: +it.start || 0, active: it.active !== 'no', notes: it.notes };
+    if (x) { const old = x.name; Object.assign(x, nv); if (old !== nv.name) for (const r of [...(S.data.receipts || []), ...(S.data.service || [])]) if (r.vehicle === old) r.vehicle = nv.name; }
+    else list.push({ ...nv, row: 700 + list.length, last: nv.start }); return { ok: true }; }
+  const list = S.data.service ||= [], i = list.findIndex(s => s.row === b.row);
+  if (b.op === 'delete') { list.splice(i, 1); return { ok: true }; }
+  const it2 = { vehicle: it.vehicle, date: it.date, miles: +it.miles, type: it.type, cost: +it.cost || 0, shop: it.shop, notes: it.notes };
+  if (i >= 0) Object.assign(list[i], it2); else list.push({ ...it2, row: 800 + list.length, by: S.me });
+  return { ok: true };
+}
+// Demo only: three trucks with fill-ups, service and a couple of things coming due.
+function demoVehicles(d) {
+  if (d.vehicles) return;
+  const t = today(), V = [['Truck 1', '2019 Ford F-250', 'C48213K', 84210, 13.8, addDays(t, 140), addDays(t, 61)], ['Truck 2', '2017 Chevy Silverado 2500', 'D11907P', 121530, 12.6, addDays(t, 18), addDays(t, 200)], ['Van', '2021 Ford Transit 250', 'B77420Q', 39880, 16.4, addDays(t, 260), addDays(t, 9)]];
+  d.vehicles = V.map(([name, details, plate, start, , regDue, insDue], i) => ({ row: 2 + i, name, details, plate, start: start - 3400, oilEvery: 5000, regDue, insDue, active: true, notes: '' }));
+  d.service = []; let row = 900; const who = (d.crew || []).map(c => c.name), recs = d.receipts ||= [];
+  V.forEach(([name, , , end, mpg], i) => { let m = end - 3400; const fills = 7 + i;
+    for (let k = 0; k < fills; k++) { const date = addDays(t, -((fills - k) * 7) + i), gal = 15 + ((k * 7 + i * 3) % 9), step = Math.round(gal * (mpg + ((k % 3) - 1) * .6)); m += step;
+      recs.push({ row: 600 + i * 20 + k, date, job: (d.jobs || [])[k % Math.max(1, (d.jobs || []).length)]?.id || '', amount: Math.round(gal * 4.39 * 100) / 100, cat: 'Fuel', card: 'Gas card', vendor: ['Chevron', 'Shell', 'Costco Gas', 'Arco'][(k + i) % 4], notes: '', by: who[(k + i) % who.length] || '', vehicle: name, miles: m, gallons: gal }); }
+    d.vehicles[i].last = m; d.vehicles[i].lastDate = t;
+    const when = at => { const f = recs.find(r => r.vehicle === name && r.miles >= at); return f ? addDays(f.date, -1) : addDays(t, -3); };
+    const oilAt = i === 1 ? m - 4720 : m - 2100 - i * 400;
+    d.service.push({ row: row++, date: when(oilAt), vehicle: name, miles: oilAt, type: 'Oil change', cost: 89.99, shop: 'Jiffy Lube', notes: '', by: d.demoUser });
+    if (i === 0) d.service.push({ row: row++, date: when(m - 1300), vehicle: name, miles: m - 1300, type: 'Tires', cost: 1184.6, shop: 'Les Schwab', notes: '4 new, alignment', by: d.demoUser });
+    if (i === 2) d.service.push({ row: row++, date: when(m - 2900), vehicle: name, miles: m - 2900, type: 'Brakes', cost: 412.3, shop: 'Les Schwab', notes: 'Front pads and rotors', by: d.demoUser });
+  });
 }
 
 /* ---------- site map on the job page: a regular street map (OpenStreetMap tiles) with the job pinned ---------- */
@@ -1729,7 +2216,7 @@ function deskOpen(id) {
 function openJobFrom(id, src) {
   if (!vtOK() || !src || desk()) return openJob(id);
   clearVT(); nameSource(src);
-  const t = document.startViewTransition(() => { S.listY = scrollY; S.job = id; history.pushState({ job: id }, ''); scrollTo(0, 0); clearVT(); render('vt'); nameJobPage(); });
+  const t = document.startViewTransition(() => { S.listY = scrollY; S.job = id; navPush('job'); scrollTo(0, 0); clearVT(); render('vt'); nameJobPage(); });
   t.finished.finally(() => { clearVT(); countUp(); });
 }
 function closeJobAnimated() {
@@ -1751,7 +2238,7 @@ function cbarTitle() {
   if (S.tab === 'week') return S.week === mondayOf(today()) ? 'This week' : `Week of ${fmtDay(S.week, { month: 'short', day: 'numeric' })}`;
   if (S.tab === 'cal') return fromKey(S.month).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   if (S.tab === 'jobs') return 'Jobs';
-  if (S.tab === 'labor') return 'Labor · ' + fromKey(S.lmonth || today()).toLocaleDateString('en-US', { month: 'long' });
+  if (S.tab === 'labor') return OFFICE + ' · ' + lRange().title;
   return 'Today · ' + fmtDay(today(), { weekday: 'short', month: 'short', day: 'numeric' });
 }
 function cbarUpdate() {
@@ -1781,11 +2268,32 @@ document.addEventListener('touchend', e => {
     else { a.style.transform = ''; a.style.opacity = ''; }
     return;
   }
+  if (!quick || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2 || e.target.closest('.tabbar, .fab, input, select, textarea') || sideScroller(e.target)) return;
+  // on Calendar only a swipe across the month grid changes the month; anywhere else moves between tabs (Riley, 2026-12-09)
+  if (S.job || !['week', 'cal'].includes(S.tab) || (S.tab === 'cal' && !e.target.closest('.cal'))) return swipeTabs(dx < 0 ? 1 : -1);
   // left/right swipe on Week or Calendar changes the week or month
-  if (S.job || !['week', 'cal'].includes(S.tab) || !quick || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
-  if (e.target.closest('.band, .tabbar, .fab, input, select, textarea')) return;
+  if (e.target.closest('.band')) return;
   $(`#app [data-act=${S.tab === 'week' ? 'w' : 'm'}${dx < 0 ? 'next' : 'prev'}]`)?.click();
 }, { passive: true });
+// Swiping sideways moves to the next page tab (To do, Jobs, People… or Scope, Schedule…), then on to the next bottom tab (Riley, 2026-12-09).
+function sideScroller(el) {
+  for (; el && el !== document.body; el = el.parentElement) { if (el.scrollWidth > el.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(el).overflowX)) return true; }
+  return false;
+}
+function swipeTabs(dir) {
+  const pt = [...document.querySelectorAll('#app .ptabs [data-ptab]')], i = pt.findIndex(b => b.getAttribute('aria-selected') === 'true');
+  if (pt.length && pt[i + dir]) {
+    pt[i + dir].click(); chipInView(pt[i + dir].parentElement);
+    const k = pt[i + dir].dataset.ptab, panel = document.querySelector(`[data-ptp="${k}"]`);
+    if (panel && motionOK.matches) { panel.classList.remove('ptin', 'ptinl'); void panel.offsetWidth; panel.classList.add(dir > 0 ? 'ptin' : 'ptinl'); }
+    const bar = pt[0].parentElement; if (bar.getBoundingClientRect().top < 0) scrollTo({ top: scrollY + bar.getBoundingClientRect().top - 8, behavior: 'auto' });
+    return;
+  }
+  if (S.job) return;
+  const tabs = [...document.querySelectorAll('#tabs button[data-tab]')].map(b => b.dataset.tab), j = tabs.indexOf(S.tab), nx = tabs[j + dir];
+  if (j < 0 || !nx) return;
+  buzz(); navTab(nx); S.tab = nx; scrollTo(0, 0); render(dir > 0 ? 'next' : 'prev');
+}
 // Pull a pop-up down to close it (from its top bar, or anywhere once it's scrolled to the top).
 let sd = null;
 function onSheetMove(e) {
@@ -1796,7 +2304,7 @@ function onSheetMove(e) {
   sd.ov.style.backgroundColor = `rgba(8,12,10,${(.42 * (1 - Math.min(1, sd.dy / 500))).toFixed(3)})`;
 }
 document.addEventListener('touchstart', e => {
-  const sheet = e.target.closest('.sheet'); if (!sheet || e.touches.length !== 1) return;
+  const sheet = e.target.closest('.sheet'); if (!sheet || sheet.classList.contains('pg') || e.touches.length !== 1) return;
   const top = e.target.closest('.sh, .sbar') || e.touches[0].clientY - sheet.getBoundingClientRect().top < 34;
   const inScroll = e.target.closest('#sres'), field = e.target.closest('input, textarea, select');
   if (!top && (field || inScroll || sheet.scrollTop > 0)) return;
@@ -1829,21 +2337,73 @@ function jobProgress(j) {
 const jdot = id => `<i class="sw" style="background:${jobColor(id)}"></i>`;
 
 /* ---------- render & events ---------- */
+/* ---------- the Add button: one button, pick what to add ---------- */
+const BRIEF = I('<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12.5h18"/>', 18);
+const SCHED = I('<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h3M8 17h6"/>', 18);
+const ADD_ITEMS = [
+  ['receipt', RCPT, 'Receipt', 'Gas, supplies, materials'],
+  ['job', BRIEF, 'Job', 'A new job and its address'],
+  ['sched', SCHED, 'Schedule', 'Crew on a job, or a day off'],
+  ['hours', CLOCK, 'Hours', 'Add worked hours for someone'],
+  ['pto', PLANE, 'Time off', 'PTO, or set a balance'],
+  ['svc', WRENCH, 'Vehicle service', 'Oil change, tires, repairs'],
+];
+function addMenu() {
+  showSheet(`<div class="ov" data-act="fclose"><div class="sheet ed addm" role="dialog" aria-modal="true" aria-labelledby="amH">
+    <div class="sh"><h2 id="amH">Add</h2><button class="done" data-act="fclose">Cancel</button></div>
+    <div class="card aml">${ADD_ITEMS.map(([k, ic, t, sub]) => `<button class="amr" data-act="addpick" data-pick="${k}"><i class="ami">${ic}</i><span><b>${t}</b><small>${sub}</small></span>${R}</button>`).join('')}</div>
+  </div></div>`);
+}
+function addPick(k) {
+  if (k === 'receipt') return rcptForm({ job: S.job || '' });
+  if (k === 'job') return jobForm(null);
+  if (k === 'sched') return editor({ date: S.tab === 'cal' ? S.sel : S.tab === 'week' && S.week > today() ? S.week : today() });
+  if (k === 'hours') { S.lsheet = null; return hoursForm(null); }
+  if (k === 'pto') return ptoAdmin();
+  if (k === 'svc') return vehList().length ? svcForm({}) : vehSheet();
+}
 /* ---------- motion: the header map drifts slower than the page, and cards rise into place as they scroll into view ---------- */
 const motionOK = matchMedia('(prefers-reduced-motion: no-preference)');
 /* Pop-up sheets slide up when they open and down when they close. Redrawing an open sheet (typing, toggles) doesn't replay it. */
+/* Pages (timesheets, reports, payroll, time off, vehicles) open as full pages with the tab bar still showing. A pop-up opened from a page
+   (fix hours, edit a vehicle) floats over that page, which waits in #pgkeep until the page redraws or everything closes. */
 let sheetT = 0;
+function pageHead(ov) {
+  const sh = ov.querySelector('.sheet>.sh'), h2 = sh?.querySelector('h2'); if (!h2) return;
+  const up = h2.querySelector('.shb'), act = (up || sh.querySelector('.done'))?.dataset.act || 'close', t = h2.cloneNode(true);
+  t.querySelector('.shb')?.remove(); t.removeAttribute('id');
+  ov.insertAdjacentHTML('afterbegin', `<header class="band pgh">${TOPO('bar')}<div class="w jp"><div class="jtop"><button class="back" data-act="${act}">${L}Back</button></div><h1>${t.innerHTML}</h1></div></header>`);
+}
 function showSheet(html) {
-  clearTimeout(sheetT); const box = $('#sheet'), fresh = !box.firstChild || box.querySelector('.ov.out');
-  box.innerHTML = html; document.documentElement.classList.add('locked');
+  clearTimeout(sheetT); const box = $('#sheet'), keep = $('#pgkeep'), was = box.querySelector('.ov:not(.out)');
+  const t = document.createElement('template'); t.innerHTML = html; const ovN = t.content.querySelector('.ov'), page = !!ovN?.querySelector('.sheet.pg');
+  let fresh = !box.firstChild || !!box.querySelector('.ov.out');
+  if (!was && !keep.firstChild && TRAIL[TRAIL.length - 1] !== 'sheet') navPush('sheet');
+  if (page) { ovN.classList.add('pg'); if (keep.firstChild || was?.classList.contains('pg')) fresh = false; keep.innerHTML = ''; }
+  else if (was?.classList.contains('pg')) { was.classList.remove('anim'); was.inert = true; keep.replaceChildren(was); fresh = true; }
+  const keepX = [...box.querySelectorAll('.tsp, .ptabs')].map(e => e.scrollLeft);
+  box.replaceChildren(t.content); if (page) pageHead(box.querySelector('.ov'));
+  box.querySelectorAll('.tsp, .ptabs').forEach((e, i) => { e.scrollLeft = keepX[i] || 0; chipInView(e); }); document.documentElement.classList.add('locked');
   const sh = box.querySelector('.sheet'); if (sh) { const bar = sh.querySelector(':scope>.sh'); if (bar) sh.style.setProperty('--shh', bar.offsetHeight + 'px'); sh.addEventListener('scroll', () => sh.classList.toggle('scrolled', sh.scrollTop > 4), { passive: true }); }
   if (fresh && motionOK.matches) box.querySelector('.ov').classList.add('anim');
 }
-function closeSheet() {
-  const box = $('#sheet'), ov = box.querySelector('.ov'); document.documentElement.classList.remove('locked');
-  if (!ov || !motionOK.matches) { box.innerHTML = ''; return; }
-  ov.classList.remove('anim'); ov.classList.add('out'); clearTimeout(sheetT); sheetT = setTimeout(() => { box.innerHTML = ''; }, 220);
+// A sideways chip row (people on Timesheets, page tabs) keeps the picked chip fully on screen.
+function chipInView(row) {
+  const c = row.querySelector('[aria-selected=true]'); if (!c || row.scrollWidth <= row.clientWidth) return;
+  const l = c.offsetLeft - row.offsetLeft, pad = 24;
+  if (l - pad < row.scrollLeft) row.scrollLeft = Math.max(0, l - pad);
+  else if (l + c.offsetWidth + pad > row.scrollLeft + row.clientWidth) row.scrollLeft = l + c.offsetWidth + pad - row.clientWidth;
 }
+function closeSheet(now) {
+  const box = $('#sheet'), keep = $('#pgkeep'), ov = box.querySelector('.ov'); document.documentElement.classList.remove('locked');
+  if (!ov || !motionOK.matches || now) { box.innerHTML = ''; keep.innerHTML = ''; return navSettle(); }
+  ov.classList.remove('anim'); ov.classList.add('out'); clearTimeout(sheetT); sheetT = setTimeout(() => { box.innerHTML = ''; keep.innerHTML = ''; }, 220);
+  navSettle();
+}
+// Once a pop-up is closed with its own button (and nothing reopened), its back-button entry is taken off.
+let navST = 0; function navSettle() { clearTimeout(navST); navST = setTimeout(() => { if (!openTop() && !$('#pgkeep .ov')) navDrop('sheet'); }, 320); }
+// Tapping a tab leaves any open page.
+function leavePages() { if (!$('#sheet .ov.pg, #pgkeep .ov')) return false; Object.assign(S, { lsheet: null, ts: null, pt: null, ptBack: false, vw: null, vAll: false, rpBack: false, fromTs: false }); closeSheet(true); return true; }
 /* Press feedback: buttons sink a moment after the finger lands, and not at all if the finger is starting a scroll. */
 const PRESS = 'button, a.btn, .ov .pick button, label.ck';
 let pressEl = null, pressT = 0, pressXY = null;
@@ -1888,9 +2448,10 @@ function motion() {
 // nav: 'push' (open a job), 'pop' (back), 'tab', 'next' / 'prev' (week or month arrows). Animates the new page in.
 let navT = 0;
 function render(nav) {
+  applyAccent();
   if (S.splashHold) { S.splashDirty = true; return; }  // no redraws while the opening animation plays
-  render2(); const fab = canEdit() && S.me && (!S.job || (desk() && S.tab === 'jobs')) && ['today', 'week', 'cal', 'jobs', 'labor'].includes(S.tab) && !!S.data && !(desk() && S.tab === 'labor');
-  if (fab) $('#app').insertAdjacentHTML('beforeend', S.tab === 'labor' ? `<button class="fab" data-act="hadd">${PLUS}Add hours</button>` : S.tab === 'jobs' ? `<button class="fab" data-act="jnew">${PLUS}New job</button>` : `<button class="fab" data-act="edadd">${PLUS}Add</button>`);
+  render2(); const fab = canEdit() && S.me && (!S.job || (desk() && S.tab === 'jobs')) && ['today', 'week', 'cal', 'jobs', 'labor'].includes(S.tab) && !!S.data && desk() && S.tab !== 'labor';  // phones use the + in the tab bar
+  if (fab) $('#app').insertAdjacentHTML('beforeend', `<button class="fab" data-act="addmenu" aria-haspopup="dialog">${PLUS}Add</button>`);
   const a = $('#app'); a.className = '';
   if (fab) a.classList.add('has-fab');
   if (nav && motionOK.matches) { void a.offsetWidth; a.classList.add('nv-' + nav); clearTimeout(navT); navT = setTimeout(() => { a.classList.remove('nv-' + nav); }, 420); }
@@ -1907,14 +2468,18 @@ function sideBar() {
   const nav = $('#tabs'); if (!nav.querySelector('.slg')) { nav.insertAdjacentHTML('afterbegin', `<div class="slg" aria-hidden="true">${LOGO}</div>`); nav.insertAdjacentHTML('beforeend', '<div class="sfoot"></div>'); }
   nav.querySelector('.sfoot').innerHTML = `<span class="av" style="background:${avColor(S.me)}">${esc(S.me[0])}</span><span><b>${esc(first(S.me))}</b><small>${DEMO ? 'Demo' : canEdit() ? 'Can edit' : 'Crew'}</small></span>`;
   if (!nav.querySelector('.scol')) nav.querySelector('.slg').insertAdjacentHTML('afterend', `<button class="scol" data-act="slim" aria-label="Collapse the sidebar" title="Collapse the sidebar">${I('<path d="M15 6l-6 6 6 6"/>', 18)}</button>`);
-  if (canEdit() && !nav.querySelector('[data-tab=labor]')) nav.querySelector('[data-tab=jobs]').insertAdjacentHTML('afterend', `<button data-tab="labor">${I('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', 24)}Labor</button>`);
+  if (canEdit() && !nav.querySelector('[data-tab=labor]')) nav.querySelector('[data-tab=jobs]').insertAdjacentHTML('afterend', `<button data-tab="labor">${I('<path d="M4 20V4M4 20h16"/><path d="M8.5 16v-4M13 16V8M17.5 16v-6"/>', 24)}${OFFICE}</button>`);
   if (!canEdit()) nav.querySelector('[data-tab=labor]')?.remove();
+  // Phone, editors: the Add button sits in the middle of the tab bar (like Punchlist) instead of floating over the page.
+  const tp = canEdit() && !desk(), pb = nav.querySelector('.tplus');
+  if (tp && !pb) nav.querySelector('[data-tab=cal]').insertAdjacentHTML('afterend', `<button class="tplus" data-act="addmenu" aria-haspopup="dialog">${PLUS}Add</button>`); else if (!tp) pb?.remove();
+  nav.classList.toggle('tp', tp);
   nav.style.setProperty('--tn', nav.querySelectorAll('button[data-tab]').length);
   nav.querySelectorAll('button[data-tab]').forEach(b => { b.title = b.textContent.trim(); });
   // Payroll badge: how many people from last week still need a review.
   const lb = nav.querySelector('[data-tab=labor]');
   if (lb) { const w = addDays(mondayOf(today()), -7), np = S.data ? ptoGroups(ptoPending()).length : 0, n = S.data ? weekPeople(w).filter(x => !reviewed(w, x)).length + np + notListed().length : 0; let bd = lb.querySelector('.nbd');
-    if (!n) { bd?.remove(); lb.title = 'Labor'; } else { if (!bd) { lb.insertAdjacentHTML('beforeend', '<i class="nbd"></i>'); bd = lb.querySelector('.nbd'); } bd.textContent = n; lb.title = `Labor · ${n - np ? `${n - np} to review for payroll` : ''}${n - np && np ? ', ' : ''}${np ? `${np} time-off request${np > 1 ? 's' : ''}` : ''}`; } }
+    if (!n) { bd?.remove(); lb.title = OFFICE; } else { if (!bd) { lb.insertAdjacentHTML('beforeend', '<i class="nbd"></i>'); bd = lb.querySelector('.nbd'); } bd.textContent = n; lb.title = `${OFFICE} · ${n - np ? `${n - np} to review for payroll` : ''}${n - np && np ? ', ' : ''}${np ? `${np} time-off request${np > 1 ? 's' : ''}` : ''}`; } }
 }
 const setSlim = on => { document.documentElement.classList.toggle('slim', on); const b = $('#tabs .scol'); if (b) { b.title = b.ariaLabel = on ? 'Expand the sidebar' : 'Collapse the sidebar'; } };
 setSlim(store.get('slim') ?? innerWidth < 1240);  // narrow computer windows start with the icon-only sidebar
@@ -1976,8 +2541,7 @@ function daySheet(d) {
 function calFit() {
   if (!desk() || S.tab !== 'cal') return;
   const cal = $('.calw .cal');
-  if (cal) { const top = cal.getBoundingClientRect().top + scrollY; let h = Math.max(460, innerHeight - top - 14); cal.style.height = h + 'px';
-    const extra = document.documentElement.scrollHeight - innerHeight; if (extra > 0) cal.style.height = Math.max(460, h - extra) + 'px';
+  if (cal) { const top = cal.getBoundingClientRect().top + scrollY; const h = Math.max(560, innerHeight - top - 14); cal.style.height = h + 'px';
     const side = $('.calw > .day'); if (side) side.style.maxHeight = cal.style.height; }
   document.querySelectorAll('.cd .cn').forEach(cn => {
     cn.querySelector('.cmore')?.remove(); const chips = [...cn.children]; chips.forEach(c => { c.hidden = false; });
@@ -1988,7 +2552,7 @@ function calFit() {
 addEventListener('resize', () => { clearTimeout(calFit.t); calFit.t = setTimeout(calFit, 120); });
 function deskAfter() {
   ctxClose(); hovHide(); calFit();
-  if (!desk() || !canEdit() || S.tab !== 'week' || S.job) return;
+  if (!desk() || !canEdit() || S.tab !== 'cal' || S.job) return;
   const board = $('main.board'); if (!board) return;
   board.querySelectorAll('.as[data-edrow]').forEach(b => { const r = JSON.parse(b.dataset.edrow); if (r.job) b.draggable = true; });
   board.insertAdjacentHTML('beforebegin', `<div class="w cstrip"><span>Drag a job to another day, or drag a name onto a job</span>${(S.data?.crew || []).map(c => `<span class="chip dc" draggable="true" data-dragcrew="${esc(c.name)}"><i class="av" style="background:${avColor(c.name)}">${esc(first(c.name)[0] || '')}</i>${esc(first(c.name))}</span>`).join('')}</div>`);
@@ -2071,6 +2635,8 @@ document.addEventListener('mouseover', e => {
 let GO = new URLSearchParams(location.search).get('go'), DAYQ = new URLSearchParams(location.search).get('day');
 // The Android app calls this when a widget day is tapped while the hub is already open.
 window.crewOpenDay = d => { DAYQ = d; goShortcut(); };
+window.crewGo = g => { GO = g; goShortcut(); };
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.go === 'clock') window.crewGo('clock'); });
 function goShortcut() {
   if (DAYQ && S.data && S.me && !S.splashHold) {  // a tap on a home screen widget day
     const d = DAYQ; DAYQ = null; history.replaceState(null, '', location.pathname + (S.key && !DEMO ? '?u=' + encodeURIComponent(S.key) : ''));
@@ -2082,26 +2648,62 @@ function goShortcut() {
   if (!GO || !S.data || !S.me || S.splashHold) return; const g = GO; GO = null;
   history.replaceState(null, '', location.pathname);
   if (g === 'receipt') return rcptForm({ job: '' });
+  if (g === 'clock') {  // the Sign in / Sign out button on the home screen widget
+    S.tab = 'today'; S.job = null; render('tab'); scrollTo(0, 0);
+    const open = myOpen();
+    if (open) { S.outArm = open.job; clearTimeout(S.outArmT); S.outArmT = setTimeout(() => { S.outArm = null; render(); }, 8000); return render(); }
+    if (!rules().ot && weekSoFar(S.me) >= 39.99) return;  // 40 hrs reached: Today says why
+    S.sf = null; return signSheet('in', (mineOn(today()).find(x => x.job) || {}).job || '');
+  }
   if (g === 'newjob' && canEdit()) { S.tab = 'jobs'; render('tab'); return jobForm(null); }
   if (['week', 'cal', 'jobs', 'today'].includes(g) || g === 'newjob') { S.tab = g === 'newjob' ? 'jobs' : g; S.job = null; render('tab'); }
 }
 // Opening a job adds a history step, so the phone's own back button or swipe closes it.
-function openJob(id) { if (desk()) return deskOpen(id); S.listY = scrollY; S.job = id; history.pushState({ job: id }, ''); scrollTo(0, 0); render('push'); }
+function openJob(id) { if (desk()) return deskOpen(id); S.listY = scrollY; S.job = id; navPush('job'); scrollTo(0, 0); render('push'); }
 function closeJob() { S.job = null; render('pop'); scrollTo(0, S.listY || 0); parallax(); }
-addEventListener('popstate', () => { if (S.skipPop) { S.skipPop = false; return; } if (S.job) closeJobAnimated(); });
+/* Android back button (Riley, 2026-12-09). The app's WebView steps back through browser history, so tab changes, job pages and pop-ups each add
+   an entry and TRAIL remembers what each one undoes. Back closes the top pop-up or page (one level at a time), then the job, then returns to the
+   tab before. Tapping Today clears the trail, so on Today with nothing open, back leaves the app as before. Entries left over from things
+   closed with their own buttons are skipped. */
+function navPush(k) { TRAIL.push(k); history.pushState({ cn: TRAIL.length }, ''); }
+function navHome() { if (!TRAIL.length) return; const n = TRAIL.length; TRAIL.length = 0; navIgnore = 1; history.go(-n); }
+function navDrop(k) { if (TRAIL[TRAIL.length - 1] !== k) return; TRAIL.pop(); navIgnore = 1; history.back(); }
+function openTop() { return $('#sheet .ov:not(.out)'); }
+addEventListener('popstate', () => {
+  if (navIgnore) { navIgnore = 0; return; }
+  if (!TRAIL.length) { if (S.job) closeJobAnimated(); else if (openTop()) closeSheet(); return; }
+  const k = TRAIL.pop(), skip = () => TRAIL.length && history.back();
+  if (k === 'sheet') {
+    if (!openTop()) return skip();
+    ($('#sheet .ov:not(.out) .pgh .back') || $('#sheet .ov:not(.out) .sh .done') || $('#sheet .ov:not(.out) [data-act=sclose]') || { click: () => closeSheet() }).click();
+    if (openTop()) navPush('sheet');  // stepped back to the page underneath
+    return;
+  }
+  if (openTop()) { leavePages(); if (openTop()) closeSheet(true); }
+  if (k === 'job') return S.job ? closeJobAnimated() : skip();
+  if (Array.isArray(k)) { if (k[1] === S.tab && !S.job) return skip(); S.tab = k[1]; S.job = null; scrollTo(0, 0); render('tab'); }
+});
+function navTab(to) { if (to === 'today') navHome(); else if (to !== S.tab || S.job) navPush(['tab', S.tab]); }
 function render2() {
+  // The Week tab is now part of Calendar (the week shows under the month): old links and shortcuts land there.
+  if (S.tab === 'week') { S.tab = 'cal'; S.sel = S.week === mondayOf(today()) ? today() : S.week; S.month = S.sel.slice(0, 8) + '01'; }
   if (S.key && !S.bad && !S.offline && !S.data) return skeletonScreen();
   if (!S.key || S.bad || !S.me || !S.data) return linkScreen();
   $('#tabs').hidden = false; sideBar();
   if (desk() && S.tab === 'jobs') { document.querySelectorAll('#tabs button').forEach(b => b.toggleAttribute('aria-current', b.dataset.tab === 'jobs')); return deskJobs(); }
-  document.querySelectorAll('#tabs button[data-tab]').forEach((b, i) => { b.toggleAttribute('aria-current', false); if (b.dataset.tab === S.tab) { b.setAttribute('aria-current', 'page'); $('#tabs').style.setProperty('--ti', i); } });
+  document.querySelectorAll('#tabs button[data-tab]').forEach((b, i) => { b.toggleAttribute('aria-current', false); if (b.dataset.tab === S.tab) { b.setAttribute('aria-current', 'page'); $('#tabs').style.setProperty('--ti', i); $('#tabs').style.setProperty('--tg', i >= 2 && $('#tabs.tp') ? '100%' : '0px'); } });
   if (S.job) jobScreen(); else if (S.tab === 'week') weekScreen(); else if (S.tab === 'jobs') jobsScreen(); else if (S.tab === 'cal') calScreen(); else if (S.tab === 'labor' && canEdit()) laborScreen(); else todayScreen();
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button, .ov, tr[data-hrow], tr[data-tsw], tr[data-lsheet], tr[data-tsp], tr[data-payweek], tr[data-tsweek]'); if (!b) return; const d = b.dataset;
   if (b.classList.contains('ov') && e.target !== b) return;
   if (d.act === 'sclose') { closeSheet(); S.sAll = null; return; }
+  if (d.ptab) { const k = d.ptab.split('|')[0]; PTAB[k] = d.ptab.split('|')[1]; buzz();
+    document.querySelectorAll(`[data-ptab^="${k}|"]`).forEach(x => x.setAttribute('aria-selected', x === b));
+    document.querySelectorAll(`[data-ptp^="${k}|"]`).forEach(x => { x.hidden = x.dataset.ptp !== d.ptab; if (!x.hidden) x.querySelectorAll('.rv').forEach(e => e.classList.remove('rv')); });
+    return; }
   if (d.jf) { S.jf = d.jf; $('.jlist').innerHTML = deskList(); return; }
+  if (d.accentSet) { buzz(); store.set('accent', d.accentSet); applyAccent(d.accentSet); document.querySelectorAll('[data-accent-set]').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
   if (d.themeSet) { buzz(); store.set('theme', d.themeSet === 'auto' ? null : d.themeSet); applyTheme(d.themeSet); document.querySelectorAll('[data-theme-set]').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
   if (d.sq !== undefined) { S.sq = d.sq; $('#sq').value = d.sq; return drawResults(); }
   if (d.sall) { S.sAll = d.sall; return drawResults(); }
@@ -2115,7 +2717,7 @@ document.addEventListener('click', e => {
   if (d.sday) return searchGo(() => { S.job = null; S.tab = 'cal'; S.month = d.sday.slice(0, 8) + '01'; S.sel = d.sday; render('tab'); scrollTo(0, 0); });
   if (d.sperson) return searchGo(() => { S.job = null; S.tab = 'week'; const nx = (S.data.schedule || []).filter(r => r.job && r.date >= today() && r.crew.includes(d.sperson)).sort((a, b) => a.date.localeCompare(b.date))[0];
     S.week = mondayOf(nx ? nx.date : today()); render('tab'); scrollTo(0, 0); });
-  if (d.act === 'fclose') { S.form = null; S.nlAfter = null; closeSheet(); return; }
+  if (d.act === 'fclose') { const k = S.form?.kind; S.form = null; S.nlAfter = null; if ((k === 'veh' || k === 'svc') && S.vw && vehBy(S.vw)) return vehDetail(S.vw); if (k === 'veh' && S.vlist) { S.vlist = false; return vehSheet(); } closeSheet(); return; }
   if (d.clock) { const [op, jb] = d.clock.split('|'); return clock(op, jb); }
   if (d.csign !== undefined) { S.sf = null; return signSheet('in', d.csign); }
   if (d.act === 'cswitch') { S.sf = null; return signSheet('switch'); }
@@ -2132,7 +2734,7 @@ document.addEventListener('click', e => {
   if (d.act === 'csave') { const f = S.sf; if (!f?.job) return; f.busy = true; signSheet(f.mode); return clock('in', f.job, f.note.trim(), f.at && f.at < nowHM() ? f.at : '', f.job === 'NEW' ? String(f.newName || '').trim() : f.sub, needWT(f.job) ? f.wt : '', f.st || stDef(f.job)).finally(() => { if (S.sf) { S.sf.busy = false; signSheet(S.sf.mode); } }); }
   if (d.hrow) { if (!$('#sheet .ov') || !S.lsheet) S.lsheet = null; const e = hoursAll().find(x => x.row === +d.hrow); return e && canEdit() ? hoursForm(e) : undefined; }
   if (d.tsfix) { const i = d.tsfix.lastIndexOf('|'); S.ts = { jump: true }; return timesheet(d.tsfix.slice(0, i), mondayOf(d.tsfix.slice(i + 1))); }
-  if (d.tsp) { const mm = S.lmonth.slice(0, 7), ds = (S.data.hours || []).filter(e => e.who === d.tsp && e.date.startsWith(mm)).map(e => e.date).sort(); S.ts = null; return timesheet(d.tsp, mondayOf(ds.length ? ds[ds.length - 1] : today())); }
+  if (d.tsp) { const R = lRange(), ds = (S.data.hours || []).filter(e => e.who === d.tsp && inL(e.date, R)).map(e => e.date).sort(); S.ts = null; return timesheet(d.tsp, mondayOf(ds.length ? ds[ds.length - 1] : today())); }
   if (d.lsheet) { const i = d.lsheet.indexOf('|'); return laborList(d.lsheet.slice(0, i), d.lsheet.slice(i + 1)); }
   if (d.payweek) return payReport(d.payweek);
   if (d.hwt && S.hf) { S.hf.v.wt = d.hwt; S.hf.err = ''; return drawHours(); }
@@ -2178,15 +2780,31 @@ document.addEventListener('click', e => {
     addEventListener('afterprint', () => { document.title = t; }, { once: true });
     return window.print();
   }
-  if (d.act === 'lprev' || d.act === 'lnext' || d.act === 'lnow') { const f = fromKey(S.lmonth); if (d.act === 'lnow') S.lmonth = today().slice(0, 8) + '01'; else { f.setMonth(f.getMonth() + (d.act === 'lprev' ? -1 : 1)); S.lmonth = keyOf(f); } return render(d.act === 'lprev' ? 'prev' : d.act === 'lnext' ? 'next' : 'tab'); }
-  if (d.sidx !== undefined) return scopeForm(jobById(S.job), +d.sidx);
+  if (d.act === 'lprev' || d.act === 'lnext' || d.act === 'lnow') {
+    if (lper() === 'week') S.lweek = d.act === 'lnow' ? mondayOf(today()) : addDays(lRange().a, d.act === 'lprev' ? -7 : 7);
+    else { const f = fromKey(lRange().a); if (d.act === 'lnow') S.lmonth = today().slice(0, 8) + '01'; else { f.setMonth(f.getMonth() + (d.act === 'lprev' ? -1 : 1)); S.lmonth = keyOf(f); } }
+    return render(d.act === 'lprev' ? 'prev' : d.act === 'lnext' ? 'next' : 'tab'); }
+  if (d.lper) { if (d.lper === lper()) return; buzz(); const was = lRange(); store.set('lper', d.lper);  // keep looking at the same stretch of time
+    if (d.lper === 'month') S.lmonth = was.a.slice(0, 8) + '01';
+    else S.lweek = was.cur ? mondayOf(today()) : mondayOf(was.a) < was.a ? addDays(mondayOf(was.a), 7) : was.a;
+    return render('tab'); }
+  if (d.veh) { S.vAll = false; return vehDetail(d.veh); }
+  if (d.svc) return svcForm((S.data.service || []).find(s => s.row === +d.svc) || {});
+  if (d.act === 'vehopen') return vehSheet();
+  if (d.act === 'vclose') { S.vw = null; S.vAll = false; return closeSheet(); }
+  if (d.act === 'vback') return vehSheet();
+  if (d.act === 'vall') { S.vAll = true; return vehDetail(S.vw); }
+  if (d.act === 'vadd') { S.vlist = true; return vehForm(null); }
+  if (d.act === 'vedit') return vehForm(vehBy(S.vw));
+  if (d.act === 'svcadd') return vehList().length ? svcForm({}) : vehSheet();
   if (d.rrow) return rcptForm((canEdit() ? S.data.receipts : S.data.myReceipts).find(r => r.row === +d.rrow));
   if (d.rpnew) { const [jb, dt] = d.rpnew.split('|'); return rpNew(jb, dt); }
-  if (d.rpview) { const [jb, dt] = d.rpview.split('|'); return rpView(jb, dt); }
+  if (d.rpview) { const [jb, dt] = d.rpview.split('|'); S.rpBack = !!d.rpback; if (d.rpback) S.rpOpen = jb; return rpView(jb, dt); }
   if (S.rp && d.rpcrew) { S.rp.err = ''; const c = S.rp.crew, n = d.rpcrew; S.rp.crew = c.includes(n) ? c.filter(x => x !== n) : [...c, n]; return drawRp(); }
   if (S.rp && d.rpst) { S.rp.err = ''; const [i, s] = d.rpst.split('|'); S.rp.scope[i] = s; if (!s) delete S.rp.scope[i]; return drawRp(); }
   if (S.rp && d.rpiss) { S.rp.err = ''; const c = S.rp.issues, n = d.rpiss; S.rp.issues = c.includes(n) ? c.filter(x => x !== n) : [...c, n]; return drawRp(); }
-  if (d.act === 'rpclose') { S.rp = null; return closeSheet(); }
+  if (d.act === 'rpclose') { S.rp = null; S.rpd = null; return closeSheet(); }
+  if (S.rpd && d.rptab) { S.rpd.cur = d.rptab; S.rp = S.rpd.by[d.rptab]; S.rp.err = ''; drawRp(); $('#sheet .sheet')?.scrollTo(0, 0); return; }
   if (d.act === 'rpsend') return rpSend();
   if (d.act === 'pinedit') { S.pinDraft = null; return pinEditor(); }
   if (d.act === 'pinclose') { S.pinDraft = null; return closeSheet(); }
@@ -2196,21 +2814,26 @@ document.addEventListener('click', e => {
   if (d.edrow) return editor(JSON.parse(d.edrow));
   if (d.edmode) { S.ed.off = d.edmode === 'off'; S.ed.err = ''; return drawEditor(); }
   if (d.crew && S.ed) { const c = S.ed.crew, i = c.indexOf(d.crew); i < 0 ? c.push(d.crew) : c.splice(i, 1); b.setAttribute('aria-pressed', i < 0); return; }
-  if (d.tab) { buzz(); if (d.tab === S.tab && !S.job) return scrollTo({ top: 0, behavior: motionOK.matches ? 'smooth' : 'auto' }); S.tab = d.tab; S.job = null; scrollTo(0, 0); return render('tab'); }
+  if (d.tab) { buzz(); const left = leavePages(); if (d.tab === S.tab && !S.job) return left ? undefined : scrollTo({ top: 0, behavior: motionOK.matches ? 'smooth' : 'auto' }); navTab(d.tab); S.tab = d.tab; S.job = null; scrollTo(0, 0); return render('tab'); }
   if (d.job) return openJobFrom(d.job, b.closest('[data-vt], .jl, .as, .card'));
   if (d.day) { S.sel = d.day; if (d.day.slice(0, 7) !== S.month.slice(0, 7)) S.month = d.day.slice(0, 8) + '01'; return render(); }
   const act = d.act;
-  if (act === 'back') { if (history.state?.job) { S.skipPop = true; history.back(); } closeJobAnimated(); }
-  else if (act === 'wprev' || act === 'wnext') { S.week = addDays(S.week, act === 'wprev' ? -7 : 7); render(act === 'wprev' ? 'prev' : 'next'); }
+  if (act === 'back') { navDrop('job'); closeJobAnimated(); }
+  else if (act === 'wprev' || act === 'wnext') { S.sel = addDays(S.sel, act === 'wprev' ? -7 : 7); S.week = mondayOf(S.sel); S.month = S.sel.slice(0, 8) + '01'; render(); }
   else if (act === 'mprev' || act === 'mnext' || act === 'mnow') {
     const f = fromKey(S.month); if (act === 'mnow') S.month = today().slice(0, 8) + '01'; else { f.setMonth(f.getMonth() + (act === 'mprev' ? -1 : 1)); S.month = keyOf(f); }
     S.sel = S.month.slice(0, 7) === today().slice(0, 7) ? today() : S.month; render(act === 'mprev' ? 'prev' : act === 'mnext' ? 'next' : 'tab'); }
+  else if (act === 'addmenu') addMenu();
+  else if (act === 'addpick') addPick(d.pick);
   else if (act === 'edadd') editor({ date: S.tab === 'cal' ? S.sel : S.tab === 'week' && S.week > today() ? S.week : today() });
   else if (act === 'edsave') edSave(false);
   else if (act === 'jedit') jobForm(jobById(S.job));
   else if (act === 'jnew') jobForm(null);
   else if (act === 'sadd') scopeForm(jobById(S.job), -1);
   else if (act === 'radd') rcptForm({ job: S.job || '' });
+  else if (act === 'pushon') pushSet(true);
+  else if (act === 'pushoff') pushSet(false);
+  else if (act === 'pushask') { if (pushOK() && (!isIOS || installed())) pushSet(true); else settings(); }
   else if (act === 'slim') { const on = !document.documentElement.classList.contains('slim'); store.set('slim', on); setSlim(on); }
   else if (act === 'toastfn') { const f = toast.fn; toast.fn = null; $('#toast')?.classList.remove('show'); f?.(); }
   else if (act === 'rall') { S.allRcpt = S.job; render(); }
@@ -2219,7 +2842,8 @@ document.addEventListener('click', e => {
   else if (act === 'eddel') { if (S.ed.del) edSave(true); else { S.ed.del = true; drawEditor(); } }
   else if (act === 'settings') settings();
   else if (act === 'search') searchOpen();
-  else if (act === 'close') closeSheet();
+  else if (act === 'close') { if (S.rpBack && $('#sheet .sheet.rp')) return reportsAll(); S.rpBack = false; closeSheet(); }
+  else if (act === 'rpall') { S.rpOpen = null; reportsAll(); }
   else if (act === 'refresh') { closeSheet(); load(true); }
   else if (act === 'widgets') location.href = APP_HOME + '#widgets';
   else if (act === 'appupd') location.href = APK_URL;
@@ -2235,6 +2859,8 @@ function toast(msg, action) { let t = $('#toast'); if (!t) { t = document.create
   if (action) t.insertAdjacentHTML('beforeend', `<button data-act="toastfn">${esc(action.label)}</button>`);
   t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), action ? 7000 : 3200); }
 document.addEventListener('input', e => { if (e.target.id === 'q') { S.q = e.target.value; const pos = e.target.selectionStart; if (desk() && $('.jlist')) { $('.jlist').innerHTML = deskList(); return; } jobsScreen(); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); } });
+addEventListener('online', () => { if (CQ().length) load(); });
+setInterval(() => { if (CQ().length && !document.hidden && navigator.onLine) load(); }, 30e3);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { S.badge = 0; navigator.clearAppBadge?.().catch(() => {}); load(); } });
 // Installed app: check for schedule changes every 5 minutes while it sits in the background, and count them on the taskbar icon.
 if (matchMedia('(display-mode: standalone), (display-mode: window-controls-overlay)').matches) setInterval(() => { if (document.hidden && S.key) load(); }, 5 * 60e3);
@@ -2246,6 +2872,7 @@ document.addEventListener('input', edField); document.addEventListener('change',
 document.addEventListener('input', e => { const el = e.target.closest('[data-rpf]'); if (el && S.rp) { S.rp[el.dataset.rpf] = el.value; if (S.rp.err) { S.rp.err = ''; $('.sheet.rp .ferr')?.remove(); } } });
 const fField = e => { const el = e.target.closest('[data-ff]'); if (!el || !S.form) return; S.form.v[el.dataset.ff] = el.value; S.form.del = false;
   if (el.dataset.ff === 'status') drawForm();
+  if ((el.dataset.ff === 'cat' || el.dataset.ff === 'vehicle') && S.form.kind === 'rcpt' || el.dataset.ff === 'vehicle' && S.form.kind === 'svc') drawForm();
   if (el.dataset.ff === 'card' && S.form.kind === 'rcpt') { S.form.v.cat = el.value === 'Gas card' ? 'Fuel' : S.form.v.cat === 'Fuel' ? 'Materials' : S.form.v.cat; drawForm(); } };
 document.addEventListener('input', fField);
 const hField = e => { const el = e.target.closest('[data-hf]'); if (!el || !S.hf) return; const k = el.dataset.hf, v = S.hf.v; v[k] = el.value; S.hf.del = false; S.hf.err = '';
