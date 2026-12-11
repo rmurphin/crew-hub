@@ -2521,7 +2521,12 @@ document.addEventListener('dragstart', e => {
   setTimeout(() => { w.classList.add('dragging'); w.closest('.dgrd')?.classList.add('dmoving'); });
 });
 document.addEventListener('dragover', e => {
-  if (!dDrag) return; const col = e.target.closest?.('.dgrd>.dcol'); if (!col || col.parentElement !== dDrag.closest('.dgrd')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+  if (!dDrag) return; const g = dDrag.closest('.dgrd'); if (!g) return;
+  // Any spot on the page counts: the column is picked by where the pointer is across, even in the empty space under a short column.
+  let col = e.target.closest?.('.dgrd>.dcol'); if (col && col.parentElement !== g) col = null;
+  if (!col) { const cs = [...g.querySelectorAll(':scope>.dcol')].filter(c => c.getBoundingClientRect().width > 0);
+    col = cs.find(c => { const r = c.getBoundingClientRect(); return e.clientX >= r.left - 8 && e.clientX <= r.right + 8; }) || cs.reduce((a, c) => Math.abs(c.getBoundingClientRect().left - e.clientX) < Math.abs(a.getBoundingClientRect().left - e.clientX) ? c : a); }
+  e.preventDefault(); e.dataTransfer.dropEffect = 'move';
   const before = [...col.querySelectorAll(':scope>.dw:not(.dragging):not([hidden])')].find(w => { const r = w.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
   if (before) { if (dDrag.nextElementSibling !== before) dFlip(() => col.insertBefore(dDrag, before)); }
   else if (col.lastElementChild !== dDrag) dFlip(() => col.appendChild(dDrag));

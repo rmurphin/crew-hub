@@ -1861,7 +1861,8 @@ html.desk #dtop .dsdrop .sec{margin:10px 4px 6px}
 html.desk #dtop .dsdrop .card.sres{box-shadow:none;border:1px solid var(--line)}
 html.desk #dtop .dsdrop .shint{margin:12px 6px;color:var(--mute);font-size:14px}
 /* Movable boxes (Today, Jobs, Overview on computers) */
-html.desk .dgrd{display:grid;grid-template-columns:var(--dt);gap:0;align-items:start}
+html.desk .dgrd{display:grid;grid-template-columns:var(--dt);gap:0;align-items:stretch}
+html.desk.dedit .dgrd{min-height:calc(100vh - var(--dtop) - 120px)}
 html.desk .dcol{display:flex;flex-direction:column;gap:16px;min-width:0;min-height:60px;border-radius:16px;container-type:inline-size}
 html.desk .dw{position:relative;min-width:0}
 html.desk .dw[hidden]{display:none}
