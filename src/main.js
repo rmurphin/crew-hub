@@ -236,6 +236,7 @@ async function load(manual) {
     else if (__PREVIEW__) { d.me = (d.mockKeys || {})[S.key] || null; d.canEdit = (d.mockEditors || []).includes(d.me); if (!d.canEdit) { d.myReceipts = (d.receipts || []).filter(r => r.by === d.me); delete d.receipts; } } // preview only: sample data carries test codes
     if (!d.canEdit && d.jobs) d.jobs = d.jobs.filter(j => !isOH(j));
     if (d.sales) { Object.assign(d, (SQ.length || S.sBusy) && S.data?.bids ? { bids: S.data.bids, cos: S.data.cos, people: S.data.people, propCfg: S.data.propCfg } : d.sales); delete d.sales; }  // Sales side (office only)
+    if (d.bids) d.bids = d.bids.filter(b => b && b.id).map(bidFill);  // bids typed in the sheet or imported may leave fields out
     S.offline = false;
     if (!d.me) { S.bad = true; S.me = S.data = null; store.set('me', null); store.set('data', null); }
     else { S.bad = false; S.me = d.me; fresh = trackChanges(S.data, d); S.data = d; store.set('me', d.me); store.set('data', d); }
@@ -3011,7 +3012,7 @@ const winCo = id => { const rows = S.data.bids.filter(b => (b.decided || '') >= 
 const chkItems = b => [['addenda', `All addenda read${b.addenda ? ` (${b.addenda})` : ''}`], ['form', 'Bid form filled out'], b.needBond && ['bond', 'Bid bond'], b.needCoi && ['coi', 'Insurance certificate'], ['scope', 'Scope and exclusions checked']].filter(Boolean);
 const chkLeft = b => chkItems(b).filter(([k]) => !(b.chk || {})[k]);
 const sameProject = b => { const n = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''); return S.data.bids.find(o => o !== b && o.stage !== 'new' && o.stage !== 'pass' && (n(o.name) === n(b.name) || (b.address && n(o.address) === n(b.address)))); };
-const backlog = () => S.data.bids.filter(b => bStat(b) === 'won' && (!b.job || !jobById(b.job) || jobById(b.job).status === 'Not Started'));
+const backlog = () => S.data.bids.filter(b => bStat(b) === 'won' && !b.done && (!b.job || !jobById(b.job) || jobById(b.job).status === 'Not Started'));
 
 // The switch, top of the page on phones and in the sidebar on computers.
 const sideSw = () => `<div class="sidesw" role="group" aria-label="Field or Sales">${[['field', 'Field'], ['sales', 'Sales']].map(([v, l]) => `<button data-side="${v}" aria-pressed="${side() === v}">${l}</button>`).join('')}</div>`;
@@ -3214,6 +3215,12 @@ function personPage(id) {
 /* Saving: every Sales change goes to the sheet, one at a time and in order (a new GC before the bid that uses it).
    The latest copy of a thing is what gets sent, so tapping five checklist boxes fast sends one save, not five. */
 const SQ = [];
+// Every field a bid page reads, so a bid imported from QuickBooks or typed in the sheet with fields left out still opens.
+// done: a won job that was finished before Crew Hub (kept out of Backlog).
+function bidFill(b) {
+  return { stage: null, address: '', type: '', pw: false, due: '', dueTime: '', walk: '', walkNote: '', amount: 0, addenda: 0, scope: '', notes: '', got: '', gotBy: '', decided: '', lostWhy: '', ...b,
+    to: (Array.isArray(b.to) ? b.to : []).map(t => ({ contact: '', st: 'bid', sent: '', ...t })), alts: Array.isArray(b.alts) ? b.alts : [], chk: b.chk && typeof b.chk === 'object' ? b.chk : {} };
+}
 function sSave(kind, item, op = 'put') {
   store.set('data', S.data);
   if (DEMO || __PREVIEW__ || !item) return;
