@@ -127,7 +127,7 @@
       let px = m.x * k, py = -m.y * k;
       if (m.town) return `<circle cx="${px}" cy="${py}" r="2.2" fill="${W}" opacity=".5"/>` + t(px + 5, py + 3.5, m.n, 9, 700, W, 0.5);
       if (m.river) return t(px, py, m.n, 9, 650, "#8fb9c7", 0.65, !1, ' font-style="italic"');
-      let s = m.main ? 5.5 : 4.2, col = m.main ? G : W, op = m.main ? 0.9 : 0.55, side = m.side === "adams" ? adams : "r", tri = `<path d="M${px} ${py - s * 1.2}L${px + s} ${py + s * 0.6}L${px - s} ${py + s * 0.6}Z" fill="${m.main ? col : "none"}" stroke="${col}" stroke-width="1.3" opacity="${op}"/>`, [nx, ny, fy, end] = side === "r" ? [px + s + 5, py + 1, py + 11, !1] : side === "a" ? [px + s, py - s - 15, py - s - 6, !0] : [px + s, py + s + 12, py + s + 21, !0];
+      let s = m.main ? 5.5 : 4.2, col = m.main ? G : W, op = m.main ? 0.9 : 0.55, side2 = m.side === "adams" ? adams : "r", tri = `<path d="M${px} ${py - s * 1.2}L${px + s} ${py + s * 0.6}L${px - s} ${py + s * 0.6}Z" fill="${m.main ? col : "none"}" stroke="${col}" stroke-width="1.3" opacity="${op}"/>`, [nx, ny, fy, end] = side2 === "r" ? [px + s + 5, py + 1, py + 11, !1] : side2 === "a" ? [px + s, py - s - 15, py - s - 6, !0] : [px + s, py + s + 12, py + s + 21, !0];
       return tri + t(nx, ny, m.n, m.main ? 10.5 : 9, m.main ? 800 : 750, col, op, end) + t(nx, fy, m.f, m.main ? 8.5 : 8, 600, col, op * 0.8, end);
     }).join("");
     return `<svg class="topo${wide ? " wide" : ""}" aria-hidden="true" focusable="false"><g class="tsh"><svg x="${x}" y="${y}" overflow="visible"><g transform="scale(${k})"><use href="#${wide ? "topo-desk" : "topo-map"}"/></g>${marks}</svg></g></svg>`;
@@ -240,7 +240,7 @@
       let r = await fetch(DEMO ? "demo.json" : PREVIEW ? DATA_URL : DATA_URL + "?u=" + encodeURIComponent(S.key), { cache: "no-store" });
       if (!r.ok) throw new Error("http");
       let d = await r.json();
-      DEMO && (d = demoDates(d), demoLabor(d), demoVehicles(d)), DEMO && (d.me = d.demoUser, d.canEdit = !/[?&]crew\b/.test(location.search), d.canEdit || (d.myHours = (d.hours || []).filter((h) => h.who === d.me).map(({ rate, ...h }) => h), d.myPto = (d.pto || []).filter((p) => p.who === d.me), delete d.hours, delete d.pay, delete d.pto)), !d.canEdit && d.jobs && (d.jobs = d.jobs.filter((j) => !isOH(j))), S.offline = !1, d.me ? (S.bad = !1, S.me = d.me, fresh = trackChanges(S.data, d), S.data = d, store.set("me", d.me), store.set("data", d)) : (S.bad = !0, S.me = S.data = null, store.set("me", null), store.set("data", null));
+      DEMO && (d = demoDates(d), demoLabor(d), demoVehicles(d), demoSales(d)), DEMO && (d.me = d.demoUser, d.canEdit = !/[?&]crew\b/.test(location.search), d.canEdit || (d.myHours = (d.hours || []).filter((h) => h.who === d.me).map(({ rate, ...h }) => h), d.myPto = (d.pto || []).filter((p) => p.who === d.me), delete d.hours, delete d.pay, delete d.pto)), !d.canEdit && d.jobs && (d.jobs = d.jobs.filter((j) => !isOH(j))), d.sales && (Object.assign(d, (SQ.length || S.sBusy) && S.data?.bids ? { bids: S.data.bids, cos: S.data.cos, people: S.data.people, propCfg: S.data.propCfg } : d.sales), delete d.sales), S.offline = !1, d.me ? (S.bad = !1, S.me = d.me, fresh = trackChanges(S.data, d), S.data = d, store.set("me", d.me), store.set("data", d)) : (S.bad = !0, S.me = S.data = null, store.set("me", null), store.set("data", null));
     } catch {
       S.offline = !0;
     }
@@ -967,10 +967,10 @@
     for (let h of hoursAll()) h.who === who && h.out && h.date > from && ev.push([h.date, worked(h) / 40]);
     for (let p of mine) p.kind === "Used" && p.status === "Approved" && p.date > from && ev.push([p.date, -p.hours]);
     ev.sort((a, b) => a[0].localeCompare(b[0]));
-    let yr = (from || ev[0]?.[0] || "").slice(0, 4), cap = +(rules().ptoCarry ?? 40);
+    let yr2 = (from || ev[0]?.[0] || "").slice(0, 4), cap = +(rules().ptoCarry ?? 40);
     for (let [d, x] of ev)
-      d.slice(0, 4) !== yr && (yr = d.slice(0, 4), bal = Math.min(bal, cap)), bal += x, x > 0 ? earned += x : used -= x;
-    return yr && yr < today().slice(0, 4) && (bal = Math.min(bal, cap)), { bal, earned, used, since: from, pending: mine.filter((p) => p.kind === "Used" && p.status === "Requested").reduce((t, p) => t + p.hours, 0) };
+      d.slice(0, 4) !== yr2 && (yr2 = d.slice(0, 4), bal = Math.min(bal, cap)), bal += x, x > 0 ? earned += x : used -= x;
+    return yr2 && yr2 < today().slice(0, 4) && (bal = Math.min(bal, cap)), { bal, earned, used, since: from, pending: mine.filter((p) => p.kind === "Used" && p.status === "Requested").reduce((t, p) => t + p.hours, 0) };
   }
   var ptoBal = (who) => DEMO ? ptoCalc(who) : (canEdit() ? S.data?.ptoBal?.[who] : who === S.me && S.data?.myPtoBal) || ptoCalc(who), ptoPending = () => canEdit() ? (S.data?.pto || []).filter((p) => p.kind === "Used" && p.status === "Requested").sort((a, b) => a.date.localeCompare(b.date)) : [], ptoUsedOn = (who, d) => ptoAll().filter((p) => p.who === who && p.date === d && p.kind === "Used" && p.status === "Approved");
   function ptoGroups(list) {
@@ -1627,7 +1627,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612110013".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612110418".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -2395,7 +2395,7 @@
       return;
     }
     if (S.job) return;
-    let tabs = [...document.querySelectorAll("#tabs button[data-tab]")].map((b) => b.dataset.tab), j = tabs.indexOf(S.tab), nx = tabs[j + dir];
+    let tabs = [...document.querySelectorAll("#tabs button[data-tab]:not([hidden])")].map((b) => b.dataset.tab), j = tabs.indexOf(S.tab), nx = tabs[j + dir];
     j < 0 || !nx || (buzz(), navTab(nx), S.tab = nx, scrollTo(0, 0), render(dir > 0 ? "next" : "prev"));
   }
   var sd = null;
@@ -2442,10 +2442,11 @@
   function addMenu() {
     showSheet(`<div class="ov" data-act="fclose"><div class="sheet ed addm" role="dialog" aria-modal="true" aria-labelledby="amH">
     <div class="sh"><h2 id="amH">Add</h2><button class="done" data-act="fclose">Cancel</button></div>
-    <div class="card aml">${ADD_ITEMS.map(([k, ic, t, sub]) => `<button class="amr" data-act="addpick" data-pick="${k}"><i class="ami">${ic}</i><span><b>${t}</b><small>${sub}</small></span>${R}</button>`).join("")}</div>
+    <div class="card aml">${(side() === "sales" ? SALES_ADD : ADD_ITEMS).map(([k, ic, t, sub]) => `<button class="amr" data-act="addpick" data-pick="${k}"><i class="ami">${ic}</i><span><b>${t}</b><small>${sub}</small></span>${R}</button>`).join("")}</div>
   </div></div>`);
   }
   function addPick(k) {
+    if (side() === "sales") return salesAdd(k);
     if (k === "receipt") return rcptForm({ job: S.job || "" });
     if (k === "job") return jobForm(null);
     if (k === "sched") return editor({ date: S.tab === "cal" ? S.sel : S.tab === "week" && S.week > today() ? S.week : today() });
@@ -2458,8 +2459,8 @@
   function pageHead(ov) {
     let sh = ov.querySelector(".sheet>.sh"), h2 = sh?.querySelector("h2");
     if (!h2) return;
-    let up = h2.querySelector(".shb"), act = (up || sh.querySelector(".done"))?.dataset.act || "close", t = h2.cloneNode(!0);
-    t.querySelector(".shb")?.remove(), t.removeAttribute("id"), ov.insertAdjacentHTML("afterbegin", `<header class="band pgh">${TOPO("bar")}<div class="w jp"><div class="jtop"><button class="back" data-act="${act}">${L}Back</button></div><h1>${t.innerHTML}</h1></div></header>`);
+    let up = h2.querySelector(".shb"), el = up || sh.querySelector(".done"), act = el?.dataset.act || "close", sx = el?.dataset.sx, t = h2.cloneNode(!0);
+    t.querySelector(".shb")?.remove(), t.removeAttribute("id"), ov.insertAdjacentHTML("afterbegin", `<header class="band pgh">${TOPO("bar")}<div class="w jp"><div class="jtop"><button class="back" ${sx ? `data-sx="${sx}"` : `data-act="${act}"`}>${L}Back</button></div><h1>${t.innerHTML}</h1></div></header>`);
   }
   function showSheet(html) {
     clearTimeout(sheetT);
@@ -2559,7 +2560,7 @@
       return;
     }
     render2();
-    let fab = canEdit() && S.me && (!S.job || desk() && S.tab === "jobs") && ["today", "week", "cal", "jobs", "labor"].includes(S.tab) && !!S.data && desk() && S.tab !== "labor";
+    let fab = canEdit() && S.me && (!S.job || desk() && S.tab === "jobs") && ["today", "week", "cal", "jobs", "labor", ...SALES_TABS].includes(S.tab) && !!S.data && desk() && S.tab !== "labor";
     fab && $("#app").insertAdjacentHTML("beforeend", `<button class="fab" data-act="addmenu" aria-haspopup="dialog">${PLUS}Add</button>`);
     let a = $("#app");
     a.className = "", fab && a.classList.add("has-fab"), nav && motionOK.matches && (a.offsetWidth, a.classList.add("nv-" + nav), clearTimeout(navT), navT = setTimeout(() => {
@@ -2578,8 +2579,8 @@
     let nav = $("#tabs");
     nav.querySelector(".slg") || (nav.insertAdjacentHTML("afterbegin", `<div class="slg" aria-hidden="true">${LOGO}</div>`), nav.insertAdjacentHTML("beforeend", '<div class="sfoot"></div>')), nav.querySelector(".sfoot").innerHTML = `<span class="av" style="background:${avColor(S.me)}">${esc(S.me[0])}</span><span><b>${esc(first(S.me))}</b><small>${DEMO ? "Demo" : canEdit() ? "Can edit" : "Crew"}</small></span>`, nav.querySelector(".scol") || nav.querySelector(".slg").insertAdjacentHTML("afterend", `<button class="scol" data-act="slim" aria-label="Collapse the sidebar" title="Collapse the sidebar">${I('<path d="M15 6l-6 6 6 6"/>', 18)}</button>`), canEdit() && !nav.querySelector("[data-tab=labor]") && nav.querySelector("[data-tab=jobs]").insertAdjacentHTML("afterend", `<button data-tab="labor">${I('<path d="M4 20V4M4 20h16"/><path d="M8.5 16v-4M13 16V8M17.5 16v-6"/>', 24)}${OFFICE}</button>`), canEdit() || nav.querySelector("[data-tab=labor]")?.remove();
     let tp = canEdit() && !desk(), pb = nav.querySelector(".tplus");
-    tp && !pb ? nav.querySelector("[data-tab=cal]").insertAdjacentHTML("afterend", `<button class="tplus" data-act="addmenu" aria-haspopup="dialog">${PLUS}Add</button>`) : tp || pb?.remove(), nav.classList.toggle("tp", tp), nav.style.setProperty("--tn", nav.querySelectorAll("button[data-tab]").length), nav.querySelectorAll("button[data-tab]").forEach((b) => {
-      b.title = b.textContent.trim();
+    tp && !pb ? nav.querySelector("[data-tab=cal]").insertAdjacentHTML("afterend", `<button class="tplus" data-act="addmenu" aria-haspopup="dialog">${PLUS}Add</button>`) : tp || pb?.remove(), nav.classList.toggle("tp", tp), salesChrome(), placePlus(nav), nav.style.setProperty("--tn", nav.querySelectorAll("button[data-tab]:not([hidden])").length), nav.querySelectorAll("button[data-tab]").forEach((b) => {
+      b.title = b.textContent.trim().replace(/\d+$/, "");
     });
     let lb = nav.querySelector("[data-tab=labor]");
     if (lb) {
@@ -2646,8 +2647,8 @@
     if (cal) {
       let top = cal.getBoundingClientRect().top + scrollY, h = Math.max(560, innerHeight - top - 14);
       cal.style.height = h + "px";
-      let side = $(".calw > .day");
-      side && (side.style.maxHeight = cal.style.height);
+      let side2 = $(".calw > .day");
+      side2 && (side2.style.maxHeight = cal.style.height);
     }
     document.querySelectorAll(".cd .cn").forEach((cn) => {
       cn.querySelector(".cmore")?.remove();
@@ -2861,11 +2862,11 @@
   function render2() {
     if (S.tab === "week" && (S.tab = "cal", S.sel = S.week === mondayOf(today()) ? today() : S.week, S.month = S.sel.slice(0, 8) + "01"), S.key && !S.bad && !S.offline && !S.data) return skeletonScreen();
     if (!S.key || S.bad || !S.me || !S.data) return linkScreen();
-    if ($("#tabs").hidden = !1, sideBar(), desk() && S.tab === "jobs")
+    if ($("#tabs").hidden = !1, isSalesTab(S.tab) !== (side() === "sales") && (S.tab = side() === "sales" ? "bids" : "today"), sideBar(), desk() && S.tab === "jobs")
       return document.querySelectorAll("#tabs button").forEach((b) => b.toggleAttribute("aria-current", b.dataset.tab === "jobs")), deskJobs();
-    document.querySelectorAll("#tabs button[data-tab]").forEach((b, i) => {
+    document.querySelectorAll("#tabs button[data-tab]").forEach((b) => b.toggleAttribute("aria-current", !1)), document.querySelectorAll("#tabs button[data-tab]:not([hidden])").forEach((b, i) => {
       b.toggleAttribute("aria-current", !1), b.dataset.tab === S.tab && (b.setAttribute("aria-current", "page"), $("#tabs").style.setProperty("--ti", i), $("#tabs").style.setProperty("--tg", i >= 2 && $("#tabs.tp") ? "100%" : "0px"));
-    }), S.job ? jobScreen() : S.tab === "week" ? weekScreen() : S.tab === "jobs" ? jobsScreen() : S.tab === "cal" ? calScreen() : S.tab === "labor" && canEdit() ? laborScreen() : todayScreen();
+    }), S.job ? jobScreen() : S.tab === "week" ? weekScreen() : S.tab === "jobs" ? jobsScreen() : S.tab === "cal" ? calScreen() : S.tab === "labor" && canEdit() ? laborScreen() : isSalesTab(S.tab) ? salesScreen() : todayScreen(), salesChrome();
   }
   document.addEventListener("click", (e) => {
     let b = e.target.closest("button, .ov, tr[data-hrow], tr[data-tsw], tr[data-lsheet], tr[data-tsp], tr[data-payweek], tr[data-tsweek]");
@@ -3438,5 +3439,573 @@
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       had && (Date.now() - born < 2e4 && !$("#sheet .sheet") ? location.reload() : toast("The hub just updated.", { label: "Reload", fn: () => location.reload() }));
     });
+  }
+  var SALES_TABS = ["bids", "ppl"], isSalesTab = (t) => SALES_TABS.includes(t), salesOn = () => canEdit() && !!S.data?.bids, side = () => salesOn() && store.get("side") === "sales" ? "sales" : "field", BID_I = I('<path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20z"/><path d="M14 3.5V8h4"/><path d="M12.5 11v6.5M14.3 12.3c-.4-.6-1-.9-1.8-.9-1 0-1.8.6-1.8 1.4 0 1.9 3.7 1 3.7 3 0 .8-.8 1.4-1.9 1.4-.8 0-1.5-.3-1.9-1"/>', 24), PPL_I = I('<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16.2 14.6c2.3-.2 4 1.2 4.4 4.4"/>', 24), CALL_I = I('<path d="M5 4.5h3l1.5 4-2 1.3a10 10 0 0 0 4.7 4.7l1.3-2 4 1.5v3a1.5 1.5 0 0 1-1.6 1.5A15 15 0 0 1 3.5 6.1 1.5 1.5 0 0 1 5 4.5z"/>', 18), TEXT_I = I('<path d="M4.5 5.5h15v10h-9l-4 3.5v-3.5h-2z"/>', 18), MAIL_I = I('<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>', 18), CHECK_I = I('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 18), DOC_I = I('<path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20z"/><path d="M14 3.5V8h4M9.5 12h5M9.5 15.5h5"/>', 18), X_I = I('<path d="M6 6l12 12M18 6 6 18"/>', 16), LOST_WHY = ["Price too high", "GC went with another sub", "Our GCs didn't win it", "Project on hold"], PASS_WHY = ["Not our scope", "Too far", "Too busy", "Too small"];
+  var SAV = {}, coBy = (id) => (S.data.cos || []).find((c) => c.id === id), pBy = (id) => (S.data.people || []).find((p) => p.id === id), bidBy = (id) => (S.data.bids || []).find((b) => b.id === id), bStat = (b) => b.stage === "new" ? "new" : b.stage === "pass" ? "pass" : b.to.some((t) => t.st === "won") ? "won" : b.to.length && b.to.every((t) => t.st === "lost") ? "lost" : b.to.some((t) => t.st === "sent") ? "sent" : "bid", sentOn = (b) => b.to.map((t) => t.sent).filter(Boolean).sort()[0] || "", wonTo = (b) => b.to.find((t) => t.st === "won"), gcNames = (b) => {
+    let n = b.to.map((t) => coBy(t.co)?.name).filter(Boolean);
+    return n.length > 1 ? `${n[0]} + ${n.length - 1} more` : n[0] || "No GC yet";
+  }, bidValue = (b) => (+b.amount || 0) + (b.alts || []).filter((a) => a.ok).reduce((t, a) => t + (+a.amount || 0), 0), dueTxt = (d, t) => {
+    if (!d) return "no date";
+    let n = dDiff(today(), d), tm = t ? " " + t : "";
+    return n < 0 ? `${fmtDay(d, { month: "short", day: "numeric" })} \xB7 passed` : n === 0 ? "today" + tm : n === 1 ? "tomorrow" + tm : n < 7 ? fmtDay(d, { weekday: "long" }) + tm : fmtDay(d, { month: "short", day: "numeric" });
+  }, dueCls = (d) => {
+    let n = dDiff(today(), d);
+    return n <= 1 ? "hot" : n <= 6 ? "warm" : "";
+  }, shortD = (d) => d ? fmtDay(d, { month: "short", day: "numeric" }) : "", longD = (d) => d ? fmtDay(d, { weekday: "short", month: "short", day: "numeric" }) : "", agoTxt = (d) => {
+    let n = dDiff(d, today());
+    return n <= 0 ? "today" : n === 1 ? "yesterday" : n + " days ago";
+  }, inits = (n) => String(n || "").split(/\s+/).filter((w) => /^[A-Za-z]/.test(w)).slice(0, 2).map((w) => w[0]).join("").toUpperCase(), sq = (s, ...xs) => !s || xs.some((x) => String(x || "").toLowerCase().includes(s)), yr = () => addDays(today(), -365), winAll = () => {
+    let d = S.data.bids.filter((b) => ["won", "lost"].includes(bStat(b)) && (b.decided || "") >= yr()), w = d.filter((b) => bStat(b) === "won").length;
+    return { w, n: d.length, pct: d.length ? Math.round(w / d.length * 100) : null };
+  }, winCo = (id) => {
+    let rows = S.data.bids.filter((b) => (b.decided || "") >= yr()).flatMap((b) => b.to.filter((t) => t.co === id && (t.st === "won" || t.st === "lost"))), w = rows.filter((t) => t.st === "won").length;
+    return { w, n: rows.length, pct: rows.length ? Math.round(w / rows.length * 100) : null };
+  }, chkItems = (b) => [["addenda", `All addenda read${b.addenda ? ` (${b.addenda})` : ""}`], ["form", "Bid form filled out"], b.needBond && ["bond", "Bid bond"], b.needCoi && ["coi", "Insurance certificate"], ["scope", "Scope and exclusions checked"]].filter(Boolean), chkLeft = (b) => chkItems(b).filter(([k]) => !(b.chk || {})[k]), sameProject = (b) => {
+    let n = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    return S.data.bids.find((o) => o !== b && o.stage !== "new" && o.stage !== "pass" && (n(o.name) === n(b.name) || b.address && n(o.address) === n(b.address)));
+  }, backlog = () => S.data.bids.filter((b) => bStat(b) === "won" && (!b.job || !jobById(b.job) || jobById(b.job).status === "Not Started")), sideSw = () => `<div class="sidesw" role="group" aria-label="Field or Sales">${[["field", "Field"], ["sales", "Sales"]].map(([v, l]) => `<button data-side="${v}" aria-pressed="${side() === v}">${l}</button>`).join("")}</div>`;
+  function salesChrome() {
+    if (!salesOn()) {
+      document.querySelectorAll(".sidesw").forEach((x) => x.remove());
+      return;
+    }
+    let nav = $("#tabs");
+    nav.querySelector("[data-tab=bids]") || nav.querySelector("[data-tab=labor]")?.insertAdjacentHTML("afterend", `<button data-tab="bids">${BID_I}Bids</button><button data-tab="ppl">${PPL_I}GCs</button>`);
+    let sales = side() === "sales";
+    nav.querySelectorAll("button[data-tab]").forEach((b) => {
+      b.hidden = isSalesTab(b.dataset.tab) !== sales;
+    });
+    let nb = nav.querySelector("[data-tab=bids] .nbd"), n = S.data.bids.filter((b) => b.stage === "new").length;
+    n && !nb ? nav.querySelector("[data-tab=bids]").insertAdjacentHTML("beforeend", `<i class="nbd">${n}</i>`) : nb && (n ? nb.textContent = n : nb.remove()), desk() ? (nav.querySelector(".sidesw") || nav.querySelector(".slg").insertAdjacentHTML("afterend", sideSw()), nav.querySelector(".sidesw").outerHTML = sideSw()) : nav.querySelector(".sidesw")?.remove();
+    let top = $("#app .band .top");
+    top && top.querySelector(".logo") && !top.querySelector(".sidesw") && !desk() && top.querySelector(".logo").insertAdjacentHTML("afterend", sideSw());
+  }
+  function placePlus(nav) {
+    let pb = nav.querySelector(".tplus");
+    if (!pb) return;
+    let vis = [...nav.querySelectorAll("button[data-tab]:not([hidden])")], at = vis[vis.length > 2 ? 1 : 0];
+    at && at.nextElementSibling !== pb && at.after(pb);
+  }
+  function setSide(v) {
+    if (v === side()) return;
+    buzz(), leavePages(), store.set("tab_" + side(), S.tab), store.set("side", v);
+    let back = store.get("tab_" + v);
+    S.tab = v === "sales" ? isSalesTab(back) ? back : "bids" : back && !isSalesTab(back) ? back : "today", S.job = null, S.q = "", scrollTo(0, 0), render("tab");
+  }
+  function salesScreen() {
+    return S.tab === "ppl" ? pplScreen() : bidsScreen();
+  }
+  var sHead = (ph) => `<header class="band">${TOPO("bar")}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
+  <label class="search">${SEARCH}<input id="sq2" type="search" placeholder="${ph}" value="${esc(S.q)}" autocomplete="off"></label></div></header>`;
+  function bidRow(b) {
+    let s = bStat(b), c = city(b.address), right = b.amount ? `<b class="bamt">${money0(bidValue(b) || b.amount)}</b>` : "", line = "";
+    if (s === "bid") {
+      let left = chkLeft(b).length, all = chkItems(b).length;
+      line = `<span class="bdue ${dueCls(b.due)}">Due ${dueTxt(b.due, b.dueTime)}</span>${b.walk && b.walk >= today() ? `<span class="bsm">Walk ${shortD(b.walk)}</span>` : ""}<span class="bsm${left ? "" : " bwon"}">${left ? `${all - left} of ${all} ready` : "Ready to send"}</span>`;
+    } else if (s === "sent") {
+      let n = dDiff(sentOn(b), today());
+      line = `<span class="bsm${n >= 7 ? " bwarn" : ""}">Sent ${shortD(sentOn(b))} \xB7 ${n >= 7 ? `${n} days, no answer` : agoTxt(sentOn(b))}</span>`;
+    } else s === "won" ? line = `<span class="bsm bwon">Won ${shortD(b.decided)} with ${esc(coBy(wonTo(b).co)?.name || "")}${b.job ? " \xB7 Job " + esc(b.job) : ""}</span>` : s === "pass" ? line = `<span class="bsm">Passed ${shortD(b.decided)}${b.lostWhy ? " \xB7 " + esc(b.lostWhy) : ""}</span>` : line = `<span class="bsm">Lost ${shortD(b.decided)}${b.lostWhy ? " \xB7 " + esc(b.lostWhy) : ""}</span>`;
+    return `<button class="jl bl" data-sx="bid" data-id="${b.id}"><div class="n">${esc(b.name)}${b.pw ? '<span class="pill pwp">PW</span>' : ""}</div>
+    <div class="m"><span>${esc([gcNames(b), c].filter(Boolean).join(" \xB7 "))}</span>${right}</div><div class="bln">${line}</div></button>`;
+  }
+  function inviteCard(b) {
+    let dup = sameProject(b), co = coBy(b.to[0]?.co);
+    return `<div class="card nib"><button class="nibt" data-sx="bid" data-id="${b.id}"><span class="nibs">${MAIL_I}${esc(co?.name || "Invite")}${b.gotBy && b.gotBy !== S.me ? ` \xB7 ${esc(b.gotBy.split(" ")[0])}'s email` : ""} \xB7 ${agoTxt(b.got)}</span><b>${esc(b.name)}${b.pw ? '<span class="pill pwp">PW</span>' : ""}</b>
+    <small>${esc([city(b.address), b.due ? "due " + dueTxt(b.due, b.dueTime) : ""].filter(Boolean).join(" \xB7 "))}</small></button>
+    ${dup ? `<p class="nibd">Same project as your bid to ${esc(gcNames(dup))}.</p>` : ""}
+    <div class="nibb"><button class="fbt" data-sx="pass" data-id="${b.id}">Pass</button>${dup ? `<button class="fbt ok" data-sx="merge" data-id="${b.id}">${CHECK_I}Add to that bid</button>` : `<button class="fbt ok" data-sx="bidit" data-id="${b.id}">${CHECK_I}Bid it</button>`}</div></div>`;
+  }
+  function bidsScreen() {
+    let s = S.q.trim().toLowerCase(), all = S.data.bids.filter((b) => sq(s, b.name, gcNames(b), b.address, ...b.to.map((t) => coBy(t.co)?.name))), by = (k) => all.filter((b) => bStat(b) === k), nu = by("new").sort((a, b) => (b.got || "").localeCompare(a.got || "")), open2 = by("bid").sort((a, b) => (a.due || "9").localeCompare(b.due || "9")), sent = by("sent").sort((a, b) => sentOn(a).localeCompare(sentOn(b))), won = by("won").sort((a, b) => b.decided.localeCompare(a.decided)), lost = [...by("lost"), ...by("pass")].sort((a, b) => (b.decided || "").localeCompare(a.decided || "")), out = sent.reduce((t, b) => t + (+b.amount || 0), 0), wk = open2.filter((b) => b.due && dDiff(today(), b.due) <= 6).length, ws = winAll(), bl = backlog(), blv = bl.reduce((t, b) => t + bidValue(b), 0), list = (l, empty) => l.length ? l.map(bidRow).join("") : `<p class="empty sempty">${empty}</p>`, sum = `<div class="card ltot bsum"><div class="bsum2"><div><div class="kick">Waiting on an answer</div><b>${money0(out)}</b><small>${sent.length} bid${sent.length === 1 ? "" : "s"} out</small></div>
+      <div><div class="kick">Backlog</div><b>${money0(blv)}</b><small>${bl.length} won, not started</small></div></div>
+    <div class="bst"><div><b>${open2.length}</b><small>to price</small></div><div><b class="${wk ? "hotn" : ""}">${wk}</b><small>due this week</small></div><div><b>${ws.pct == null ? "\u2013" : ws.pct + "%"}</b><small>won, 12 mo${ws.n ? ` (${ws.w} of ${ws.n})` : ""}</small></div></div></div>`;
+    $("#app").innerHTML = `${sHead("Search bids, GCs, cities")}<main class="w sales">${s ? "" : sum}
+    ${ptabs("bids", [nu.length && ["new", "New", `<p class="hint nih">From your bid invite emails. Bid it or pass.</p>${nu.map(inviteCard).join("")}`, nu.length], ["bid", "To price", list(open2, "Nothing to price."), open2.length], ["sent", "Sent", list(sent, "No bids waiting on an answer."), sent.length], ["won", "Won", list(won, "No wins yet.")], ["lost", "Lost", list(lost, "Nothing lost or passed.")]])}</main>`;
+  }
+  function bidPage(id) {
+    let b = bidBy(id);
+    if (!b) return closeSheet();
+    SAV.bid = id;
+    let s = bStat(b), left = chkLeft(b), w = wonTo(b), back = SAV.from === "co" || SAV.from === "p", kv = [
+      ["Bid due", b.due ? `${longD(b.due)}${b.dueTime ? " \xB7 " + esc(b.dueTime) : ""}` : ""],
+      ["Walk-through", b.walk ? longD(b.walk) + (b.walkNote ? " \xB7 " + esc(b.walkNote) : "") : ""],
+      ["Address", b.address ? `<a href="https://maps.google.com/?q=${encodeURIComponent(b.address)}" target="_blank" rel="noopener">${esc(b.address)}</a>` : ""],
+      ["Type", esc(b.type || "")],
+      ["Wage", b.pw ? "Prevailing wage" : ""],
+      ["Plans", b.plans ? `<a href="${esc(b.plans)}" target="_blank" rel="noopener">Open plans</a>` : ""],
+      ["Invite", b.gotBy && b.gotBy !== S.me ? `In ${esc(b.gotBy.split(" ")[0])}'s email \xB7 ${shortD(b.got)}` : b.mail ? `<a href="${esc(b.mail)}" target="_blank" rel="noopener">Open the email</a> \xB7 ${shortD(b.got)}` : ""]
+    ].filter((x) => x[1]), band = "";
+    if (s === "new") band = `<div class="bsb"><span><b>New invite</b><small>Came in by email ${agoTxt(b.got)}</small></span><span class="bsbb"><button class="fbt" data-sx="pass" data-id="${id}">Pass</button><button class="fbt ok" data-sx="${sameProject(b) ? "merge" : "bidit"}" data-id="${id}">${CHECK_I}${sameProject(b) ? "Add to bid" : "Bid it"}</button></span></div>`;
+    else if (s === "bid") band = `<div class="bsb"><span><b>To price</b><small>Due ${dueTxt(b.due, b.dueTime)}</small></span><span class="bsbb"><button class="fbt ok${left.length ? " dim" : ""}" data-sx="sendall">Mark sent</button></span></div>`;
+    else if (s === "sent") band = `<div class="bsb"><span><b>Sent ${shortD(sentOn(b))}</b><small>${dDiff(sentOn(b), today()) >= 7 ? `${dDiff(sentOn(b), today())} days, no answer` : "Waiting on the GC"}</small></span><span class="bsbb"><button class="fbt" data-sx="lostall">We lost it</button></span></div>`;
+    else if (s === "won") band = `<div class="bsb won"><span><b>Won with ${esc(coBy(w.co)?.name || "")}</b><small>${shortD(b.decided)}</small></span></div>${b.job && jobById(b.job) ? `<button class="btn bjob" data-sx="openjob" data-id="${esc(b.job)}">${BRIEF}Open job ${esc(b.job)}</button>` : `<div class="card bmk"><b>Make it a job?</b><p>Adds ${esc(b.name)} to Jobs with ${esc(coBy(w.co)?.name || "the GC")}, the address, wage and site contact filled in. It shows under Coming up until you schedule it.</p><button class="btn go" data-sx="mkjob">${BRIEF}Make it a job</button></div>`}`;
+    else {
+      let why = s === "pass" ? PASS_WHY : LOST_WHY;
+      band = `<div class="bsb lost"><span><b>${s === "pass" ? "Passed" : "Lost"}</b><small>${shortD(b.decided)}</small></span><span class="bsbb"><button class="fbt" data-sx="reopen">Reopen</button></span></div>
+      <div class="card blost"><div class="kick">${s === "pass" ? "Why we passed" : "Why we lost it"}</div><div class="chips">${why.map((x) => `<button class="chip${b.lostWhy === x ? " on" : ""}" data-sx="lwhy" data-v="${esc(x)}">${esc(x)}</button>`).join("")}</div>${b.lowBid ? `<p class="sub">Low bid was ${money0(b.lowBid)}${b.amount ? ` (${Math.round((b.amount - b.lowBid) / b.lowBid * 100)}% under ours)` : ""}</p>` : ""}</div>`;
+    }
+    let gcRow = (t, i) => {
+      let c = coBy(t.co), p = pBy(t.contact), st = t.st;
+      return `<div class="gcr"><button class="plm" data-sx="co" data-id="${t.co}"><span class="coi" style="--cc:${avColor(c?.name || "")}">${esc(inits(c?.name))}</span><span><b>${esc(c?.name || "GC")}</b><small>${esc([p?.name, st === "sent" && t.sent ? "sent " + shortD(t.sent) : st === "bid" ? "not sent" : ""].filter(Boolean).join(" \xB7 "))}</small></span></button>
+      ${st === "won" ? '<span class="pill on">Won</span>' : st === "lost" ? '<span class="pill">Lost</span>' : s === "sent" ? `<button class="pbtn" data-sx="gcwon" data-i="${i}">Won</button>` : s === "bid" || s === "new" ? `${b.to.length > 1 ? `<button class="icb3" data-sx="gcdel" data-i="${i}" aria-label="Take ${esc(c?.name || "GC")} off">${X_I}</button>` : ""}` : ""}</div>`;
+    }, alts = (b.alts || []).map((a, i) => `<div class="altr"><button class="altn" data-sx="altedit" data-i="${i}"><span>${esc(a.name)}</span><b>+${money0(a.amount)}</b></button>${s === "won" ? `<button class="chip${a.ok ? " on" : ""}" data-sx="altok" data-i="${i}">${a.ok ? "Accepted" : "Not taken"}</button>` : ""}</div>`).join(""), chk = s === "new" || s === "bid" ? `<div class="sech"><div class="sec">Before it goes out</div>${left.length ? `<span class="secn">${left.length} left</span>` : ""}</div><div class="card chkc">
+    ${chkItems(b).map(([k, l]) => `<button class="chkr" data-sx="chk" data-v="${k}" aria-pressed="${!!(b.chk || {})[k]}"><i>${CHECK_I}</i><span>${l}</span></button>${k === "addenda" ? `<div class="addn"><span>Addenda received</span><button class="icb3" data-sx="addm" aria-label="One less">\u2212</button><b>${b.addenda || 0}</b><button class="icb3" data-sx="addp" aria-label="One more">+</button></div>` : ""}`).join("")}</div>` : "";
+    showSheet(`<div class="ov" data-act="sclose"><div class="sheet pg ed bidp" role="dialog" aria-modal="true" aria-labelledby="bpH">
+    <div class="sh"><h2 id="bpH">${back ? `<button class="shb" data-sx="back" aria-label="Back">${L}</button>` : ""}${esc(b.name)}</h2><button class="done" data-sx="${back ? "back" : "close"}">Done</button></div>
+    <p class="sub">${esc([city(b.address), b.type].filter(Boolean).join(" \xB7 "))}${b.pw ? '<span class="pill pwp">PW</span>' : ""}</p>
+    ${band}
+    <div class="card bprice"><div class="bph"><span><b>${b.amount ? money(b.amount) : "Not priced"}</b><small>${b.amount ? "base bid" : "type the price before it goes out"}</small></span>${s === "won" && (b.alts || []).some((a) => a.ok) ? `<span class="bpt"><b>${money0(bidValue(b))}</b><small>with alternates</small></span>` : ""}</div>
+      ${alts}<button class="lnk" data-sx="altadd">${PLUS}Add an alternate</button></div>
+    <div class="sech"><div class="sec">Bidding to</div><button class="addl" data-sx="gcadd">Add a GC</button></div><div class="card pcard">${b.to.map(gcRow).join("") || '<div class="empty">No GC yet.</div>'}</div>
+    ${chk}
+    <div class="card"><dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></div>
+    ${b.scope ? `<div class="sec">Scope</div><div class="card"><p class="snote">${esc(b.scope)}</p></div>` : ""}
+    ${b.notes ? `<div class="sec">Notes</div><div class="card"><p class="snote">${esc(b.notes)}</p></div>` : ""}
+    <div class="btns"><button class="btn go" data-sx="prop">${DOC_I}Proposal</button><button class="btn" data-sx="bedit">${PENCIL}Edit bid</button></div>
+  </div></div>`);
+  }
+  function makeJob(b) {
+    let jobs = S.data.jobs, pre = (String(jobs[0]?.id || "P-").match(/^[A-Za-z]+-?/) || ["P-"])[0], n = Math.max(0, ...[...jobs, ...S.data.doneJobs || []].map((j) => +(String(j.id).match(/(\d+)$/) || [0, 0])[1])) + 1, id = pre + String(n).padStart(pre === "P-" ? 2 : 3, "0"), w = wonTo(b), p = pBy(w?.contact), used = jobs.map((j) => j.color);
+    return jobs.push({
+      id,
+      name: b.name,
+      gc: coBy(w?.co)?.name || "",
+      address: b.address || "",
+      type: b.type || "",
+      status: "Not Started",
+      start: "",
+      pw: b.pw ? { rate: b.pwRate || 55.64 } : null,
+      scope: [],
+      subs: [],
+      crewNotes: "",
+      site: p ? { contact: `${p.name} (${p.role || "GC"})`, phone: p.phone || "" } : {},
+      color: PALETTE.find((c) => !used.includes(c)) || PALETTE[0],
+      fromBid: b.id
+    }), b.job = id, id;
+  }
+  async function makeJobLive(b) {
+    if (S.mkBusy) return;
+    S.mkBusy = !0, buzz(), toast("Adding the job\u2026");
+    let w = wonTo(b), p = pBy(w?.contact), id = nextJobId(), item = {
+      id,
+      name: b.name,
+      gc: coBy(w?.co)?.name || "",
+      address: b.address || "",
+      type: b.type || "",
+      status: "Not Started",
+      start: "",
+      rate: "",
+      crewNotes: "",
+      contact: p ? p.name + (p.role ? ` (${p.role})` : "") : "",
+      phone: p?.phone || "",
+      email: p?.email || "",
+      access: ""
+    };
+    try {
+      let r = await postT({ u: S.key, action: "job", op: "add", item }, 2e4);
+      if (!r.ok) return toast(r.error || "Could not add the job. Try again.");
+      b.job = id, sSave("bid", b), await load(), $("#sheet .bidp") && bidBy(b.id) && bidPage(b.id), toast(`${id} added to Jobs under Coming up.${b.pw ? " Set its prevailing wage rate on the job." : ""}`, { label: "Open", fn: () => openFromSales(id) });
+    } catch {
+      toast("No signal. The job wasn't added. Try again when you have service.");
+    } finally {
+      S.mkBusy = !1;
+    }
+  }
+  function propPage(id) {
+    let b = bidBy(id), cfg = S.data.propCfg, to = b.to.find((t) => t.co === SAV.propTo) || wonTo(b) || b.to[0], c = coBy(to?.co), p = pBy(to?.contact);
+    SAV.propTo = to?.co;
+    let lines = (b.alts || []).map((a, i) => `<tr><td>Alternate ${i + 1}: ${esc(a.name)}</td><td>add ${money(a.amount)}</td></tr>`).join("");
+    showSheet(`<div class="ov" data-act="sclose"><div class="sheet pg ed propp" role="dialog" aria-modal="true" aria-labelledby="prH">
+    <div class="sh"><h2 id="prH"><button class="shb" data-sx="propback" aria-label="Back">${L}</button>Proposal</h2><button class="done" data-sx="propback">Done</button></div>
+    ${b.to.length > 1 ? `<div class="chips prto">${b.to.map((t) => `<button class="chip${t.co === to.co ? " on" : ""}" data-sx="propto" data-v="${t.co}">To ${esc(coBy(t.co)?.name || "")}</button>`).join("")}</div>` : ""}
+    <article class="prop">
+      <header class="prh"><div class="logo">MP<i>NW</i></div><span><b>MP Northwest Construction LLC</b><small>Painting and coatings \xB7 Battle Ground, WA</small></span></header>
+      <h3>Proposal</h3>
+      <dl class="prk"><dt>To</dt><dd>${esc(c?.name || "")}${p ? `<br>Attn: ${esc(p.name)}` : ""}</dd><dt>Date</dt><dd>${fmtDay(today(), { month: "long", day: "numeric", year: "numeric" })}</dd>
+        <dt>Project</dt><dd>${esc(b.name)}${b.address ? "<br>" + esc(b.address) : ""}</dd>${b.addenda ? `<dt>Addenda</dt><dd>Includes addenda 1 through ${b.addenda}</dd>` : ""}</dl>
+      <h4>Scope of work</h4><p>${esc(b.scope || "Painting per plans and specifications, section 09 91 00.")}</p>
+      <table class="prt"><tr><td><b>Base bid</b></td><td><b>${b.amount ? money(b.amount) : "\u2013"}</b></td></tr>${lines}</table>
+      <h4>Includes</h4><ul>${(cfg.incl || []).concat(b.pw ? ["Prevailing wages and filing fees"] : []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+      <h4>Excludes</h4><ul>${(cfg.excl || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
+      <p class="prterms">${esc(cfg.terms || "")}</p>
+      <p class="prsig">${esc(S.me)}<br><small>MP Northwest Construction LLC</small></p>
+    </article>
+    <div class="btns"><button class="btn go" data-sx="propprint">${DOC_I}Save as PDF</button><button class="btn" data-sx="stdedit">${PENCIL}Standard lines</button></div>
+  </div></div>`);
+  }
+  function personLine(p, opts = {}) {
+    let co = coBy(p.co), tel = String(p.phone || "").replace(/\D/g, "");
+    return `<div class="pl"><button class="plm" data-sx="person" data-id="${p.id}"><span class="av" style="background:${avColor(p.name)}">${esc(inits(p.name))}</span><span><b>${esc(p.name)}</b><small>${esc([p.role, opts.noCo ? "" : co?.name].filter(Boolean).join(" \xB7 "))}</small></span></button>
+    <span class="pla">${tel ? `<a class="icb2" href="tel:${tel}" aria-label="Call ${esc(p.name)}">${CALL_I}</a><a class="icb2" href="sms:${tel}" aria-label="Text ${esc(p.name)}">${TEXT_I}</a>` : ""}${p.email && !opts.noMail ? `<a class="icb2" href="mailto:${esc(p.email)}" aria-label="Email ${esc(p.name)}">${MAIL_I}</a>` : ""}</span></div>`;
+  }
+  function coStats(c) {
+    let bids = S.data.bids.filter((b) => b.to.some((t) => t.co === c.id) && b.stage !== "new"), jobs = [...S.data.jobs || [], ...S.data.doneJobs || []].filter((j) => j.gc === c.name);
+    return { bids, ws: winCo(c.id), jobs, open: bids.filter((b) => ["bid", "sent"].includes(bStat(b))) };
+  }
+  var coiWarn = (c) => {
+    let t = c.terms || {};
+    if (!t.coi) return "none";
+    let n = dDiff(today(), t.coi);
+    return n < 0 ? "expired" : n <= 30 ? "soon" : "";
+  };
+  function pplScreen() {
+    let s = S.q.trim().toLowerCase(), cos = (S.data.cos || []).filter((c) => sq(s, c.name, c.kind)).sort((a, b) => a.name.localeCompare(b.name)), ppl = (S.data.people || []).filter((p) => sq(s, p.name, p.role, coBy(p.co)?.name, p.phone)).sort((a, b) => a.name.localeCompare(b.name)), coRow = (c) => {
+      let st = coStats(c), t = c.terms || {};
+      return `<button class="jl cor" data-sx="co" data-id="${c.id}"><span class="coi" style="--cc:${avColor(c.name)}">${esc(inits(c.name))}</span><span class="cot"><b>${esc(c.name)}</b>
+    <small>${esc([c.kind, st.jobs.length ? st.jobs.length + " job" + (st.jobs.length === 1 ? "" : "s") : "", st.bids.length ? st.bids.length + " bid" + (st.bids.length === 1 ? "" : "s") : "", t.days ? `pays in ~${t.days} days` : ""].filter(Boolean).join(" \xB7 "))}</small></span>${st.ws.pct != null ? `<span class="cow"><b>${st.ws.pct}%</b><small>won</small></span>` : ""}</button>`;
+    };
+    $("#app").innerHTML = `${sHead("Search GCs, people, phone")}<main class="w sales">
+    ${ptabs("ct", [["co", "GCs", cos.length ? cos.map(coRow).join("") : '<p class="empty sempty">No GCs match.</p>', cos.length], ["p", "People", ppl.length ? `<div class="card pcard">${ppl.map((p) => personLine(p, { noMail: !0 })).join("")}</div>` : '<p class="empty sempty">No one matches.</p>', ppl.length]])}</main>`;
+  }
+  function coPage(id) {
+    let c = coBy(id);
+    if (!c) return closeSheet();
+    SAV.co = id, SAV.from = "co";
+    let st = coStats(c), ppl = (S.data.people || []).filter((p) => p.co === id), t = c.terms || {}, cw = coiWarn(c), tile = (b, s) => `<div class="vt"><b>${b}</b><small>${s}</small></div>`, terms = [
+      ["Pay terms", esc(t.pay || "")],
+      ["Retainage", t.ret != null && t.ret !== "" ? esc(t.ret) + "%" : ""],
+      ["Pays in", t.days ? `about ${t.days} days <small class="qbs">avg of ${t.daysN || "recent"} invoices in QuickBooks</small>` : ""],
+      ["Insurance cert", t.coi ? `<span class="${cw === "expired" ? "bad" : cw === "soon" ? "warn" : ""}">${cw === "expired" ? "Expired " : "On file, expires "}${shortD(t.coi)}</span>` : '<span class="warn">Not on file</span>'],
+      ["Master agreement", t.msa ? "Signed " + shortD(t.msa) : "Not on file"]
+    ].filter((x) => x[1]);
+    showSheet(`<div class="ov" data-act="sclose"><div class="sheet pg ed cop" role="dialog" aria-modal="true" aria-labelledby="cpH">
+    <div class="sh"><h2 id="cpH">${esc(c.name)}</h2><button class="done" data-sx="close">Done</button></div>
+    <p class="sub">${esc([c.kind, c.city].filter(Boolean).join(" \xB7 "))}</p>
+    <div class="vtiles">${tile(st.ws.pct == null ? "\u2013" : st.ws.pct + "%", st.ws.n ? `won (${st.ws.w} of ${st.ws.n})` : "no decided bids")}${tile(st.open.length, "open bids")}${tile(st.jobs.length, "jobs with us")}</div>
+    <div class="sech"><div class="sec">Terms</div><button class="addl" data-sx="cedit">Edit</button></div><div class="card"><dl class="kv cterms">${terms.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></div>
+    <div class="sech"><div class="sec">People</div><button class="addl" data-sx="padd" data-co="${id}">Add</button></div><div class="card pcard">${ppl.length ? ppl.map((p) => personLine(p, { noCo: !0 })).join("") : '<div class="empty">No one yet.</div>'}</div>
+    ${st.bids.length ? `<div class="sec">Bids</div>${st.bids.sort((a, b) => (b.decided || sentOn(b) || b.due || "").localeCompare(a.decided || sentOn(a) || a.due || "")).map(bidRow).join("")}` : ""}
+    ${st.jobs.length ? `<div class="sec">Jobs</div><div class="card">${st.jobs.map((j) => `<button class="lr" data-sx="openjob" data-id="${esc(j.id)}"><span class="ln"><i class="sw big" style="background:${jobColor(j.id)}"></i><span><b class="lnn">${esc(j.name)}</b><small>${esc([j.id, j.status, city(j.address)].filter(Boolean).join(" \xB7 "))}</small></span></span>${R}</button>`).join("")}</div>` : ""}
+    ${c.notes ? `<div class="sec">Notes</div><div class="card"><p class="snote">${esc(c.notes)}</p></div>` : ""}
+    <div class="btns one"><button class="btn go" data-sx="badd" data-co="${id}">${PLUS}New bid</button></div>
+  </div></div>`);
+  }
+  function personPage(id) {
+    let p = pBy(id);
+    if (!p) return closeSheet();
+    SAV.p = id;
+    let co = coBy(p.co), tel = String(p.phone || "").replace(/\D/g, ""), bids = S.data.bids.filter((b) => b.to.some((t) => t.contact === id) && b.stage !== "new"), jobs = (S.data.jobs || []).filter((j) => String(j.site?.contact || "").startsWith(p.name)), back = SAV.from === "co";
+    showSheet(`<div class="ov" data-act="sclose"><div class="sheet pg ed perp" role="dialog" aria-modal="true" aria-labelledby="ppH">
+    <div class="sh"><h2 id="ppH">${back ? `<button class="shb" data-sx="back" aria-label="Back">${L}</button>` : ""}${esc(p.name)}</h2><button class="done" data-sx="${back ? "back" : "close"}">Done</button></div>
+    <p class="sub">${esc(p.role || "")}${co ? ` at <button class="lnk ilnk" data-sx="co" data-id="${co.id}">${esc(co.name)}</button>` : ""}</p>
+    <div class="pact">${tel ? `<a class="btn go" href="tel:${tel}">${CALL_I}Call</a><a class="btn" href="sms:${tel}">${TEXT_I}Text</a>` : ""}${p.email ? `<a class="btn" href="mailto:${esc(p.email)}">${MAIL_I}Email</a>` : ""}</div>
+    <div class="card"><dl class="kv">${[["Phone", p.phone ? linkify(p.phone) : ""], ["Email", p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : ""]].filter((x) => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl></div>
+    ${bids.length ? `<div class="sec">Bids</div>${bids.map(bidRow).join("")}` : ""}
+    ${jobs.length ? `<div class="sec">Site contact on</div><div class="card">${jobs.map((j) => `<button class="lr" data-sx="openjob" data-id="${esc(j.id)}"><span class="ln"><i class="sw big" style="background:${jobColor(j.id)}"></i><span><b class="lnn">${esc(j.name)}</b><small>${esc([j.id, j.status].join(" \xB7 "))}</small></span></span>${R}</button>`).join("")}</div>` : ""}
+    ${p.notes ? `<div class="sec">Notes</div><div class="card"><p class="snote">${esc(p.notes)}</p></div>` : ""}
+    <div class="btns one"><button class="btn" data-sx="pedit">${PENCIL}Edit</button></div>
+  </div></div>`);
+  }
+  var SQ = [];
+  function sSave(kind, item, op = "put") {
+    store.set("data", S.data), !(DEMO || !item) && (SQ.some((q) => q.kind === kind && q.op === op && q.item.id === item.id) || SQ.push({ kind, op, item }), sPump());
+  }
+  async function sPump() {
+    if (!S.sBusy) {
+      S.sBusy = !0;
+      try {
+        for (; SQ.length; ) {
+          let q = SQ[0];
+          try {
+            let r = await postT({ u: S.key, action: "sales", kind: q.kind, op: q.op, item: q.item }, 2e4);
+            r.ok || toast(r.error || "That change didn't save. Try again.");
+          } catch {
+            SQ.length = 0, toast("No signal, so your last Sales change didn't save. Pull down to refresh and try again when you have service.");
+            break;
+          }
+          SQ.shift();
+        }
+      } finally {
+        S.sBusy = !1;
+      }
+    }
+  }
+  function sForm(kind, v) {
+    SAV.form = { kind, v, err: "" }, drawSForm();
+  }
+  function drawSForm() {
+    let f = SAV.form, v = f.v, opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? " selected" : ""}>${esc(l)}</option>`, inp = (k, l, attrs = "") => `<label class="fl">${l}<input data-sf="${k}" value="${esc(v[k] ?? "")}" autocomplete="off" ${attrs}></label>`, yn = (k, l) => `<label class="fl">${l}<select data-sf="${k}">${opt("", "No", !v[k])}${opt("1", "Yes", !!v[k])}</select></label>`, cos = (S.data.cos || []).slice().sort((a, b) => a.name.localeCompare(b.name)), coDl = `<datalist id="dl-co">${cos.map((c) => `<option value="${esc(c.name)}">`).join("")}</datalist>`, pplOf = (name) => (S.data.people || []).filter((p) => !name || coBy(p.co)?.name === name).sort((a, b) => a.name.localeCompare(b.name)), gcPick = () => `<label class="fl">GC<input data-sf="coName" list="dl-co" value="${esc(v.coName || "")}" autocomplete="off" placeholder="Pick or type a new one">${coDl}</label>
+      <label class="fl">Contact<select data-sf="contact">${opt("", "No one yet", !v.contact)}${pplOf(v.coName).map((p) => opt(p.id, `${p.name}${p.role ? " \xB7 " + p.role : ""}`, p.id === v.contact)).join("")}</select></label>`, body = "", title = "", del = !1;
+    f.kind === "bid" ? (title = v.id ? "Edit bid" : "New bid", body = `${inp("name", "Project")}${v.id ? "" : gcPick()}${inp("address", "Address")}
+      <div class="f2"><label class="fl">Bid due<input type="date" data-sf="due" value="${esc(v.due || "")}"></label>${inp("dueTime", "Time", 'placeholder="2 PM"')}</div>
+      <div class="f2"><label class="fl">Walk-through<input type="date" data-sf="walk" value="${esc(v.walk || "")}"></label><label class="fl">Base bid<span class="amt"><i>$</i><input data-sf="amount" inputmode="decimal" placeholder="0" value="${esc(v.amount || "")}" autocomplete="off"></span></label></div>
+      <div class="f2"><label class="fl">Type<input data-sf="type" list="dl-ty" value="${esc(v.type || "")}" autocomplete="off"><datalist id="dl-ty">${["Commercial", "Interior", "Exterior", "Interior + Exterior", "Industrial", "Repaint"].map((t) => `<option value="${t}">`).join("")}</datalist></label>${yn("pw", "Prevailing wage")}</div>
+      <div class="f2">${yn("needBond", "Bid bond needed")}${yn("needCoi", "Insurance cert needed")}</div>
+      ${inp("plans", "Plans link", 'placeholder="Paste the link from the invite"')}
+      <label class="fl">Scope (goes on the proposal)<textarea data-sf="scope" rows="3" placeholder="Interior painting per spec 09 91 00\u2026">${esc(v.scope || "")}</textarea></label>
+      <label class="fl">Notes<textarea data-sf="notes" rows="2" placeholder="Who else is bidding, questions for the GC\u2026">${esc(v.notes || "")}</textarea></label>`) : f.kind === "gcadd" ? (title = "Add a GC", body = `<p class="sub fsub">Same project, same price. Each GC gets its own proposal and its own answer.</p>${gcPick()}`) : f.kind === "alt" ? (title = v.i != null ? "Alternate" : "Add an alternate", del = v.i != null, body = `${inp("name", "What it covers", 'placeholder="Exterior doors and frames"')}<label class="fl">Add to the base bid<span class="amt"><i>$</i><input data-sf="amount" inputmode="decimal" placeholder="0" value="${esc(v.amount || "")}" autocomplete="off"></span></label>`) : f.kind === "std" ? (title = "Standard lines", body = `<p class="sub fsub">These go on every proposal. One per line.</p><label class="fl">Includes<textarea data-sf="incl" rows="4">${esc(v.incl || "")}</textarea></label>
+      <label class="fl">Excludes<textarea data-sf="excl" rows="7">${esc(v.excl || "")}</textarea></label><label class="fl">Terms<textarea data-sf="terms" rows="2">${esc(v.terms || "")}</textarea></label>`) : f.kind === "person" ? (title = v.id ? "Edit contact" : "New contact", body = `${inp("name", "Name")}<div class="f2">${inp("role", "Role", 'list="dl-role"')}<datalist id="dl-role">${["Project manager", "Superintendent", "Estimator", "Owner", "Property manager", "Homeowner"].map((t) => `<option value="${t}">`).join("")}</datalist>
+      <label class="fl">GC<input data-sf="coName" list="dl-co" value="${esc(v.coName || "")}" autocomplete="off">${coDl}</label></div>
+      <div class="f2">${inp("phone", "Phone", 'type="tel"')}${inp("email", "Email", 'type="email"')}</div>
+      <label class="fl">Notes<textarea data-sf="notes" rows="2" placeholder="Optional">${esc(v.notes || "")}</textarea></label>`) : (title = "Edit GC", body = `${inp("name", "Name")}<div class="f2">${inp("kind", "Kind", 'list="dl-kind"')}<datalist id="dl-kind">${["GC", "Property manager", "Owner", "Homeowner"].map((t) => `<option value="${t}">`).join("")}</datalist>${inp("city", "City")}</div>
+      <div class="f2">${inp("pay", "Pay terms", 'placeholder="Net 30"')}<label class="fl">Retainage<span class="amt"><input data-sf="ret" inputmode="decimal" placeholder="5" value="${esc(v.ret ?? "")}" autocomplete="off"><i class="sfx">%</i></span></label></div>
+      <div class="f2"><label class="fl">Insurance cert expires<input type="date" data-sf="coi" value="${esc(v.coi || "")}"></label><label class="fl">Master agreement signed<input type="date" data-sf="msa" value="${esc(v.msa || "")}"></label></div>
+      <p class="hint">Days to pay fills in from QuickBooks.</p>
+      <label class="fl">Notes<textarea data-sf="notes" rows="3">${esc(v.notes || "")}</textarea></label>`), showSheet(`<div class="ov" data-sx="fclose2"><div class="sheet ed" role="dialog" aria-modal="true" aria-labelledby="sfH">
+    <div class="sh"><h2 id="sfH">${title}</h2><button class="done" data-sx="fclose2">Cancel</button></div>${body}
+    ${f.err ? `<p class="ferr" role="alert">${esc(f.err)}</p>` : ""}<div class="btns${del ? "" : " one"}"><button class="btn go" data-sx="fsave2">Save</button>${del ? '<button class="btn del" data-sx="altdel">Delete</button>' : ""}</div></div></div>`);
+  }
+  var coFind = (name) => {
+    let n = String(name || "").trim();
+    if (!n) return "";
+    let c = (S.data.cos || []).find((x) => x.name.toLowerCase() === n.toLowerCase());
+    return c || (c = { id: "c" + Date.now().toString(36), name: n, kind: "GC", terms: {} }, S.data.cos.push(c), sSave("co", c)), c.id;
+  }, amt = (x) => +String(x || "").replace(/[$,\s]/g, "") || 0;
+  function sFormSave() {
+    let f = SAV.form, v = f.v, need = { bid: ["name", "Type the project name."], person: ["name", "Type their name."], co: ["name", "Type the GC name."], gcadd: ["coName", "Pick the GC."], alt: ["name", "Say what the alternate covers."] }[f.kind];
+    if (need && !String(v[need[0]] || "").trim())
+      return f.err = need[1], drawSForm();
+    if (f.kind === "alt" && !amt(v.amount))
+      return f.err = "Type the price for the alternate.", drawSForm();
+    let nid = () => Date.now().toString(36), b = bidBy(SAV.bid);
+    if (f.kind === "bid") {
+      let o = v.id ? bidBy(v.id) : { id: "b" + nid(), to: v.coName ? [{ co: coFind(v.coName), contact: v.contact || "", st: "bid" }] : [], chk: {}, alts: [], addenda: 0 };
+      return Object.assign(o, { name: v.name.trim(), address: v.address || "", due: v.due || "", dueTime: v.dueTime || "", walk: v.walk || "", amount: amt(v.amount), type: v.type || "", pw: !!v.pw, needBond: !!v.needBond, needCoi: !!v.needCoi, plans: v.plans || "", scope: v.scope || "", notes: v.notes || "" }), v.id || S.data.bids.push(o), sSave("bid", o), SAV.form = null, toast(v.id ? "Bid saved." : "Bid added to To price."), render(), SAV.from = null, bidPage(o.id);
+    }
+    if (f.kind === "gcadd") {
+      let co = coFind(v.coName);
+      return b.to.some((t) => t.co === co) ? (f.err = "That GC is already on this bid.", drawSForm()) : (b.to.push({ co, contact: v.contact || "", st: bStat(b) === "sent" ? "sent" : "bid", sent: bStat(b) === "sent" ? today() : "" }), sSave("bid", b), SAV.form = null, render(), bidPage(b.id));
+    }
+    if (f.kind === "alt") {
+      b.alts = b.alts || [];
+      let a = { name: v.name.trim(), amount: amt(v.amount), ok: v.ok || !1 };
+      return v.i != null ? b.alts[v.i] = a : b.alts.push(a), sSave("bid", b), SAV.form = null, render(), bidPage(b.id);
+    }
+    if (f.kind === "std") {
+      let ln = (t) => String(t || "").split(`
+`).map((x) => x.trim()).filter(Boolean);
+      return Object.assign(S.data.propCfg, { incl: ln(v.incl), excl: ln(v.excl), terms: (v.terms || "").trim() }), sSave("cfg", { id: "cfg", ...S.data.propCfg }), SAV.form = null, toast("Saved for every proposal."), propPage(SAV.bid);
+    }
+    if (f.kind === "person") {
+      let o = v.id ? pBy(v.id) : { id: "p" + nid() };
+      return Object.assign(o, { name: v.name.trim(), role: v.role || "", co: coFind(v.coName), phone: v.phone || "", email: v.email || "", notes: v.notes || "" }), v.id || S.data.people.push(o), sSave("person", o), SAV.form = null, toast("Contact saved."), render(), personPage(o.id);
+    }
+    let c = coBy(v.id);
+    return Object.assign(c, { name: v.name.trim(), kind: v.kind || "", city: v.city || "", notes: v.notes || "", terms: { ...c.terms || {}, pay: v.pay || "", ret: v.ret === "" ? "" : amt(v.ret), coi: v.coi || "", msa: v.msa || "" } }), sSave("co", c), SAV.form = null, render(), coPage(v.id);
+  }
+  function salesAdd(k) {
+    return SAV.from = null, SAV.back = null, k === "bid" ? sForm("bid", { due: addDays(today(), 7) }) : sForm("person", {});
+  }
+  var SALES_ADD = [["bid", BID_I, "Bid", "A bid invite or ITB to price"], ["person", PPL_I, "GC contact", "A PM, super, estimator or customer"]];
+  document.addEventListener("click", (e) => {
+    let sd2 = e.target.closest("[data-side]");
+    if (sd2) return setSide(sd2.dataset.side);
+    let el = e.target.closest("[data-sx]");
+    if (!el) return;
+    let d = el.dataset, x = d.sx;
+    if (el.classList.contains("ov") && e.target !== el) return;
+    let b = bidBy(SAV.bid), redraw = () => {
+      sSave("bid", b), render(), bidPage(b.id);
+    };
+    if (x === "bid")
+      return buzz(), $("#sheet .cop, #sheet .perp") ? SAV.from = $("#sheet .cop") ? "co" : "p" : SAV.from = null, bidPage(d.id);
+    if (x === "co")
+      return buzz(), coPage(d.id);
+    if (x === "person")
+      return buzz(), $("#sheet .cop") || (SAV.from = null), personPage(d.id);
+    if (x === "close")
+      return SAV.from = null, closeSheet();
+    if (x === "back")
+      return SAV.from === "p" && SAV.p && $("#sheet .bidp") ? (SAV.from = SAV.co ? "co" : null, personPage(SAV.p)) : SAV.co ? coPage(SAV.co) : closeSheet();
+    if (x === "bidit" || x === "pass" || x === "merge") {
+      let nb = bidBy(d.id);
+      if (buzz(), x === "bidit")
+        nb.stage = null, sSave("bid", nb), toast("Moved to To price.");
+      else if (x === "pass")
+        nb.stage = "pass", nb.decided = today(), sSave("bid", nb), toast("Passed.", { label: "Undo", fn: () => {
+          nb.stage = "new", sSave("bid", nb), render();
+        } });
+      else {
+        let into = sameProject(nb);
+        return nb.to.forEach((t) => {
+          into.to.some((o) => o.co === t.co) || into.to.push({ ...t, st: bStat(into) === "sent" ? "bid" : t.st });
+        }), S.data.bids.splice(S.data.bids.indexOf(nb), 1), sSave("bid", into), sSave("bid", { id: nb.id }, "del"), toast(`Added to ${into.name}.`), render(), $("#sheet .bidp") ? bidPage(into.id) : void 0;
+      }
+      return render(), $("#sheet .bidp") ? x === "pass" ? closeSheet() : bidPage(nb.id) : void 0;
+    }
+    if (x === "sendall") {
+      let left = chkLeft(b);
+      if (left.length) {
+        toast(`Finish the checklist first: ${left.map((l) => l[1].replace(/ \(\d+\)$/, "")).join(", ")}.`);
+        let c = $("#sheet .chkc");
+        c && (c.scrollIntoView({ block: "center", behavior: "smooth" }), glow(c, 250));
+        return;
+      }
+      return b.amount ? (buzz(), b.to.forEach((t) => {
+        t.st === "bid" && (t.st = "sent", t.sent = today());
+      }), toast("Marked sent. It turns amber after a week with no answer."), redraw()) : toast("Type the base bid first (Edit bid).");
+    }
+    if (x === "chk")
+      return b.chk = b.chk || {}, b.chk[d.v] = !b.chk[d.v], buzz(), redraw();
+    if (x === "addp" || x === "addm")
+      return b.addenda = Math.max(0, (b.addenda || 0) + (x === "addp" ? 1 : -1)), x === "addp" && b.chk && (b.chk.addenda = !1), redraw();
+    if (x === "gcwon") {
+      let t = b.to[+d.i];
+      return buzz(), b.to.forEach((o) => {
+        o.st = o === t ? "won" : "lost";
+      }), b.decided = today(), toast(`Won with ${coBy(t.co)?.name}. Mark which alternates they took.`), redraw();
+    }
+    if (x === "gcdel")
+      return b.to.splice(+d.i, 1), redraw();
+    if (x === "lostall")
+      return buzz(), b.to.forEach((o) => {
+        o.st = "lost";
+      }), b.decided = today(), redraw();
+    if (x === "reopen")
+      return b.stage = null, b.lostWhy = "", b.to.forEach((o) => {
+        o.st = o.sent ? "sent" : "bid";
+      }), b.decided = "", redraw();
+    if (x === "lwhy")
+      return b.lostWhy = b.lostWhy === d.v ? "" : d.v, redraw();
+    if (x === "altok") {
+      let a = b.alts[+d.i];
+      return a.ok = !a.ok, redraw();
+    }
+    if (x === "altadd") return sForm("alt", {});
+    if (x === "altedit") {
+      let a = b.alts[+d.i];
+      return sForm("alt", { i: +d.i, name: a.name, amount: String(a.amount), ok: a.ok });
+    }
+    if (x === "altdel")
+      return b.alts.splice(SAV.form.v.i, 1), SAV.form = null, redraw();
+    if (x === "gcadd") return sForm("gcadd", {});
+    if (x === "mkjob") {
+      if (!DEMO) return makeJobLive(b);
+      let id = makeJob(b);
+      return buzz(), redraw(), toast(`${id} added to Jobs under Coming up.`, { label: "Open", fn: () => openFromSales(id) });
+    }
+    if (x === "openjob") return openFromSales(d.id);
+    if (x === "prop")
+      return SAV.propTo = null, propPage(b.id);
+    if (x === "propto")
+      return SAV.propTo = d.v, propPage(b.id);
+    if (x === "propback") return bidPage(b.id);
+    if (x === "propprint") {
+      let t = document.title;
+      document.title = `MPNW Proposal ${b.name}`, addEventListener("afterprint", () => {
+        document.title = t;
+      }, { once: !0 });
+      try {
+        window.print();
+      } catch {
+        toast("Printing is off in this preview.");
+      }
+      return;
+    }
+    if (x === "stdedit") {
+      let c = S.data.propCfg;
+      return sForm("std", { incl: (c.incl || []).join(`
+`), excl: (c.excl || []).join(`
+`), terms: c.terms || "" });
+    }
+    if (x === "bedit")
+      return SAV.back = "bid", sForm("bid", { ...b, pw: b.pw ? "1" : "", needBond: b.needBond ? "1" : "", needCoi: b.needCoi ? "1" : "", amount: b.amount ? String(b.amount) : "" });
+    if (x === "pedit") {
+      let p = pBy(SAV.p);
+      return SAV.back = "p", sForm("person", { ...p, coName: coBy(p.co)?.name || "" });
+    }
+    if (x === "cedit") {
+      let c = coBy(SAV.co);
+      return SAV.back = "co", sForm("co", { ...c, ...c.terms || {} });
+    }
+    if (x === "padd")
+      return SAV.back = "co", sForm("person", { coName: coBy(d.co)?.name || "" });
+    if (x === "badd")
+      return SAV.from = null, SAV.back = null, sForm("bid", { due: addDays(today(), 7), coName: coBy(d.co)?.name || "" });
+    if (x === "fclose2") {
+      let k = SAV.form?.kind, back = SAV.back;
+      return SAV.form = null, k === "std" ? propPage(SAV.bid) : k === "alt" || k === "gcadd" || back === "bid" ? b ? bidPage(b.id) : closeSheet() : back === "p" && SAV.p ? personPage(SAV.p) : back === "co" && SAV.co ? coPage(SAV.co) : closeSheet();
+    }
+    if (x === "fsave2") return sFormSave();
+  });
+  document.addEventListener("input", (e) => {
+    let el = e.target.closest("[data-sf]");
+    if (el && SAV.form && (SAV.form.v[el.dataset.sf] = el.value, el.dataset.sf === "coName" && el.tagName === "INPUT" && (S.data.cos || []).some((c) => c.name === el.value) && (SAV.form.v.contact = "", drawSForm())), e.target.id === "sq2") {
+      S.q = e.target.value;
+      let pos = e.target.selectionStart;
+      salesScreen(), salesChrome();
+      let q = $("#sq2");
+      q.focus(), q.setSelectionRange(pos, pos);
+    }
+  });
+  document.addEventListener("change", (e) => {
+    let el = e.target.closest("select[data-sf]");
+    el && SAV.form && (SAV.form.v[el.dataset.sf] = el.value);
+  });
+  function openFromSales(id) {
+    SAV.from = null, closeSheet(!0), store.set("tab_sales", S.tab), store.set("side", "field"), S.tab = "jobs", S.job = null, render("tab"), openJob(id);
+  }
+  function demoSales(d) {
+    let t = today(), D = (n) => addDays(t, n);
+    d.cos = [
+      ["c1", "Ridgeline Construction", "GC", "Vancouver", { pay: "Net 30", ret: 5, days: 41, daysN: 14, coi: D(160), msa: D(-300) }],
+      ["c2", "Northfork Contractors", "GC", "Ridgefield", { pay: "Net 45", ret: 5, days: 52, daysN: 8, coi: D(18), msa: D(-500) }],
+      ["c3", "Summit Builders", "GC", "Camas", { pay: "Net 30", ret: 0, days: 28, daysN: 11, coi: D(220), msa: "" }],
+      ["c4", "Cascade General", "GC", "Longview", { pay: "Pay when paid", ret: 5, days: 63, daysN: 6, coi: D(-4), msa: D(-200) }],
+      ["c5", "Evergreen Builders", "GC", "Portland", { pay: "Net 30", ret: 5, days: 35, daysN: 3, coi: D(90), msa: D(-40) }],
+      ["c6", "Pacific Crest Construction", "GC", "Salem", { pay: "Net 30", ret: 10 }],
+      ["c7", "Lakeview Property Group", "Property manager", "Vancouver", { pay: "Due on completion", ret: 0, days: 12, daysN: 2 }],
+      ["c8", "The Hendersons", "Homeowner", "Battle Ground", { pay: "Half down, half on completion" }]
+    ].map(([id, name, kind, cty, terms]) => ({ id, name, kind, city: cty, terms })), d.cos[0].notes = "Bids due 2 PM sharp through their portal. Dana likes a call after every walk-through.", d.people = [
+      ["p1", "Dana Price", "Superintendent", "c1", "360-555-0142", "dana@ridgeline.example"],
+      ["p2", "Tom Alvarez", "Estimator", "c1", "360-555-0177", "bids@ridgeline.example"],
+      ["p3", "Marcus Webb", "Plant contact", "c2", "360-555-0187", ""],
+      ["p4", "Kara Lindqvist", "Project manager", "c2", "360-555-0191", "kara@northfork.example"],
+      ["p5", "Mia Torres", "Property manager", "c3", "360-555-0129", "mia@summit.example"],
+      ["p6", "Ben Okafor", "Estimator", "c3", "360-555-0135", "estimating@summit.example"],
+      ["p7", "Ray Kim", "Project manager", "c4", "360-555-0163", "ray@cascadegc.example"],
+      ["p8", "Sofia Grant", "Estimator", "c5", "503-555-0118", "sofia@evergreen.example"],
+      ["p9", "Jake Moreno", "Superintendent", "c5", "503-555-0156", ""],
+      ["p10", "Hannah Lee", "Precon manager", "c6", "503-555-0104", "hlee@pacificcrest.example"],
+      ["p11", "Greg Holt", "Owner", "c7", "360-555-0171", "greg@lakeviewpg.example"],
+      ["p12", "Linda Henderson", "Homeowner", "c8", "360-555-0148", ""]
+    ].map(([id, name, role, co, phone, email]) => ({ id, name, role, co, phone, email })), d.people[1].notes = "Send bids to the bids@ inbox, cc Dana.";
+    let T = (co, contact, st = "bid", sent = "") => ({ co, contact, st, sent }), B = (id, name, to, address, o) => ({ id, name, to, address, type: "Commercial", chk: {}, alts: [], addenda: 0, ...o });
+    d.bids = [
+      B("n1", "Kalama Fire Station 3 Seismic Upgrade", [T("c4", "p7")], "120 N 1st St, Kalama, WA 98625", { stage: "new", got: t, due: D(19), dueTime: "11 AM", walk: D(6), pw: !0, mail: "#", type: "Interior + Exterior" }),
+      B("n2", "Salmon Creek Fire Station 7", [T("c6", "p10")], "11000 NE 117th Ave, Vancouver, WA 98682", { stage: "new", got: D(-1), due: D(9), pw: !0, mail: "#", gotBy: "Jordan Lee" }),
+      B("n3", "Hockinson Middle School Gym Repaint", [T("c1", "p2")], "15916 NE 182nd Ave, Brush Prairie, WA 98606", { stage: "new", got: D(-2), due: D(23), dueTime: "2 PM", pw: !0, mail: "#", type: "Interior" }),
+      B("b1", "Fircrest Middle School Gym", [T("c1", "p2"), T("c5", "p8")], "5400 NE 72nd Ave, Vancouver, WA 98661", {
+        due: D(1),
+        dueTime: "2 PM",
+        walk: D(-3),
+        pw: !0,
+        type: "Interior",
+        needBond: !0,
+        addenda: 2,
+        chk: { addenda: !0, form: !0 },
+        amount: 64800,
+        alts: [{ name: "Exterior doors and frames", amount: 4200 }],
+        plans: "https://example.com/plans/fircrest",
+        scope: "Interior painting per spec 09 91 00: gym walls and ceiling deck, bleacher rails, locker rooms and corridors 100-140.",
+        notes: "Alt 1: exterior doors and frames.",
+        mail: "#",
+        got: D(-16)
+      }),
+      B("b2", "Harbor Point Clubhouse", [T("c3", "p6")], "1800 SW Harbor Point Dr, Battle Ground, WA 98604", { due: D(4), dueTime: "5 PM", type: "Interior + Exterior", chk: { form: !0 } }),
+      B("b3", "Salmon Creek Fire Station 7", [T("c5", "p8")], "11000 NE 117th Ave, Vancouver, WA 98682", { due: D(9), walk: D(2), walkNote: "9 AM at the main bay", pw: !0, needCoi: !0 }),
+      B("b4", "Lakeview Apartments Bldg C Repaint", [T("c7", "p11")], "2300 Lakeview Ct, Vancouver, WA 98684", { due: D(13), type: "Exterior" }),
+      B("b5", "Kelso Library Refresh", [T("c4", "p7", "sent", D(-12))], "351 Three Rivers Dr, Kelso, WA 98626", { amount: 38400, pw: !0, type: "Interior", addenda: 1 }),
+      B("b6", "Columbia Tech Center Suite 210 TI", [T("c1", "p2", "sent", D(-5))], "17700 SE Mill Plain Blvd, Vancouver, WA 98683", { amount: 14250, type: "Interior" }),
+      B("b7", "Woodland WTP Basin Coatings", [T("c2", "p4", "sent", D(-9)), T("c1", "p2", "sent", D(-9)), T("c6", "p10", "sent", D(-8))], "800 Lakeshore Dr, Woodland, WA 98674", { amount: 126800, pw: !0, type: "Industrial", addenda: 3, alts: [{ name: "Pipe gallery coatings", amount: 18600 }] }),
+      B("b8", "Pacific Crest Medical Office", [T("c6", "p10", "sent", D(-2))], "4400 Commercial St SE, Salem, OR 97302", { amount: 61900 }),
+      B("b9", "Henderson Exterior Repaint", [T("c8", "p12", "sent", D(-3))], "18210 NE 152nd Ave, Battle Ground, WA 98604", { amount: 8900, type: "Exterior" }),
+      B("b10", "Harbor Point Apartments", [T("c3", "p5", "won", D(-48))], "1800 SW Harbor Point Dr, Battle Ground, WA 98604", { decided: D(-30), amount: 92400, job: "D-105", type: "Interior + Exterior" }),
+      B("b11", "Northgate Medical Office TI", [T("c1", "p1", "won", D(-40)), T("c3", "p6", "lost", D(-40))], "7300 NE Northgate Blvd, Portland, OR 97211", { decided: D(-21), amount: 44800, job: "D-106", type: "Interior" }),
+      B("b12", "Ridgefield Rec Center", [T("c5", "p8", "won", D(-20)), T("c1", "p2", "lost", D(-20))], "5001 N Pioneer Canyon Dr, Ridgefield, WA 98642", { decided: D(-6), amount: 151200, pw: !0, alts: [{ name: "Gym ceiling deck", amount: 12400, ok: !0 }, { name: "Exterior soffits", amount: 6800 }] }),
+      B("b13", "Cedar Creek WTP Clarifier Coatings", [T("c2", "p4", "won", D(-75))], "2200 S Hillhurst Rd, Ridgefield, WA 98642", { decided: D(-60), amount: 88300, job: "D-102", pw: !0, type: "Industrial" }),
+      B("b14", "Longview Transit Center", [T("c4", "p7", "lost", D(-60))], "1135 12th Ave, Longview, WA 98632", { decided: D(-44), amount: 52700, lostWhy: "Price too high", lowBid: 47100, pw: !0 }),
+      B("b15", "Camas Dental Studio", [T("c3", "p6", "lost", D(-35))], "2800 NE 3rd Ave, Camas, WA 98607", { decided: D(-24), amount: 11600, lostWhy: "GC went with another sub", type: "Interior" }),
+      B("b16", "Evergreen Self Storage", [T("c5", "p8", "lost", D(-90))], "9100 NE Hwy 99, Vancouver, WA 98665", { decided: D(-70), amount: 23900, lostWhy: "Project on hold", type: "Exterior" }),
+      B("b17", "Salem Senior Center", [T("c6", "p10", "lost", D(-120)), T("c5", "p8", "lost", D(-120))], "1055 Erixon St NE, Salem, OR 97301", { decided: D(-100), amount: 34500, lostWhy: "Our GCs didn't win it" }),
+      B("b18", "Vancouver Mall Parking Striping", [T("c1", "p2")], "8700 NE Vancouver Mall Dr, Vancouver, WA 98662", { stage: "pass", decided: D(-10), lostWhy: "Not our scope" })
+    ], d.propCfg = {
+      incl: ["Labor, materials and equipment to complete the painting scope above", "Surface prep per manufacturer's instructions", "Two finish coats unless the spec calls for more", "Daily cleanup of our work areas"],
+      excl: ["Bonds, unless listed in the bid", "Wall covering, staining of new millwork, and FRP", "Patching of drywall beyond minor touch-up", "Lift rental over 40 ft", "Work after hours or on weekends", "Lead or hazardous material abatement", "Painting of factory-finished items"],
+      terms: "Price good for 30 days. Payment per the subcontract. Change orders billed at time and materials."
+    };
+    let j = (d.jobs || []).find((x) => x.id === "D-105");
+    j && (j.fromBid = "b10");
   }
 })();
