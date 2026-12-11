@@ -1567,6 +1567,120 @@ html.desk.slim #tabs .sidesw{flex-direction:column;margin:4px 6px 8px}html.desk.
 .prterms{margin-top:16px !important;color:#4a524c;font-size:13.5px}.prsig{margin-top:28px !important;padding-top:8px;border-top:1px solid #1b1f1c;width:220px;font-weight:700}.prsig small{font-weight:500;color:#6b746d}
 @media print{.propp>:not(.prop){display:none !important}.prop{box-shadow:none;margin:0;padding:0;page:prop}@page prop{size:letter portrait;margin:16mm}}
 @media(max-width:400px){.bsb{flex-wrap:wrap}.bsbb{width:100%}.bsbb .fbt{flex:1}}
+
+/* ===== Computer layout pass 2 (2026-12-11). Everything here is html.desk only, so phones are untouched. ===== */
+/* One slim toolbar on every screen: back/arrows, breadcrumb, title, search, actions, settings */
+html.desk .band.dhd{padding:14px 0}
+html.desk .dhd .w{width:min(1480px,calc(100% - 64px))}
+html.desk .dhd .dtool{min-height:44px}
+html.desk .dhd .dmn{flex:1 1 auto;gap:6px}
+html.desk .dhd .dmn h1{display:flex;align-items:center;gap:10px;font-size:24px;margin:0 6px 0 4px;overflow:hidden;text-overflow:ellipsis;min-width:0}
+html.desk .dhd .dmn>.icb+h1,html.desk .dhd .dmn>.dcs+h1{margin-left:4px}
+html.desk .dhd .dmn .mt{display:flex;align-items:center;gap:10px;white-space:nowrap}
+html.desk .dhd .dmn .mt .demo-pill{margin:0}
+html.desk .dhd .dmn .mt .upd,html.desk .dhd .dmn .mt>p{margin:0}
+html.desk .dhd .dcr{border:0;background:none;color:#9aa69d;font:inherit;font-size:15px;font-weight:700;padding:6px 6px;border-radius:8px;cursor:pointer;white-space:nowrap}
+html.desk .dhd .dcr:hover{color:#fff;background:rgba(255,255,255,.07)}
+html.desk .dhd .dcs{color:#5f6b62;font-weight:700;margin:0 2px}
+html.desk .dhd .dact{flex:none}
+html.desk .dhd .dact .icb,html.desk .dhd .dmn .icb{width:38px;height:38px;flex:none;margin-left:0}
+html.desk .dhd .dsrc{margin:0 6px 0 0;min-height:38px;height:38px;width:clamp(220px,26vw,380px);border-radius:calc(10px*var(--sq))}
+html.desk .dhd .dsrc input{height:36px;font-size:14.5px}
+html.desk .dhd .dsrc svg{width:17px;height:17px}
+html.desk .dhd .topo text,html.desk .dhd .topo svg>path,html.desk .dhd .topo svg>circle{display:none}
+html.desk .dhd+.lift{margin-top:24px}
+/* Pages opened from a screen (timesheets, reports, bids, GCs): same toolbar, and they use the width */
+html.desk :is(#sheet,#pgkeep) .ov.pg>.pgh.dhd{padding:14px 0}
+html.desk :is(#sheet,#pgkeep) .ov.pg>.pgh.dhd .w{width:min(1480px,calc(100% - 64px)) !important}
+html.desk :is(#sheet,#pgkeep) .ov.pg .sheet{padding:22px max(32px,calc((100% - 960px)/2)) 48px !important}
+html.desk :is(#sheet,#pgkeep) .ov.pg .sheet:is(.rpall,.bidp,.cop,.perp,.rtp,.tsw,.payw,.vhs){padding:22px max(32px,calc((100% - 1480px)/2)) 48px !important}
+html.desk:has(#sheet .ov.pg) #cbar,html.desk:has(#pgkeep .ov) #cbar{display:none}
+html.desk .vhs .vlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}
+html.desk .vhs .vlist .vcard{margin:0}
+html.desk .vhs>.btns{max-width:560px}
+html.desk :is(#sheet,#pgkeep) .ov.pg .sheet>.sub:first-of-type{margin-top:0}
+/* Sortable tables */
+html.desk .dtw{background:var(--card);border-radius:calc(16px*var(--sq));corner-shape:superellipse(1.5);box-shadow:0 0 0 1px var(--line);overflow:hidden}
+html.desk .dt{width:100%;border-collapse:collapse;font-size:14.5px}
+html.desk .dt th{position:sticky;top:0;z-index:1;background:var(--soft);text-align:left;font-size:12px;font-weight:750;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);padding:10px 14px;white-space:nowrap;border-bottom:1px solid var(--line);user-select:none}
+html.desk .dt th[data-dsort]{cursor:pointer}
+html.desk .dt th[data-dsort]:hover{color:var(--ink)}
+html.desk .dt th[aria-sort=ascending],html.desk .dt th[aria-sort=descending]{color:var(--ink)}
+html.desk .dt .dsi{font-style:normal;display:inline-block;width:12px;margin-left:4px;color:var(--green2)}
+html.desk .dt td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+html.desk .dt tbody tr:last-child td{border-bottom:0}
+html.desk .dt tbody tr[tabindex]{cursor:pointer}
+html.desk .dt tbody tr[tabindex]:hover td{background:color-mix(in srgb,var(--green2) 6%,transparent)}
+html.desk .dt tbody tr[tabindex]:focus-visible{outline:2px solid var(--green2);outline-offset:-2px}
+html.desk .dt .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+html.desk .dt th.n{text-align:right}
+html.desk .dt .nw{white-space:nowrap}
+html.desk .dt .mu{color:var(--mute)}
+html.desk .dt .bad{color:#d1453b;font-weight:650}html.desk .dt .warn{color:#b7791f;font-weight:650}
+html.desk .dt td b{font-weight:750}
+html.desk .dt td small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
+html.desk .dt .pill{margin-left:6px;vertical-align:1px}
+html.desk .dt .dtb{display:flex;gap:8px;justify-content:flex-end}
+html.desk .dt .dtb .fbt{min-height:34px;padding:0 12px;font-size:13.5px}
+html.desk .dt .bdue{margin:0}
+html.desk .dt .coi{width:32px;height:32px;font-size:12px;flex:none}
+html.desk .dt .dnm{display:flex;align-items:center;gap:10px}
+html.desk .dt .av{width:30px;height:30px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-size:12px;font-weight:800;flex:none}
+html.desk .dt a{color:var(--green2);font-weight:650;text-decoration:none}
+html.desk .dt a:hover{text-decoration:underline}
+/* Add: a small menu above the sidebar button */
+.ctx.addpop{padding:6px;max-width:340px}
+.ctx.addpop button{padding:8px 10px;gap:12px}
+.ctx.addpop .ami{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:calc(10px*var(--sq));corner-shape:superellipse(1.5);background:var(--tint);color:var(--green2)}
+.ctx.addpop .ami svg{width:18px;height:18px}
+.ctx.addpop b{display:block;font-size:14.5px}
+.ctx.addpop small{display:block;font-size:12.5px;color:var(--mute);font-weight:500}
+/* Sales on a computer: KPI strip, tabs sized to their labels, tables */
+html.desk main.sales{width:min(1480px,calc(100% - 64px));padding-top:22px}
+html.desk .dkpi.bkpi{grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:18px}
+html.desk .dkpi.bkpi .dk:nth-child(5){display:flex}
+html.desk .dkpi.bkpi .dk{border-left:1px solid var(--line);border-bottom:0;grid-column:auto}
+html.desk .dkpi.bkpi .dk:first-child{border-left:0}
+html.desk .dk b.hotn{color:#d1453b}
+html.desk main.sales>.ptabs{display:inline-flex;width:auto;max-width:100%;margin:0 0 14px}
+html.desk main.sales>.ptabs button{flex:none;padding:0 20px}
+html.desk main.sales .nih{margin:0 0 10px}
+/* Detail pages on a computer: main column + a side column with actions and details */
+html.desk .dcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:0 28px;align-items:start}
+html.desk .dc1>:first-child,html.desk .dc2>:first-child{margin-top:0}
+html.desk .dc2{position:sticky;top:0}
+html.desk .dsa{display:flex;gap:10px;margin:0 0 14px}
+html.desk .dsa .btn{flex:1;min-height:44px;margin:0}
+html.desk .dinfo .dsub{display:flex;align-items:center;gap:6px;margin:0 0 10px;font-weight:700}
+html.desk .dinfo .kv{grid-template-columns:auto minmax(0,1fr)}
+html.desk .dc1 .vtiles{margin-top:0}
+html.desk .dst{display:inline-block;font-size:12.5px;font-weight:750;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--mute)}
+html.desk .dst.won{background:var(--tint);color:var(--green2)}html.desk .dst.sent{background:var(--amber);color:var(--amberink)}html.desk .dst.bid,html.desk .dst.new{background:color-mix(in srgb,#2f6fd6 12%,transparent);color:#2f6fd6}
+html.desk .dc1 .sec+.dtw{margin-top:6px}
+/* Daily reports table */
+html.desk .rpdn{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink)}
+html.desk .dt .rpjn{display:flex;align-items:center;gap:8px;white-space:nowrap;font-weight:750}
+html.desk .rpall .rpnav{max-width:520px}
+/* Pay rates as a page: people on the left, rules on the right */
+html.desk .rcols{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+html.desk .rtp>.sub{max-width:900px}
+html.desk .rtp>.btns{max-width:420px}
+/* Timesheets: person chips, week and arrows on one line */
+html.desk .tsw .tswk{display:flex;justify-content:flex-start;align-items:center;gap:8px;margin:8px 0 12px}
+html.desk .tsw .tswk b{order:0;font-size:24px;margin:0 8px;min-width:0;display:flex;align-items:baseline;gap:12px;white-space:nowrap}
+html.desk .tsw .tswk b br{display:none}
+html.desk .tsw .tswk b .mt,html.desk .tsw .tswk b .jt{font-size:14px;font-weight:600}
+html.desk .tsw .tswk button[data-act]{width:38px;height:38px;flex:none}
+html.desk .tsw .tsp{margin-bottom:6px}
+/* Pop-up forms on a computer are normal dialogs, not 95% of the screen */
+@media screen{
+html.desk .ov:not(.pg):has(.lpop){padding:4vh 24px}
+html.desk .ov:not(.pg) .sheet.lpop:not(.payw){width:min(920px,100%) !important;max-width:min(920px,100%) !important;height:auto;max-height:92vh;padding:22px 28px 26px;font-size:15px}
+html.desk .ov:not(.pg) .sheet.lpop:not(.payw) .sh h2{font-size:24px}
+}
+html.desk .tsw .tswk button[data-act=tsprev]{order:0}html.desk .tsw .tswk button[data-act=tsnext]{order:1}html.desk .tsw .tswk b{order:2}
+html.desk :is(#sheet,#pgkeep) .ov.pg .sheet>.ptabs{align-self:flex-start;display:inline-flex;width:auto;max-width:100%}
+html.desk :is(#sheet,#pgkeep) .ov.pg .sheet>.ptabs button{flex:none;padding:0 22px}
 </style>
 </head>
 <body>

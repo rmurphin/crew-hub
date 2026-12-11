@@ -436,19 +436,25 @@ function rpAllBtn() {
   return `<button class="rbtn rpab" data-act="rpall">${CLIP}<span><b>Daily reports</b><small>${n ? `${n} report${n > 1 ? 's' : ''} on ${g.length} job${g.length > 1 ? 's' : ''} · latest ${fmtDay(g[0][1][0].date, { weekday: 'short', month: 'short', day: 'numeric' })}` : 'No reports yet'}</small></span></button>`;
 }
 const shortDay = k => fmtDay(k, { month: 'short', day: 'numeric' });
+// Computer: a week or month of reports as one sortable table (newest first).
+function rpTable(key, list) {
+  return dTable(key, [['date', 'Date', 'nw'], ['by', 'Crew', 'nw'], ['job', 'Job'], ['note', 'What got done'], ['iss', 'Issues', 'nw']], list.map(x => ({ a: `data-rpview="${x.job}|${x.date}" data-rpback="1"`,
+    c: { date: fmtDay(x.date, { weekday: 'short', month: 'short', day: 'numeric' }), by: `<span class="dnm"><span class="av" style="background:${avColor(x.by)}">${esc(String(x.by || '?')[0])}</span>${esc(first(x.by))}</span>`, job: rpJob(x), note: `<span class="rpdn">${rpNote(x)}</span>`, iss: rpTag(x) || '<span class="mu">–</span>' },
+    v: { date: x.date, by: x.by || '', job: jobById(x.job)?.name || x.job, note: rpNote(x), iss: (x.issues || []).join(',') } })), ['date', 'desc'], 'No reports.');
+}
 function rpWeekTab(all) {
   const a = S.rpW ||= sundayOf(today()), b = addDays(a, 6), cur = a === sundayOf(today());
   const list = all.filter(x => x.date >= a && x.date <= b), days = [...new Set(list.map(x => x.date))].sort().reverse();
   const range = `${shortDay(a)} – ${a.slice(5, 7) === b.slice(5, 7) ? fromKey(b).getDate() : shortDay(b)}`;
   return `<div class="rpnav"><button class="icb" data-rpnav="w|-1" aria-label="Previous week">${L}</button><b>${cur ? 'This week' : a === addDays(sundayOf(today()), -7) ? 'Last week' : 'Week of ' + shortDay(a)}<small>${range} · ${list.length || 'no'} report${list.length === 1 ? '' : 's'}</small></b><button class="icb" data-rpnav="w|1" aria-label="Next week"${cur ? ' disabled' : ''}>${RIGHT}</button></div>
-    ${days.length ? days.map(d => `<div class="sec">${fmtDay(d, { weekday: 'long', month: 'short', day: 'numeric' })}${d === today() ? ' · Today' : ''}</div><div class="card rpls">${list.filter(x => x.date === d).map(x => rpItem(x, 'job')).join('')}</div>`).join('')
+    ${days.length && desk() ? rpTable('rpw', list) : days.length ? days.map(d => `<div class="sec">${fmtDay(d, { weekday: 'long', month: 'short', day: 'numeric' })}${d === today() ? ' · Today' : ''}</div><div class="card rpls">${list.filter(x => x.date === d).map(x => rpItem(x, 'job')).join('')}</div>`).join('')
       : `<p class="empty">No reports ${cur ? 'yet this week' : 'that week'}.</p>`}`;
 }
 function rpMonthTab(all) {
   const m = S.rpM ||= today().slice(0, 8) + '01', cur = m === today().slice(0, 8) + '01';
   const list = all.filter(x => x.date.slice(0, 7) === m.slice(0, 7)), wks = [...new Set(list.map(x => sundayOf(x.date)))].sort().reverse();
   return `<div class="rpnav"><button class="icb" data-rpnav="m|-1" aria-label="Previous month">${L}</button><b>${fmtDay(m, { month: 'long', year: 'numeric' })}<small>${cur ? 'This month · ' : ''}${list.length || 'no'} report${list.length === 1 ? '' : 's'}</small></b><button class="icb" data-rpnav="m|1" aria-label="Next month"${cur ? ' disabled' : ''}>${RIGHT}</button></div>
-    ${wks.length ? wks.map(w => { const l = list.filter(x => sundayOf(x.date) === w);
+    ${wks.length && desk() ? rpTable('rpm', list) : wks.length ? wks.map(w => { const l = list.filter(x => sundayOf(x.date) === w);
       return `<div class="sec">${w === sundayOf(today()) ? 'This week' : 'Week of ' + shortDay(w)} · ${l.length}</div><div class="card rpls">${l.map(x => rpItem(x, 'jobdate')).join('')}</div>`; }).join('')
       : `<p class="empty">No reports ${cur ? 'yet this month' : 'that month'}.</p>`}`;
 }
@@ -459,7 +465,7 @@ function rpGroupTab(key) {
       <div class="card rpls">${l.map(x => rpItem(x, key === 'job' ? 'date' : 'jobdate')).join('')}</div></details>`; }).join('');
 }
 function reportsAll() {
-  S.rpBack = false;
+  S.rpBack = false; S.dRe = reportsAll;
   const all = rpNewest([...(S.data?.reports || [])]);
   showSheet(`<div class="ov" data-act="close"><div class="sheet pg ed rpall" role="dialog" aria-modal="true" aria-labelledby="raH">
     <div class="sh"><h2 id="raH">Daily reports</h2><button class="done" data-act="close">Done</button></div>
@@ -903,12 +909,14 @@ function ratesForm() {
     ...Object.fromEntries(Object.entries(r).map(([k, x]) => [k, Array.isArray(x) ? x.join(', ') : String(x)])), err: '', busy: false };
   const f = S.rf, opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
   const money_in = (k, key, v) => `<span class="amt sm"><i>$</i><input data-rf="${k}|${esc(key)}" inputmode="decimal" value="${esc(v)}" placeholder="—" autocomplete="off"><i class="u">/hr</i></span>`;
-  showSheet(`<div class="ov" data-act="rclose"><div class="sheet ed lpop" role="dialog" aria-modal="true" aria-labelledby="rH">
+  showSheet(`<div class="ov" data-act="rclose"><div class="sheet ${desk() ? 'pg ed rtp' : 'ed lpop'}" role="dialog" aria-modal="true" aria-labelledby="rH">
     <div class="sh"><h2 id="rH">Pay rates and rules</h2><button class="done" data-act="rclose">Cancel</button></div>
     <p class="sub">Only you and others with Can edit see this. New rates apply to new sign-ins; past hours keep the rate they were saved with.</p>
+    ${desk() ? '<div class="dcols rcols"><div class="dc1">' : ''}
     <div class="sec" style="margin-top:6px">Regular pay, per person</div>
     <div class="card rl">${(S.data.crew || []).map(c => `<label class="rr"><i class="av" style="background:${avColor(c.name)}">${esc(c.name[0])}</i><span>${esc(c.name)}<small>${esc(c.role || '')}</small></span>${money_in('pay', c.name, f.pay[c.name])}</label>`).join('')}</div>
     <p class="lnote">Prevailing wage comes from each job's Job info page. Whoever signs into that job gets its rate.</p>
+    ${desk() ? '</div><div class="dc1">' : ''}
     <div class="sec">Rules</div>
     <div class="card rl">
       <div class="rr"><span>Overtime<small>${f.ot === 'true' ? 'Over 40 hrs in a week (Mon–Sun) is paid at 1.5×' : 'Off: nobody can go past 40 hrs a week. Crews get a heads-up near 40 and are signed out at 40.'}</small></span><div class="seg2 mini" role="group" aria-label="Overtime"><button data-rfot="1" aria-pressed="${f.ot === 'true'}">On</button><button data-rfot="0" aria-pressed="${f.ot !== 'true'}">Off</button></div></div>
@@ -918,6 +926,7 @@ function ratesForm() {
       <label class="rr"><span>PTO carry-over<small>Unused PTO that carries into the new year. Washington requires at least 40</small></span><span class="amt sm"><input data-rf="ptoCarry|" inputmode="decimal" value="${esc(f.ptoCarry)}" autocomplete="off"><i class="u">hrs</i></span></label>
       <label class="rr"><span>Cost markup<small>Payroll taxes, workers comp. 0 = wages only</small></span><span class="amt sm"><input data-rf="burden|" inputmode="decimal" value="${esc(f.burden)}" autocomplete="off"><i class="u">%</i></span></label>
     </div>
+    ${desk() ? '</div></div>' : ''}
     ${f.err ? `<p class="ferr" role="alert">${esc(f.err)}</p>` : ''}
     <div class="btns one"><button class="btn go" data-act="rsave"${f.busy ? ' disabled' : ''}>${f.busy ? 'Saving…' : 'Save'}</button></div>
   </div></div>`);
@@ -1435,7 +1444,7 @@ function todayScreen() {
   S.rpTop = !!evening;
   const todayBlock = mine.length ? dayCard(mine, 'Today', !!evening) : (evening ? '' : rpDay()) + `<div class="card calm${evening ? ' sm' : ' hero'}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || 'No work today') : 'Not scheduled today'}</div><div class="empty">${off ? '' : canEdit() ? 'Nothing on the schedule for you today.' : 'Nothing on the schedule for you. Check with Riley if that seems wrong.'}</div>${evening ? '' : clockRow(null)}</div>`;
   const tmrLabel = fmtDay(tmr, { weekday: 'short', month: 'short', day: 'numeric' });
-  $('#app').innerHTML = `<header class="band tall">${TOPO('today')}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
+  $('#app').innerHTML = desk() ? dBar(`Hi ${esc(first(S.me))}`, { sub: `${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}${DEMO ? '<span class="demo-pill">Demo · made-up company</span>' : updated()}`, acts: pinBtn + dIcon('search', SEARCH, 'Search everything (/)') }) : `<header class="band tall">${TOPO('today')}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="hi"><h1>Hi ${esc(first(S.me))}</h1><p>${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}</p>${DEMO ? '<span class="demo-pill">Demo · made-up company</span>' : updated()}</div></div></header>`;
   // After 3 PM the day flips to tomorrow, so today's report prompt moves to the top.
   const colA = evening ? (myOpen() ? clockRow(null) : '') + rpDay() + dayCard(tmrRows, 'Tomorrow · ' + tmrLabel, false) : todayBlock;
@@ -1483,8 +1492,8 @@ function calScreen() {
   const weWork = k => [...Array(weeks)].some((_, w) => rowsFor(addDays(start, w * 7 + k)).some(r => r.job)), weW = on => on ? (desk() ? '.6fr' : '1fr') : (desk() ? '.32fr' : '.5fr');
   const dayN = id => new Set((S.data?.schedule || []).filter(r => r.job === id && r.date.startsWith(mm)).map(r => r.date)).size;
   const legend = seen.map(id => `<button class="lg" data-job="${id}"><i style="background:${jobColor(id)}"></i><span class="lgt">${esc(jobById(id)?.name || id)}</span><small class="lgn">${(n => n + (n > 1 ? ' days' : ' day'))(dayN(id))}</small></button>`).join('');
-  $('#app').innerHTML = `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
-    <div class="wk"><button data-act="mprev" aria-label="Previous month">${L}</button><b>${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}<br>${mm === today().slice(0, 7) ? '<span class="mt">This month</span>' : '<button class="jt" data-act="mnow">Back to this month</button>'}</b><button data-act="mnext" aria-label="Next month">${R}</button></div></div></header>
+  $('#app').innerHTML = `${desk() ? dBar(first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }), { lead: `${dIcon('mprev', L, 'Previous month')}${dIcon('mnext', RIGHT, 'Next month')}`, sub: mm === today().slice(0, 7) ? 'This month' : '<button class="jt" data-act="mnow">Back to this month</button>', acts: dIcon('search', SEARCH, 'Search everything (/)') }) : `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
+    <div class="wk"><button data-act="mprev" aria-label="Previous month">${L}</button><b>${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}<br>${mm === today().slice(0, 7) ? '<span class="mt">This month</span>' : '<button class="jt" data-act="mnow">Back to this month</button>'}</b><button data-act="mnext" aria-label="Next month">${R}</button></div></div></header>`}
   <main class="w calw" style="--wk:${weeks};--sa:${weW(weWork(6))};--su:${weW(weWork(0))}"><div class="cal"><div class="cw" aria-hidden="true">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => `<span>${x}</span>`).join('')}</div><div class="cg">${cells}</div>
     ${legend ? `<p class="mykey"><i></i>Days you're on the schedule</p>` : `<p class="empty" style="margin:12px 4px 2px">Nothing scheduled this month.</p>`}</div>
     ${legend && desk() ? `<div class="sec">Jobs this month</div><div class="legend">${legend}</div>` : ''}</main>
@@ -1580,7 +1589,7 @@ function deskPane(j) {
 }
 function deskJobs() {
   if (!jobById(S.job)) { const all = S.data?.jobs || []; S.job = (all.find(j => j.status === 'In Progress') || all[0])?.id || null; }
-  const head = `<header class="band djh">${TOPO('bar')}<div class="w"><div class="top"><div class="djt"><h1>Jobs</h1><label class="search">${SEARCH}<input id="q" type="search" placeholder="Search jobs, GCs, cities" value="${esc(S.q)}" autocomplete="off"></label></div><span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div></div></header>`;
+  const head = dBar('Jobs', { search: ['q', 'Search jobs, GCs, cities'], acts: `${canEdit() ? `<button class="dbtn" data-act="rpall">${CLIP}Daily reports</button><button class="dbtn pri" data-act="addpick" data-pick="job">${PLUS}New job</button>` : ''}` });
   const j = jobById(S.job);
   $('#app').innerHTML = `${head}<div class="w split"><aside class="jlist">${deskList()}</aside><section class="pane" aria-label="Job details">${j ? deskPane(j) : '<p class="empty" style="padding:40px 8px">No jobs yet.</p>'}</section></div>`;
 }
@@ -2390,13 +2399,15 @@ const ADD_ITEMS = [
   ['pto', PLANE, 'Time off', 'PTO, or set a balance'],
   ['svc', WRENCH, 'Vehicle service', 'Oil change, tires, repairs'],
 ];
-function addMenu() {
+function addMenu(sheet) {
+  if (desk() && !sheet) return addPop();
   showSheet(`<div class="ov" data-act="fclose"><div class="sheet ed addm" role="dialog" aria-modal="true" aria-labelledby="amH">
     <div class="sh"><h2 id="amH">Add</h2><button class="done" data-act="fclose">Cancel</button></div>
     <div class="card aml">${(side() === 'sales' ? SALES_ADD : ADD_ITEMS).map(([k, ic, t, sub]) => `<button class="amr" data-act="addpick" data-pick="${k}"><i class="ami">${ic}</i><span><b>${t}</b><small>${sub}</small></span>${R}</button>`).join('')}</div>
   </div></div>`);
 }
 function addPick(k) {
+  ctxClose();
   if (side() === 'sales') return salesAdd(k);
   if (k === 'receipt') return rcptForm({ job: S.job || '' });
   if (k === 'job') return jobForm(null);
@@ -2405,6 +2416,51 @@ function addPick(k) {
   if (k === 'pto') return ptoAdmin();
   if (k === 'svc') return vehList().length ? svcForm({}) : vehSheet();
 }
+/* ---------- Computer layout (2026-12-11): every screen gets the same slim toolbar, lists become sortable tables,
+   detail pages use two columns, and Add opens a small menu by the button instead of a phone sheet. Phones never reach this code. ---------- */
+function dBar(title, o = {}) {
+  const crumb = o.crumb ? `<button class="dcr" ${o.crumb[1]}>${esc(o.crumb[0])}</button><span class="dcs" aria-hidden="true">/</span>` : '';
+  const srch = o.search ? `<label class="search dsrc">${SEARCH}<input id="${o.search[0]}" type="search" placeholder="${o.search[1]}" value="${esc(S.q)}" autocomplete="off"></label>` : '';
+  return `<header class="band dlh dhd">${TOPO('lab')}<div class="w"><div class="dtool"><div class="dmn">${o.lead || ''}${crumb}<h1>${title}</h1>${o.sub ? `<span class="mt">${o.sub}</span>` : ''}</div>
+    <div class="dact">${srch}${o.acts || ''}${o.noGear ? '' : `<button class="icb" data-act="settings" aria-label="Settings" title="Settings">${GEAR}</button>`}</div></div></div></header>`;
+}
+const dIcon = (act, icon, label, extra = '') => `<button class="icb" data-act="${act}" aria-label="${label}" title="${label}"${extra}>${icon}</button>`;
+// Sortable table. cols: [key, label, class, sortable?]; rows: { a: row attributes, c: {key: html}, v: {key: sort value} }.
+// The picked column and direction are kept per table on this computer.
+function dTable(key, cols, rows, def, empty = 'Nothing here.') {
+  const all = store.get('dsort') || {}, [ck, dir] = all[key] || def || [];
+  if (ck) { const m = dir === 'desc' ? -1 : 1; rows = rows.slice().sort((a, b) => { const x = a.v?.[ck], y = b.v?.[ck];
+    if (x == null || x === '') return y == null || y === '' ? 0 : 1; if (y == null || y === '') return -1;
+    return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'en', { numeric: true })) * m; }); }
+  const th = ([k, l, cls = '', so = true]) => `<th class="${cls}"${so ? ` data-dsort="${key}|${k}" aria-sort="${ck === k ? (dir === 'desc' ? 'descending' : 'ascending') : 'none'}" tabindex="0"` : ''}>${l}${so ? `<i class="dsi" aria-hidden="true">${ck === k ? (dir === 'desc' ? '↓' : '↑') : ''}</i>` : ''}</th>`;
+  if (!rows.length) return `<p class="empty sempty">${empty}</p>`;
+  return `<div class="dtw"><table class="dt"><thead><tr>${cols.map(th).join('')}</tr></thead><tbody>${rows.map(r => `<tr ${r.a || ''}${r.a && !/tabindex/.test(r.a) ? ' tabindex="0"' : ''}>${cols.map(([k, , cls = '']) => `<td class="${cls}">${r.c[k] ?? ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+function dSort(spec) {
+  const [key, k] = spec.split('|'), all = store.get('dsort') || {}, [ck, dir] = all[key] || [];
+  all[key] = [k, ck === k && dir !== 'desc' ? 'desc' : 'asc']; store.set('dsort', all);
+}
+document.addEventListener('click', e => {
+  const h = e.target.closest('[data-dsort]'); if (!h || !desk()) return;
+  dSort(h.dataset.dsort); if (h.closest('#sheet')) S.dRe?.(); else render();
+});
+document.addEventListener('keydown', e => {
+  if ((e.key !== 'Enter' && e.key !== ' ') || !desk()) return;
+  const t = e.target; if (!t.matches?.('.dt tr[tabindex], .dt th[data-dsort]')) return;
+  e.preventDefault(); t.click();
+});
+// Add on a computer: a small menu that opens from the sidebar's Add button.
+document.addEventListener('click', e => { S.apOpen = !!(e.target.closest('.fab') && $('#ctx.addpop')); }, true);
+function addPop() {
+  if (S.apOpen) { S.apOpen = false; return ctxClose(); }
+  ctxClose(); const b = $('#app .fab'); if (!b) return addMenu(true);
+  document.body.insertAdjacentHTML('beforeend', `<div id="ctx" class="ctx addpop" role="menu" aria-label="Add">${(side() === 'sales' ? SALES_ADD : ADD_ITEMS).map(([k, ic, t, sub]) => `<button role="menuitem" data-act="addpick" data-pick="${k}"><i class="ami">${ic}</i><span><b>${t}</b><small>${sub}</small></span></button>`).join('')}</div>`);
+  const m = $('#ctx'), r = b.getBoundingClientRect();
+  m.style.left = r.left + 'px'; m.style.minWidth = Math.max(r.width, 280) + 'px'; m.style.top = Math.max(8, r.top - m.offsetHeight - 8) + 'px';
+  m.querySelector('button')?.focus();
+}
+// Name of the tab a page was opened from, for the page's breadcrumb.
+const tabName = () => ($(`#tabs [data-tab="${S.tab}"]`)?.title || '').replace(/ ·.*$/, '') || 'Back';
 /* ---------- motion: the header map drifts slower than the page, and cards rise into place as they scroll into view ---------- */
 const motionOK = matchMedia('(prefers-reduced-motion: no-preference)');
 /* Pop-up sheets slide up when they open and down when they close. Redrawing an open sheet (typing, toggles) doesn't replay it. */
@@ -2415,6 +2471,8 @@ function pageHead(ov) {
   const sh = ov.querySelector('.sheet>.sh'), h2 = sh?.querySelector('h2'); if (!h2) return;
   const up = h2.querySelector('.shb'), el = up || sh.querySelector('.done'), act = el?.dataset.act || 'close', sx = el?.dataset.sx, t = h2.cloneNode(true);
   t.querySelector('.shb')?.remove(); t.removeAttribute('id');
+  const bk = sx ? `data-sx="${sx}"` : `data-act="${act}"`;
+  if (desk()) { const h = document.createElement('template'); h.innerHTML = dBar(t.innerHTML, { lead: `<button class="icb" ${bk} aria-label="Back" title="Back (Esc)">${L}</button>`, crumb: [tabName(), 'data-act="crumb"'] }); h.content.firstChild.classList.add('pgh'); return ov.prepend(h.content); }
   ov.insertAdjacentHTML('afterbegin', `<header class="band pgh">${TOPO('bar')}<div class="w jp"><div class="jtop"><button class="back" ${sx ? `data-sx="${sx}"` : `data-act="${act}"`}>${L}Back</button></div><h1>${t.innerHTML}</h1></div></header>`);
 }
 function showSheet(html) {
@@ -2892,6 +2950,7 @@ document.addEventListener('click', e => {
   else if (act === 'fdel') { if (S.form.del) formSave(true); else { S.form.del = true; drawForm(); } }
   else if (act === 'eddel') { if (S.ed.del) edSave(true); else { S.ed.del = true; drawEditor(); } }
   else if (act === 'settings') settings();
+  else if (act === 'crumb') { S.rf = null; leavePages(); render(); }
   else if (act === 'search') searchOpen();
   else if (act === 'close') { if (S.rpBack && $('#sheet .sheet.rp')) return reportsAll(); S.rpBack = false; closeSheet(); }
   else if (act === 'rpall') { S.rpOpen = S.rpOpenBy = S.rpW = S.rpM = null; reportsAll(); }
@@ -3036,7 +3095,7 @@ function setSide(v) {
   S.job = null; S.q = ''; scrollTo(0, 0); render('tab');
 }
 function salesScreen() { if (S.tab === 'ppl') return pplScreen(); return bidsScreen(); }
-const sHead = ph => `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
+const sHead = ph => desk() ? dBar(S.tab === 'ppl' ? 'GCs and people' : 'Bids', { search: ['sq2', ph], acts: `<button class="dbtn pri" data-act="addpick" data-pick="${S.tab === 'ppl' ? 'person' : 'bid'}">${PLUS}${S.tab === 'ppl' ? 'New contact' : 'New bid'}</button>` }) : `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
   <label class="search">${SEARCH}<input id="sq2" type="search" placeholder="${ph}" value="${esc(S.q)}" autocomplete="off"></label></div></header>`;
 
 /* Bids */
@@ -3059,17 +3118,37 @@ function inviteCard(b) {
     ${dup ? `<p class="nibd">Same project as your bid to ${esc(gcNames(dup))}.</p>` : ''}
     <div class="nibb"><button class="fbt" data-sx="pass" data-id="${b.id}">Pass</button>${dup ? `<button class="fbt ok" data-sx="merge" data-id="${b.id}">${CHECK_I}Add to that bid</button>` : `<button class="fbt ok" data-sx="bidit" data-id="${b.id}">${CHECK_I}Bid it</button>`}</div></div>`;
 }
+// Computer: each Bids tab is a sortable table; a row opens the bid, New rows keep Pass / Bid it on the row.
+function bidTable(kind, l) {
+  const pw = b => b.pw ? '<span class="pill pwp">PW</span>' : '', nm = b => `<b>${esc(b.name)}</b>${pw(b)}`, row = (b, c, v) => ({ a: `data-sx="bid" data-id="${b.id}"`, c, v: { name: b.name.toLowerCase(), city: city(b.address), ...v } });
+  const price = b => b.amount ? money0(bidValue(b) || b.amount) : '<span class="mu">–</span>';
+  if (kind === 'new') return dTable('bnew', [['got', 'Came in', 'nw'], ['name', 'Project'], ['gc', 'From'], ['city', 'City'], ['due', 'Bid due', 'nw'], ['act', '', 'n', false]], l.map(b => { const dup = sameProject(b), co = coBy(b.to[0]?.co);
+    return row(b, { got: `${agoTxt(b.got)}${b.gotBy && b.gotBy !== S.me ? `<small>${esc(b.gotBy.split(' ')[0])}'s email</small>` : ''}`, name: `${nm(b)}${dup ? `<small>Same project as your bid to ${esc(gcNames(dup))}</small>` : ''}`, gc: esc(co?.name || ''), city: esc(city(b.address)),
+      due: b.due ? `<span class="bdue ${dueCls(b.due)}">${dueTxt(b.due, b.dueTime)}</span>` : '', act: `<span class="dtb"><button class="fbt" data-sx="pass" data-id="${b.id}">Pass</button>${dup ? `<button class="fbt ok" data-sx="merge" data-id="${b.id}">${CHECK_I}Add to that bid</button>` : `<button class="fbt ok" data-sx="bidit" data-id="${b.id}">${CHECK_I}Bid it</button>`}</span>` },
+      { got: b.got || '', gc: co?.name || '', due: b.due || '' }); }), ['got', 'desc'], 'No new invites.');
+  if (kind === 'bid') return dTable('bbid', [['due', 'Bid due', 'nw'], ['name', 'Project'], ['gc', 'Bidding to'], ['city', 'City', 'nw'], ['walk', 'Walk-through', 'nw'], ['ready', 'Checklist', 'nw'], ['amt', 'Price', 'n']], l.map(b => { const left = chkLeft(b).length, all = chkItems(b).length;
+    return row(b, { due: b.due ? `<span class="bdue ${dueCls(b.due)}">${dueTxt(b.due, b.dueTime)}</span>` : '<span class="mu">–</span>', name: nm(b), gc: esc(gcNames(b)), city: esc(city(b.address)), walk: b.walk ? `${shortD(b.walk)}${b.walk < today() ? '<small>done</small>' : ''}` : '<span class="mu">–</span>',
+      ready: left ? `${all - left} of ${all} ready` : '<span class="bwon">Ready to send</span>', amt: price(b) }, { due: b.due || '', gc: gcNames(b), walk: b.walk || '', ready: (all - left) / (all || 1), amt: +b.amount || 0 }); }), ['due', 'asc'], 'Nothing to price.');
+  if (kind === 'sent') return dTable('bsent', [['sent', 'Sent', 'nw'], ['name', 'Project'], ['gc', 'GCs'], ['city', 'City'], ['wait', 'Waiting', 'nw'], ['amt', 'Price', 'n']], l.map(b => { const n = dDiff(sentOn(b), today());
+    return row(b, { sent: shortD(sentOn(b)), name: nm(b), gc: esc(gcNames(b)), city: esc(city(b.address)), wait: `<span class="bsm${n >= 7 ? ' bwarn' : ''}">${n >= 7 ? `${n} days, no answer` : agoTxt(sentOn(b))}</span>`, amt: price(b) }, { sent: sentOn(b), gc: gcNames(b), wait: n, amt: +b.amount || 0 }); }), ['sent', 'asc'], 'No bids waiting on an answer.');
+  if (kind === 'won') return dTable('bwon', [['dec', 'Won', 'nw'], ['name', 'Project'], ['gc', 'GC'], ['city', 'City'], ['job', 'Job', 'nw'], ['amt', 'Value', 'n']], l.map(b => { const g = coBy(wonTo(b)?.co)?.name || '';
+    return row(b, { dec: shortD(b.decided), name: nm(b), gc: esc(g), city: esc(city(b.address)), job: b.job ? esc(b.job) : '<span class="mu">Not yet</span>', amt: money0(bidValue(b)) }, { dec: b.decided || '', gc: g, job: b.job || '', amt: bidValue(b) }); }), ['dec', 'desc'], 'No wins yet.');
+  return dTable('blost', [['dec', 'Decided', 'nw'], ['name', 'Project'], ['gc', 'GCs'], ['st', 'Result'], ['why', 'Why'], ['amt', 'Our price', 'n']], l.map(b => { const st = bStat(b) === 'pass' ? 'Passed' : 'Lost';
+    return row(b, { dec: shortD(b.decided), name: nm(b), gc: esc(gcNames(b)), st, why: b.lostWhy ? esc(b.lostWhy) : '<span class="mu">–</span>', amt: price(b) }, { dec: b.decided || '', gc: gcNames(b), st, why: b.lostWhy || '', amt: +b.amount || 0 }); }), ['dec', 'desc'], 'Nothing lost or passed.');
+}
 function bidsScreen() {
   const s = S.q.trim().toLowerCase(), all = S.data.bids.filter(b => sq(s, b.name, gcNames(b), b.address, ...b.to.map(t => coBy(t.co)?.name)));
   const by = k => all.filter(b => bStat(b) === k), nu = by('new').sort((a, b) => (b.got || '').localeCompare(a.got || '')), open = by('bid').sort((a, b) => (a.due || '9').localeCompare(b.due || '9')), sent = by('sent').sort((a, b) => sentOn(a).localeCompare(sentOn(b))),
     won = by('won').sort((a, b) => b.decided.localeCompare(a.decided)), lost = [...by('lost'), ...by('pass')].sort((a, b) => (b.decided || '').localeCompare(a.decided || ''));
   const out = sent.reduce((t, b) => t + (+b.amount || 0), 0), wk = open.filter(b => b.due && dDiff(today(), b.due) <= 6).length, ws = winAll(), bl = backlog(), blv = bl.reduce((t, b) => t + bidValue(b), 0);
-  const list = (l, empty) => l.length ? l.map(bidRow).join('') : `<p class="empty sempty">${empty}</p>`;
+  const list = (l, empty, k) => desk() ? bidTable(k, l) : l.length ? l.map(bidRow).join('') : `<p class="empty sempty">${empty}</p>`;
   const sum = `<div class="card ltot bsum"><div class="bsum2"><div><div class="kick">Waiting on an answer</div><b>${money0(out)}</b><small>${sent.length} bid${sent.length === 1 ? '' : 's'} out</small></div>
       <div><div class="kick">Backlog</div><b>${money0(blv)}</b><small>${bl.length} won, not started</small></div></div>
     <div class="bst"><div><b>${open.length}</b><small>to price</small></div><div><b class="${wk ? 'hotn' : ''}">${wk}</b><small>due this week</small></div><div><b>${ws.pct == null ? '–' : ws.pct + '%'}</b><small>won, 12 mo${ws.n ? ` (${ws.w} of ${ws.n})` : ''}</small></div></div></div>`;
-  $('#app').innerHTML = `${sHead('Search bids, GCs, cities')}<main class="w sales">${s ? '' : sum}
-    ${ptabs('bids', [nu.length && ['new', 'New', `<p class="hint nih">From your bid invite emails. Bid it or pass.</p>${nu.map(inviteCard).join('')}`, nu.length], ['bid', 'To price', list(open, 'Nothing to price.'), open.length], ['sent', 'Sent', list(sent, 'No bids waiting on an answer.'), sent.length], ['won', 'Won', list(won, 'No wins yet.')], ['lost', 'Lost', list(lost, 'Nothing lost or passed.')]])}</main>`;
+  const dk = (l, v, sub, cls = '') => `<div class="dk"><span>${l}</span><b class="${cls}">${v}</b><small>${sub}</small></div>`;
+  const dsum = `<section class="dkpi bkpi">${dk('Waiting on an answer', money0(out), `${sent.length} bid${sent.length === 1 ? '' : 's'} out`)}${dk('Backlog', money0(blv), `${bl.length} won, not started`)}${dk('To price', open.length, 'open bids')}${dk('Due this week', wk, 'next 7 days', wk ? 'hotn' : '')}${dk('Win rate', ws.pct == null ? '–' : ws.pct + '%', `last 12 months${ws.n ? ` (${ws.w} of ${ws.n})` : ''}`)}</section>`;
+  $('#app').innerHTML = `${sHead('Search bids, GCs, cities')}<main class="w sales">${s ? '' : desk() ? dsum : sum}
+    ${ptabs('bids', [nu.length && ['new', 'New', `<p class="hint nih">From your bid invite emails. Bid it or pass.</p>${desk() ? bidTable('new', nu) : nu.map(inviteCard).join('')}`, nu.length], ['bid', 'To price', list(open, 'Nothing to price.', 'bid'), open.length], ['sent', 'Sent', list(sent, 'No bids waiting on an answer.', 'sent'), sent.length], ['won', 'Won', list(won, 'No wins yet.', 'won'), desk() && won.length], ['lost', 'Lost', list(lost, 'Nothing lost or passed.', 'lost'), desk() && lost.length]])}</main>`;
 }
 function bidPage(id) {
   const b = bidBy(id); if (!b) return closeSheet(); SAV.bid = id;
@@ -3093,9 +3172,20 @@ function bidPage(id) {
   const alts = (b.alts || []).map((a, i) => `<div class="altr"><button class="altn" data-sx="altedit" data-i="${i}"><span>${esc(a.name)}</span><b>+${money0(a.amount)}</b></button>${s === 'won' ? `<button class="chip${a.ok ? ' on' : ''}" data-sx="altok" data-i="${i}">${a.ok ? 'Accepted' : 'Not taken'}</button>` : ''}</div>`).join('');
   const chk = s === 'new' || s === 'bid' ? `<div class="sech"><div class="sec">Before it goes out</div>${left.length ? `<span class="secn">${left.length} left</span>` : ''}</div><div class="card chkc">
     ${chkItems(b).map(([k, l]) => `<button class="chkr" data-sx="chk" data-v="${k}" aria-pressed="${!!(b.chk || {})[k]}"><i>${CHECK_I}</i><span>${l}</span></button>${k === 'addenda' ? `<div class="addn"><span>Addenda received</span><button class="icb3" data-sx="addm" aria-label="One less">−</button><b>${b.addenda || 0}</b><button class="icb3" data-sx="addp" aria-label="One more">+</button></div>` : ''}`).join('')}</div>` : '';
+  const bidDesk = `<div class="dcols"><div class="dc1">
+    ${band}
+    <div class="card bprice"><div class="bph"><span><b>${b.amount ? money(b.amount) : 'Not priced'}</b><small>${b.amount ? 'base bid' : 'type the price before it goes out'}</small></span>${s === 'won' && (b.alts || []).some(a => a.ok) ? `<span class="bpt"><b>${money0(bidValue(b))}</b><small>with alternates</small></span>` : ''}</div>
+      ${alts}<button class="lnk" data-sx="altadd">${PLUS}Add an alternate</button></div>
+    <div class="sech"><div class="sec">Bidding to</div><button class="addl" data-sx="gcadd">Add a GC</button></div><div class="card pcard">${b.to.map(gcRow).join('') || '<div class="empty">No GC yet.</div>'}</div>
+    ${chk}</div><aside class="dc2">
+    <div class="dsa"><button class="btn go" data-sx="prop">${DOC_I}Proposal</button><button class="btn" data-sx="bedit">${PENCIL}Edit bid</button></div>
+    <div class="card dinfo"><p class="dsub">${esc([city(b.address), b.type].filter(Boolean).join(' · ')) || 'Bid'}${b.pw ? '<span class="pill pwp">PW</span>' : ''}</p><dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>
+    ${b.scope ? `<div class="sec">Scope</div><div class="card"><p class="snote">${esc(b.scope)}</p></div>` : ''}
+    ${b.notes ? `<div class="sec">Notes</div><div class="card"><p class="snote">${esc(b.notes)}</p></div>` : ''}
+  </aside></div>`;
   showSheet(`<div class="ov" data-act="sclose"><div class="sheet pg ed bidp" role="dialog" aria-modal="true" aria-labelledby="bpH">
     <div class="sh"><h2 id="bpH">${back ? `<button class="shb" data-sx="back" aria-label="Back">${L}</button>` : ''}${esc(b.name)}</h2><button class="done" data-sx="${back ? 'back' : 'close'}">Done</button></div>
-    <p class="sub">${esc([city(b.address), b.type].filter(Boolean).join(' · '))}${b.pw ? '<span class="pill pwp">PW</span>' : ''}</p>
+    ${desk() ? bidDesk : `<p class="sub">${esc([city(b.address), b.type].filter(Boolean).join(' · '))}${b.pw ? '<span class="pill pwp">PW</span>' : ''}</p>
     ${band}
     <div class="card bprice"><div class="bph"><span><b>${b.amount ? money(b.amount) : 'Not priced'}</b><small>${b.amount ? 'base bid' : 'type the price before it goes out'}</small></span>${s === 'won' && (b.alts || []).some(a => a.ok) ? `<span class="bpt"><b>${money0(bidValue(b))}</b><small>with alternates</small></span>` : ''}</div>
       ${alts}<button class="lnk" data-sx="altadd">${PLUS}Add an alternate</button></div>
@@ -3104,7 +3194,7 @@ function bidPage(id) {
     <div class="card"><dl class="kv">${kv.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>
     ${b.scope ? `<div class="sec">Scope</div><div class="card"><p class="snote">${esc(b.scope)}</p></div>` : ''}
     ${b.notes ? `<div class="sec">Notes</div><div class="card"><p class="snote">${esc(b.notes)}</p></div>` : ''}
-    <div class="btns"><button class="btn go" data-sx="prop">${DOC_I}Proposal</button><button class="btn" data-sx="bedit">${PENCIL}Edit bid</button></div>
+    <div class="btns"><button class="btn go" data-sx="prop">${DOC_I}Proposal</button><button class="btn" data-sx="bedit">${PENCIL}Edit bid</button></div>`}
   </div></div>`);
 }
 function makeJob(b) {
@@ -3173,41 +3263,77 @@ function pplScreen() {
   const coRow = c => { const st = coStats(c), t = c.terms || {};
     return `<button class="jl cor" data-sx="co" data-id="${c.id}"><span class="coi" style="--cc:${avColor(c.name)}">${esc(inits(c.name))}</span><span class="cot"><b>${esc(c.name)}</b>
     <small>${esc([c.kind, st.jobs.length ? st.jobs.length + ' job' + (st.jobs.length === 1 ? '' : 's') : '', st.bids.length ? st.bids.length + ' bid' + (st.bids.length === 1 ? '' : 's') : '', t.days ? `pays in ~${t.days} days` : ''].filter(Boolean).join(' · '))}</small></span>${st.ws.pct != null ? `<span class="cow"><b>${st.ws.pct}%</b><small>won</small></span>` : ''}</button>`; };
+  if (desk()) {
+    const coT = dTable('cos', [['name', 'Company'], ['kind', 'Type'], ['jobs', 'Jobs', 'n'], ['open', 'Open bids', 'n'], ['bids', 'Bids', 'n'], ['win', 'Won', 'n'], ['days', 'Pays in', 'n'], ['coi', 'Insurance', 'nw']], cos.map(c => { const st = coStats(c), t = c.terms || {}, cw = coiWarn(c);
+      return { a: `data-sx="co" data-id="${c.id}"`, c: { name: `<span class="dnm"><span class="coi" style="--cc:${avColor(c.name)}">${esc(inits(c.name))}</span><b>${esc(c.name)}</b></span>`, kind: esc(c.kind || ''), jobs: st.jobs.length || '<span class="mu">–</span>', open: st.open.length || '<span class="mu">–</span>', bids: st.bids.length || '<span class="mu">–</span>',
+        win: st.ws.pct == null ? '<span class="mu">–</span>' : `${st.ws.pct}%<small>${st.ws.w} of ${st.ws.n}</small>`, days: t.days ? `~${t.days} days` : '<span class="mu">–</span>', coi: !t.coi ? '<span class="mu">Not on file</span>' : `<span class="${cw === 'expired' ? 'bad' : cw === 'soon' ? 'warn' : ''}">${cw === 'expired' ? 'Expired' : 'Expires'} ${shortD(t.coi)}</span>` },
+        v: { name: c.name.toLowerCase(), kind: c.kind || '', jobs: st.jobs.length, open: st.open.length, bids: st.bids.length, win: st.ws.pct ?? -1, days: +t.days || null, coi: t.coi || '' } }; }), ['name', 'asc'], 'No GCs match.');
+    const pT = dTable('ppl', [['name', 'Name'], ['role', 'Role'], ['co', 'Company'], ['phone', 'Phone', 'nw'], ['email', 'Email']], ppl.map(p => { const co = coBy(p.co), tel = String(p.phone || '').replace(/\D/g, '');
+      return { a: `data-sx="person" data-id="${p.id}"`, c: { name: `<span class="dnm"><span class="av" style="background:${avColor(p.name)}">${esc(inits(p.name))}</span><b>${esc(p.name)}</b></span>`, role: esc(p.role || ''), co: esc(co?.name || ''), phone: tel ? `<a href="tel:${tel}">${esc(p.phone)}</a>` : '<span class="mu">–</span>', email: p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : '<span class="mu">–</span>' },
+        v: { name: p.name.toLowerCase(), role: p.role || '', co: co?.name || '', phone: p.phone || '', email: p.email || '' } }; }), ['name', 'asc'], 'No one matches.');
+    $('#app').innerHTML = `${sHead('Search GCs, people, phone')}<main class="w sales">${ptabs('ct', [['co', 'GCs', coT, cos.length], ['p', 'People', pT, ppl.length]])}</main>`;
+    return;
+  }
   $('#app').innerHTML = `${sHead('Search GCs, people, phone')}<main class="w sales">
     ${ptabs('ct', [['co', 'GCs', cos.length ? cos.map(coRow).join('') : '<p class="empty sempty">No GCs match.</p>', cos.length], ['p', 'People', ppl.length ? `<div class="card pcard">${ppl.map(p => personLine(p, { noMail: true })).join('')}</div>` : '<p class="empty sempty">No one matches.</p>', ppl.length]])}</main>`;
 }
+// Computer: bids on a GC or person page as a short table.
+function bidMini(key, bids) {
+  const ST = { new: 'New invite', bid: 'To price', sent: 'Sent', won: 'Won', lost: 'Lost', pass: 'Passed' };
+  return dTable(key, [['when', 'Date', 'nw'], ['name', 'Project'], ['st', 'Status', 'nw'], ['amt', 'Price', 'n']], bids.map(b => { const st = bStat(b), when = b.decided || sentOn(b) || b.due || '';
+    return { a: `data-sx="bid" data-id="${b.id}"`, c: { when: shortD(when), name: `<b>${esc(b.name)}</b>${b.pw ? '<span class="pill pwp">PW</span>' : ''}<small>${esc(city(b.address))}</small>`, st: `<span class="dst ${st}">${ST[st]}</span>`, amt: b.amount ? money0(bidValue(b) || b.amount) : '<span class="mu">–</span>' },
+      v: { when, name: b.name.toLowerCase(), st, amt: +b.amount || 0 } }; }), ['when', 'desc'], 'No bids yet.');
+}
 function coPage(id) {
-  const c = coBy(id); if (!c) return closeSheet(); SAV.co = id; SAV.from = 'co';
+  const c = coBy(id); if (!c) return closeSheet(); SAV.co = id; SAV.from = 'co'; S.dRe = () => coPage(id);
   const st = coStats(c), ppl = (S.data.people || []).filter(p => p.co === id), t = c.terms || {}, cw = coiWarn(c);
   const tile = (b, s) => `<div class="vt"><b>${b}</b><small>${s}</small></div>`;
   const terms = [['Pay terms', esc(t.pay || '')], ['Retainage', t.ret != null && t.ret !== '' ? esc(t.ret) + '%' : ''], ['Pays in', t.days ? `about ${t.days} days <small class="qbs">avg of ${t.daysN || 'recent'} invoices in QuickBooks</small>` : ''],
     ['Insurance cert', t.coi ? `<span class="${cw === 'expired' ? 'bad' : cw === 'soon' ? 'warn' : ''}">${cw === 'expired' ? 'Expired ' : 'On file, expires '}${shortD(t.coi)}</span>` : '<span class="warn">Not on file</span>'],
     ['Master agreement', t.msa ? 'Signed ' + shortD(t.msa) : 'Not on file']].filter(x => x[1]);
+  const coDesk = `<div class="dcols"><div class="dc1">
+    <div class="vtiles">${tile(st.ws.pct == null ? '–' : st.ws.pct + '%', st.ws.n ? `won (${st.ws.w} of ${st.ws.n})` : 'no decided bids')}${tile(st.open.length, 'open bids')}${tile(st.jobs.length, 'jobs with us')}</div>
+    <div class="sec">Bids</div>${bidMini('cobids', st.bids)}
+    ${st.jobs.length ? `<div class="sec">Jobs</div><div class="card">${st.jobs.map(j => `<button class="lr" data-sx="openjob" data-id="${esc(j.id)}"><span class="ln"><i class="sw big" style="background:${jobColor(j.id)}"></i><span><b class="lnn">${esc(j.name)}</b><small>${esc([j.id, j.status, city(j.address)].filter(Boolean).join(' · '))}</small></span></span>${R}</button>`).join('')}</div>` : ''}
+    </div><aside class="dc2">
+    <div class="dsa"><button class="btn go" data-sx="badd" data-co="${id}">${PLUS}New bid</button><button class="btn" data-sx="cedit">${PENCIL}Edit</button></div>
+    <div class="card dinfo"><p class="dsub">${esc([c.kind, c.city].filter(Boolean).join(' · ')) || 'Company'}</p><dl class="kv cterms">${terms.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>
+    <div class="sech"><div class="sec">People</div><button class="addl" data-sx="padd" data-co="${id}">Add</button></div><div class="card pcard">${ppl.length ? ppl.map(p => personLine(p, { noCo: true })).join('') : '<div class="empty">No one yet.</div>'}</div>
+    ${c.notes ? `<div class="sec">Notes</div><div class="card"><p class="snote">${esc(c.notes)}</p></div>` : ''}
+  </aside></div>`;
   showSheet(`<div class="ov" data-act="sclose"><div class="sheet pg ed cop" role="dialog" aria-modal="true" aria-labelledby="cpH">
     <div class="sh"><h2 id="cpH">${esc(c.name)}</h2><button class="done" data-sx="close">Done</button></div>
-    <p class="sub">${esc([c.kind, c.city].filter(Boolean).join(' · '))}</p>
+    ${desk() ? coDesk : `<p class="sub">${esc([c.kind, c.city].filter(Boolean).join(' · '))}</p>
     <div class="vtiles">${tile(st.ws.pct == null ? '–' : st.ws.pct + '%', st.ws.n ? `won (${st.ws.w} of ${st.ws.n})` : 'no decided bids')}${tile(st.open.length, 'open bids')}${tile(st.jobs.length, 'jobs with us')}</div>
     <div class="sech"><div class="sec">Terms</div><button class="addl" data-sx="cedit">Edit</button></div><div class="card"><dl class="kv cterms">${terms.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>
     <div class="sech"><div class="sec">People</div><button class="addl" data-sx="padd" data-co="${id}">Add</button></div><div class="card pcard">${ppl.length ? ppl.map(p => personLine(p, { noCo: true })).join('') : '<div class="empty">No one yet.</div>'}</div>
     ${st.bids.length ? `<div class="sec">Bids</div>${st.bids.sort((a, b) => (b.decided || sentOn(b) || b.due || '').localeCompare(a.decided || sentOn(a) || a.due || '')).map(bidRow).join('')}` : ''}
     ${st.jobs.length ? `<div class="sec">Jobs</div><div class="card">${st.jobs.map(j => `<button class="lr" data-sx="openjob" data-id="${esc(j.id)}"><span class="ln"><i class="sw big" style="background:${jobColor(j.id)}"></i><span><b class="lnn">${esc(j.name)}</b><small>${esc([j.id, j.status, city(j.address)].filter(Boolean).join(' · '))}</small></span></span>${R}</button>`).join('')}</div>` : ''}
     ${c.notes ? `<div class="sec">Notes</div><div class="card"><p class="snote">${esc(c.notes)}</p></div>` : ''}
-    <div class="btns one"><button class="btn go" data-sx="badd" data-co="${id}">${PLUS}New bid</button></div>
+    <div class="btns one"><button class="btn go" data-sx="badd" data-co="${id}">${PLUS}New bid</button></div>`}
   </div></div>`);
 }
 function personPage(id) {
-  const p = pBy(id); if (!p) return closeSheet(); SAV.p = id;
+  const p = pBy(id); if (!p) return closeSheet(); SAV.p = id; S.dRe = () => personPage(id);
   const co = coBy(p.co), tel = String(p.phone || '').replace(/\D/g, ''), bids = S.data.bids.filter(b => b.to.some(t => t.contact === id) && b.stage !== 'new');
   const jobs = (S.data.jobs || []).filter(j => String(j.site?.contact || '').startsWith(p.name)), back = SAV.from === 'co';
+  const pDesk = `<div class="dcols"><div class="dc1">
+    <div class="sec">Bids</div>${bidMini('pbids', bids)}
+    ${jobs.length ? `<div class="sec">Site contact on</div><div class="card">${jobs.map(j => `<button class="lr" data-sx="openjob" data-id="${esc(j.id)}"><span class="ln"><i class="sw big" style="background:${jobColor(j.id)}"></i><span><b class="lnn">${esc(j.name)}</b><small>${esc([j.id, j.status].join(' · '))}</small></span></span>${R}</button>`).join('')}</div>` : ''}
+    </div><aside class="dc2">
+    <div class="dsa">${p.email ? `<a class="btn go" href="mailto:${esc(p.email)}">${MAIL_I}Email</a>` : ''}<button class="btn" data-sx="pedit">${PENCIL}Edit</button></div>
+    <div class="card dinfo"><p class="dsub">${esc(p.role || 'Contact')}${co ? ` at <button class="lnk ilnk" data-sx="co" data-id="${co.id}">${esc(co.name)}</button>` : ''}</p><dl class="kv">${[['Phone', p.phone ? linkify(p.phone) : ''], ['Email', p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : '']].filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>
+    ${p.notes ? `<div class="sec">Notes</div><div class="card"><p class="snote">${esc(p.notes)}</p></div>` : ''}
+  </aside></div>`;
   showSheet(`<div class="ov" data-act="sclose"><div class="sheet pg ed perp" role="dialog" aria-modal="true" aria-labelledby="ppH">
     <div class="sh"><h2 id="ppH">${back ? `<button class="shb" data-sx="back" aria-label="Back">${L}</button>` : ''}${esc(p.name)}</h2><button class="done" data-sx="${back ? 'back' : 'close'}">Done</button></div>
-    <p class="sub">${esc(p.role || '')}${co ? ` at <button class="lnk ilnk" data-sx="co" data-id="${co.id}">${esc(co.name)}</button>` : ''}</p>
+    ${desk() ? pDesk : `<p class="sub">${esc(p.role || '')}${co ? ` at <button class="lnk ilnk" data-sx="co" data-id="${co.id}">${esc(co.name)}</button>` : ''}</p>
     <div class="pact">${tel ? `<a class="btn go" href="tel:${tel}">${CALL_I}Call</a><a class="btn" href="sms:${tel}">${TEXT_I}Text</a>` : ''}${p.email ? `<a class="btn" href="mailto:${esc(p.email)}">${MAIL_I}Email</a>` : ''}</div>
     <div class="card"><dl class="kv">${[['Phone', p.phone ? linkify(p.phone) : ''], ['Email', p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : '']].filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></div>
     ${bids.length ? `<div class="sec">Bids</div>${bids.map(bidRow).join('')}` : ''}
     ${jobs.length ? `<div class="sec">Site contact on</div><div class="card">${jobs.map(j => `<button class="lr" data-sx="openjob" data-id="${esc(j.id)}"><span class="ln"><i class="sw big" style="background:${jobColor(j.id)}"></i><span><b class="lnn">${esc(j.name)}</b><small>${esc([j.id, j.status].join(' · '))}</small></span></span>${R}</button>`).join('')}</div>` : ''}
     ${p.notes ? `<div class="sec">Notes</div><div class="card"><p class="snote">${esc(p.notes)}</p></div>` : ''}
-    <div class="btns one"><button class="btn" data-sx="pedit">${PENCIL}Edit</button></div>
+    <div class="btns one"><button class="btn" data-sx="pedit">${PENCIL}Edit</button></div>`}
   </div></div>`);
 }
 
@@ -3294,6 +3420,7 @@ const SALES_ADD = [['bid', BID_I, 'Bid', 'A bid invite or ITB to price'], ['pers
 
 document.addEventListener('click', e => {
   const sd = e.target.closest('[data-side]'); if (sd) return setSide(sd.dataset.side);
+  if (e.target.closest('.dt a')) return;  // phone/email links in a table row
   const el = e.target.closest('[data-sx]'); if (!el) return; const d = el.dataset, x = d.sx;
   if (el.classList.contains('ov') && e.target !== el) return;
   const b = bidBy(SAV.bid), redraw = () => { sSave('bid', b); render(); bidPage(b.id); };
