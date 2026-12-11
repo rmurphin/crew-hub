@@ -1777,12 +1777,10 @@ html.desk .fab{bottom:14px;width:calc(var(--side) - 76px);left:12px}
 html.desk.slim .fab{width:44px;left:17px;bottom:58px}
 html.desk :is(#sheet,#pgkeep) .ov.pg{top:var(--dtop)}
 html.desk #cbar{display:none !important}
-/* Sidebar: section names, coloured icon tiles */
+/* Sidebar: section names (icons stay as before) */
 html.desk .tabbar .sgl{text-transform:none;letter-spacing:0;font-size:13px;font-weight:500;opacity:1;padding:14px 10px 4px}
 html.desk .tabbar button[data-tab]{min-height:38px;font-size:14.5px;font-weight:500;color:var(--ink);gap:11px;padding:0 8px}
-html.desk .tabbar button[data-tab] svg{width:26px;height:26px;padding:5px;border-radius:7px;background:color-mix(in srgb,var(--ic) 13%,transparent);color:var(--ic) !important;flex:none}
 html.desk .tabbar button[aria-current=page]{background:color-mix(in srgb,#2f7de1 9%,var(--card));color:var(--ink);font-weight:600}
-html.desk #tabs [data-tab=today]{--ic:#2e8b41}html.desk #tabs [data-tab=cal]{--ic:#e0782f}html.desk #tabs [data-tab=jobs]{--ic:#2f7de1}html.desk #tabs [data-tab=labor]{--ic:#8a4fd6}html.desk #tabs [data-tab=bids]{--ic:#13a39b}html.desk #tabs [data-tab=ppl]{--ic:#d64f8a}
 /* Page header = a white panel with the page icon and title */
 html.desk .band.dlh{margin:16px 20px 0;border-radius:14px;box-shadow:0 0 0 1px var(--line) !important;padding:14px 0 !important}
 html.desk .band.dlh .w{width:calc(100% - 36px) !important}
@@ -1849,6 +1847,18 @@ html.desk main.dlab{padding-top:0}
 html.desk .tsp button{min-height:40px;font-size:14px;font-weight:550;background:var(--card);border:1px solid var(--line);padding:4px 14px 4px 5px}
 html.desk .tsp button:hover{border-color:color-mix(in srgb,var(--ink) 25%,transparent)}
 html.desk .tsp button[aria-selected=true]{background:color-mix(in srgb,#2f7de1 12%,var(--card));border-color:color-mix(in srgb,#2f7de1 45%,transparent);color:var(--ink)}
+/* Top-bar search: type in place, results drop down */
+html.desk #dtop .dtsw{position:relative}
+html.desk #dtop .dts input{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:var(--ink);font:inherit;font-size:14px;padding:0}
+html.desk #dtop .dts input::placeholder{color:var(--mute)}
+html.desk #dtop .dts input::-webkit-search-cancel-button{cursor:pointer}
+html.desk #dtop .dts:focus-within{border-color:color-mix(in srgb,#2f7de1 55%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,#2f7de1 15%,transparent);color:var(--ink)}
+html.desk #dtop.dson .dts kbd{display:none}
+html.desk #dtop .dsdrop{position:absolute;top:calc(100% + 6px);left:0;width:max(100%,560px);max-height:min(560px,calc(100vh - 90px));overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:6px 10px 10px;z-index:60}
+html.desk #dtop .dsdrop[hidden]{display:none}
+html.desk #dtop .dsdrop .sec{margin:10px 4px 6px}
+html.desk #dtop .dsdrop .card.sres{box-shadow:none;border:1px solid var(--line)}
+html.desk #dtop .dsdrop .shint{margin:12px 6px;color:var(--mute);font-size:14px}
 </style>
 </head>
 <body>

@@ -2250,7 +2250,7 @@ function drawResults() {
 function searchGo(fn) {  // remember the search, close the sheet, then go
   const q = (S.sq || '').trim();
   if (q) { const r = (store.get('recentSearch') || []).filter(x => fold(x) !== fold(q)); r.unshift(q); store.set('recentSearch', r.slice(0, 6)); }
-  closeSheet(); S.sAll = null; fn();
+  if (!$('#sheet .srch') && dsBox()) { dsClose(true); leavePages(); } else closeSheet(); S.sAll = null; fn();
 }
 
 /* ---------- feel: page transitions, gestures, compact header, count-up ---------- */
@@ -2597,8 +2597,19 @@ setDesk(); loadDeskMap(); deskMQ.addEventListener?.('change', () => { setDesk();
 function deskTop() {
   if (!desk()) return $('#dtop')?.remove();
   let t = $('#dtop'); if (!t) { document.body.insertAdjacentHTML('afterbegin', '<header id="dtop"></header>'); t = $('#dtop'); }
-  t.innerHTML = `<div class="dtl">${LOGO}</div><button class="dts" data-act="search">${SEARCH}<span>Search anything</span><kbd>/</kbd></button><span class="dtr">${DEMO ? '<span class="demo-pill">Demo · made-up company</span>' : ''}${canEdit() ? `<button class="dtb" data-act="pinedit" title="Pinned note for the crew">${PUSHPIN}</button>` : ''}<button class="dtb" data-act="settings" title="Settings">${GEAR}</button><span class="dtu"><span class="av" style="background:${avColor(S.me)}">${esc(inits(S.me))}</span><b>${esc(S.me)}</b></span></span>`;
+  if (!t.querySelector('.dts')) t.innerHTML = `<div class="dtl">${LOGO}</div><div class="dtsw"><label class="dts">${SEARCH}<input id="sq" type="search" placeholder="Search anything" autocomplete="off" aria-label="Search everything"><kbd>/</kbd></label><div id="sres" class="dsdrop" hidden aria-live="polite"></div></div><span class="dtr"></span>`;
+  t.querySelector('.dtr').innerHTML = `${DEMO ? '<span class="demo-pill">Demo · made-up company</span>' : ''}${canEdit() ? `<button class="dtb" data-act="pinedit" title="Pinned note for the crew">${PUSHPIN}</button>` : ''}<button class="dtb" data-act="settings" title="Settings">${GEAR}</button><span class="dtu"><span class="av" style="background:${avColor(S.me)}">${esc(inits(S.me))}</span><b>${esc(S.me)}</b></span>`;
 }
+// Computer: search types right in the top bar; results drop down under it (no pop-up).
+const dsBox = () => $('#dtop .dsdrop');
+function dsShow() { const b = dsBox(); if (!b) return; b.hidden = false; $('#dtop').classList.add('dson'); drawResults(); }
+function dsClose(clear) { const b = dsBox(); if (!b) return; b.hidden = true; $('#dtop').classList.remove('dson'); S.sAll = null; if (clear) { S.sq = ''; const i = $('#dtop #sq'); if (i) { i.value = ''; i.blur(); } } }
+function dsFocus() { const i = $('#dtop #sq'); if (!i) return searchOpen(); i.focus(); i.select(); dsShow(); }
+document.addEventListener('focusin', e => { if (e.target.id === 'sq' && e.target.closest('#dtop')) { S.sq = e.target.value; dsShow(); } });
+document.addEventListener('mousedown', e => { if (dsBox() && !dsBox().hidden && !e.target.closest('#dtop .dtsw')) dsClose(); });
+document.addEventListener('keydown', e => { if (e.target.id === 'sq' && e.target.closest('#dtop')) {
+  if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); dsClose(true); }
+  else if (e.key === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); dsBox()?.querySelector('.sx')?.click(); } } }, true);
 function sideBar() {
   deskTop();
   const nav = $('#tabs'); if (!nav.querySelector('.slg')) { nav.insertAdjacentHTML('afterbegin', `<div class="slg" aria-hidden="true">${LOGO}</div>`); nav.insertAdjacentHTML('beforeend', '<div class="sfoot"></div>'); }
@@ -2627,7 +2638,7 @@ document.body.insertAdjacentHTML('afterbegin', '<div id="tbar" aria-hidden="true
 // Keyboard on a computer: / opens search, Escape closes a pop-up.
 document.addEventListener('keydown', e => {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
-  if (e.key === '/' && !typing && !$('#sheet .ov') && S.data) { e.preventDefault(); $('#app [data-act=search]')?.click(); }
+  if (e.key === '/' && !typing && !$('#sheet .ov') && S.data) { e.preventDefault(); desk() && $('#dtop #sq') ? dsFocus() : $('#app [data-act=search]')?.click(); }
   else if (e.key === 'Escape' && $('#ctx')) { e.preventDefault(); ctxClose(); }
   else if (e.key === 'Escape' && $('#sheet .ov')) { e.preventDefault(); $('#sheet .sh .done, #sheet [data-act=sclose]')?.click(); }
 });
@@ -2987,7 +2998,7 @@ document.addEventListener('click', e => {
   else if (act === 'eddel') { if (S.ed.del) edSave(true); else { S.ed.del = true; drawEditor(); } }
   else if (act === 'settings') settings();
   else if (act === 'crumb') { S.rf = null; leavePages(); render(); }
-  else if (act === 'search') searchOpen();
+  else if (act === 'search') desk() ? dsFocus() : searchOpen();
   else if (act === 'close') { if (S.rpBack && $('#sheet .sheet.rp')) return reportsAll(); S.rpBack = false; closeSheet(); }
   else if (act === 'rpall') { S.rpOpen = S.rpOpenBy = S.rpW = S.rpM = null; reportsAll(); }
   else if (act === 'refresh') { closeSheet(); load(true); }
