@@ -806,22 +806,18 @@ function laborDesk({ R, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, 
   $('#app').innerHTML = `<header class="band dlh">${TOPO('lab')}<div class="w"><div class="dtool">
       <div class="dmn"><button class="icb" data-act="lprev" aria-label="Previous ${R.unit}">${L}</button><button class="icb" data-act="lnext" aria-label="Next ${R.unit}"${thisMonth ? ' disabled' : ''}>${RIGHT}</button>
         <h1>${R.title}</h1>${thisMonth ? `<span class="mt">${R.sub}</span>` : `<button class="jt" data-act="lnow">Back to this ${R.unit}</button>`}</div>
-      <div class="dact">${lperSeg()}<button class="dbtn" data-act="rpall">${CLIP}Reports</button><button class="dbtn" data-act="lrates">${DOLLAR}Pay rates</button><button class="dbtn" data-act="hadd">${PLUS}Add hours</button><button class="dbtn pri" data-act="tsopen">${PENCIL}Timesheets</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></div></div></div></header>
-  <main class="w dlab">
-    <section class="dkpi"><div class="dk big"><span>Labor cost · ${mName}${thisMonth ? ' so far' : ''}</span><b>${money(Ct)}</b>${H ? `<div class="cbar"><i style="flex:${t.Reg.c || .001};background:${C_REG}"></i><i style="flex:${t.PW.c || .001};background:${C_PW}"></i></div>` : ''}</div>
-      ${kpi('Regular', money0(t.Reg.c), hrsL(t.Reg.h), C_REG)}${kpi('Prevailing wage', money0(t.PW.c), hrsL(t.PW.h), C_PW)}${kpi('Hours', hrs(H), Object.keys(ppl).length + ' people')}${kpi('Overtime', hrs(ot), ot ? 'over 40 hrs a week' : 'none yet')}</section>
-    <div class="lgrid"><div class="dcol">
-      ${nlLabor(true)}
-      ${fix.length ? `<section class="dpan warn"><h2>${WARN}Needs a look <span>${fix.length}</span></h2>${fix.map(e => `<button class="drow" data-tsfix="${esc(e.who)}|${e.date}"><b>${esc(first(e.who))}</b><span>${fmtDay(e.date, { weekday: 'short', month: 'short', day: 'numeric' })} · ${e.flag === 'auto' ? `forgot to sign out, closed ${time12(e.out)}` : 'still signed in'}</span><em>Fix</em></button>`).join('')}</section>` : ''}
-      ${near.length ? `<section class="dpan dnear"><h2>Close to 40 hrs <span>${near.length}</span></h2><p class="dsub">${nearSub}.</p>${near.map(([n, h]) => `<button class="drow" data-tsfix="${esc(n)}|${today()}"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><b>${esc(first(n))}</b><span>${hm(h)} this week</span><em class="${h >= 40 ? 'over' : ''}">${nearTxt(h)}</em></button>`).join('')}</section>` : ''}
-      <section class="dpan"><h2>On the clock now <span>${thisMonth ? live.length : 0}</span></h2>${thisMonth && live.length ? live.map(e => `<button class="drow" data-tsfix="${esc(e.who)}|${e.date}"><i class="av" style="background:${avColor(e.who)}">${esc(e.who[0])}</i><b>${esc(first(e.who))}</b><span>${jdot(e.job)}${esc(jobById(e.job)?.name || e.job)}</span><em class="live"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></em></button>`).join('') : '<p class="dempty">Nobody is signed in right now.</p>'}</section>
-      ${ptoLabor(true)}
-      ${vehLabor(true)}
-      <section class="dpan"><h2>Payroll reports</h2>${weeksRows ? `<table class="dtab"><tbody>${weeksRows}</tbody></table>` : '<p class="dempty">No payroll weeks yet.</p>'}</section>
-    </div><div class="dcol wide">
-      <section class="dpan"><h2>By job</h2>${jobRows ? `<table class="dtab"><thead><tr><th>Job</th><th>Pay</th><th class="n">Hours</th><th class="n">Cost</th><th class="n">Share</th></tr></thead><tbody>${jobRows}</tbody></table>` : `<p class="dempty">No hours yet this ${R.unit}.</p>`}</section>
-      <section class="dpan"><h2>By person</h2>${pplRows ? `<table class="dtab"><thead><tr><th>Person</th><th class="n">Rate</th><th class="n">Hours</th><th class="n">PW hrs</th><th class="n">OT</th><th class="n">Cost</th></tr></thead><tbody>${pplRows}</tbody></table>` : `<p class="dempty">No hours yet this ${R.unit}.</p>`}</section>
-    </div></div></main>`;
+      <div class="dact">${lperSeg()}<button class="dbtn" data-act="rpall">${CLIP}Reports</button><button class="dbtn" data-act="lrates">${DOLLAR}Pay rates</button><button class="dbtn" data-act="hadd">${PLUS}Add hours</button><button class="dbtn${S.dEdit ? '' : ' pri'}" data-act="tsopen">${PENCIL}Timesheets</button>${dEditBtns('ov')}<button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></div></div></div></header>
+  <main class="w dlab">${dGrid('ov', { okpi: `<section class="dkpi"><div class="dk big"><span>Labor cost · ${mName}${thisMonth ? ' so far' : ''}</span><b>${money(Ct)}</b>${H ? `<div class="cbar"><i style="flex:${t.Reg.c || .001};background:${C_REG}"></i><i style="flex:${t.PW.c || .001};background:${C_PW}"></i></div>` : ''}</div>
+      ${kpi('Regular', money0(t.Reg.c), hrsL(t.Reg.h), C_REG)}${kpi('Prevailing wage', money0(t.PW.c), hrsL(t.PW.h), C_PW)}${kpi('Hours', hrs(H), Object.keys(ppl).length + ' people')}${kpi('Overtime', hrs(ot), ot ? 'over 40 hrs a week' : 'none yet')}</section>`,
+    nl: nlLabor(true),
+    fix: `${fix.length ? `<section class="dpan warn"><h2>${WARN}Needs a look <span>${fix.length}</span></h2>${fix.map(e => `<button class="drow" data-tsfix="${esc(e.who)}|${e.date}"><b>${esc(first(e.who))}</b><span>${fmtDay(e.date, { weekday: 'short', month: 'short', day: 'numeric' })} · ${e.flag === 'auto' ? `forgot to sign out, closed ${time12(e.out)}` : 'still signed in'}</span><em>Fix</em></button>`).join('')}</section>` : ''}`,
+    near: `${near.length ? `<section class="dpan dnear"><h2>Close to 40 hrs <span>${near.length}</span></h2><p class="dsub">${nearSub}.</p>${near.map(([n, h]) => `<button class="drow" data-tsfix="${esc(n)}|${today()}"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><b>${esc(first(n))}</b><span>${hm(h)} this week</span><em class="${h >= 40 ? 'over' : ''}">${nearTxt(h)}</em></button>`).join('')}</section>` : ''}`,
+    live: `<section class="dpan"><h2>On the clock now <span>${thisMonth ? live.length : 0}</span></h2>${thisMonth && live.length ? live.map(e => `<button class="drow" data-tsfix="${esc(e.who)}|${e.date}"><i class="av" style="background:${avColor(e.who)}">${esc(e.who[0])}</i><b>${esc(first(e.who))}</b><span>${jdot(e.job)}${esc(jobById(e.job)?.name || e.job)}</span><em class="live"><i class="cdot"></i><span data-tick="${e.in}">${dur(spanM(e))}</span></em></button>`).join('') : '<p class="dempty">Nobody is signed in right now.</p>'}</section>`,
+    pto: ptoLabor(true),
+    veh: vehLabor(true),
+    pay: `<section class="dpan"><h2>Payroll reports</h2>${weeksRows ? `<table class="dtab"><tbody>${weeksRows}</tbody></table>` : '<p class="dempty">No payroll weeks yet.</p>'}</section>`,
+    byjob: `<section class="dpan"><h2>By job</h2>${jobRows ? `<table class="dtab"><thead><tr><th>Job</th><th>Pay</th><th class="n">Hours</th><th class="n">Cost</th><th class="n">Share</th></tr></thead><tbody>${jobRows}</tbody></table>` : `<p class="dempty">No hours yet this ${R.unit}.</p>`}</section>`,
+    byperson: `<section class="dpan"><h2>By person</h2>${pplRows ? `<table class="dtab"><thead><tr><th>Person</th><th class="n">Rate</th><th class="n">Hours</th><th class="n">PW hrs</th><th class="n">OT</th><th class="n">Cost</th></tr></thead><tbody>${pplRows}</tbody></table>` : `<p class="dempty">No hours yet this ${R.unit}.</p>`}</section>` }, [['okpi', 'byjob', 'byperson'], ['nl', 'fix', 'near', 'live', 'pto', 'veh', 'pay']], [62, 38])}</main>`;
 }
 // A list of entries for one job or one person this month, each one tappable to fix.
 function laborList(kind, key) {
@@ -1444,7 +1440,7 @@ function todayScreen() {
   S.rpTop = !!evening;
   const todayBlock = mine.length ? dayCard(mine, 'Today', !!evening) : (evening ? '' : rpDay()) + `<div class="card calm${evening ? ' sm' : ' hero'}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || 'No work today') : 'Not scheduled today'}</div><div class="empty">${off ? '' : canEdit() ? 'Nothing on the schedule for you today.' : 'Nothing on the schedule for you. Check with Riley if that seems wrong.'}</div>${evening ? '' : clockRow(null)}</div>`;
   const tmrLabel = fmtDay(tmr, { weekday: 'short', month: 'short', day: 'numeric' });
-  $('#app').innerHTML = desk() ? dBar(`Hi ${esc(first(S.me))}`, { sub: `${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}${DEMO ? '' : updated()}`, acts: canEdit() ? `<button class="dbtn dlreset" data-act="dlreset" title="Put the home boxes back where they started"${store.get(dLayKey()) || store.get(dSideKey()) ? '' : ' hidden'}>Reset layout</button>` : '' }) : `<header class="band tall">${TOPO('today')}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
+  $('#app').innerHTML = desk() ? dBar(`Hi ${esc(first(S.me))}`, { sub: `${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}${DEMO ? '' : updated()}`, acts: canEdit() ? dEditBtns('home') : '' }) : `<header class="band tall">${TOPO('today')}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="hi"><h1>Hi ${esc(first(S.me))}</h1><p>${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}</p>${DEMO ? '<span class="demo-pill">Demo · made-up company</span>' : updated()}</div></div></header>`;
   // After 3 PM the day flips to tomorrow, so today's report prompt moves to the top.
   const colA = evening ? (myOpen() ? clockRow(null) : '') + rpDay() + dayCard(tmrRows, 'Tomorrow · ' + tmrLabel, false) : todayBlock;
@@ -1581,18 +1577,19 @@ function deskPane(j) {
     ${j.address ? `<div class="daddr">${PIN}<span>${esc(j.address)}</span></div>` : '<p class="empty">No address yet.</p>'}
     ${Object.keys(site).length ? `<dl class="kv">${[['Contact', site.contact], ['Phone', site.phone], ['Email', site.email], ['Access', site.access]].filter(x => x[1]).map(([a, v]) => `<dt>${a}</dt><dd>${linkify(v)}</dd>`).join('')}</dl>` : ''}</section>`;
   const schedC = `<section class="dcard"><div class="dch"><h3>On the schedule</h3></div>${sched.length ? sched.slice(0, 6).map(r => `<div class="dsr"><span class="dsd">${f(r.date)}<small>${time12(r.start)}</small></span><span class="dsc">${crewChips(r.crew)}</span></div>`).join('') + (sched.length > 6 ? `<p class="empty" style="margin:8px 0 0">+${sched.length - 6} more days</p>` : '') : '<p class="empty">Nothing upcoming.</p>'}</section>`;
-  return `<div class="jhd"><div class="jht"><h1>${jdot(j.id)}${esc(j.name)}</h1>
+  const head = `<div class="jhd"><div class="jht"><h1>${jdot(j.id)}${esc(j.name)}</h1>
       <p>${[j.id, j.gc && 'GC: ' + j.gc, j.type, city(j.address)].filter(Boolean).map(esc).join(' · ')}${j.status === 'In Progress' ? '<span class="pill on">In progress</span>' : j.status ? `<span class="pill">${esc(j.status)}</span>` : ''}${j.pw ? `<span class="pill pwp">PW ${usd(j.pw.rate)}/hr</span>` : ''}</p></div>
     <div class="jha">${j.address ? `<a class="btn go" href="${mapsUrl(j.address)}" target="_blank" rel="noopener">${NAV}Navigate</a>` : ''}${canEdit() ? `<button class="btn" data-act="jedit">${PENCIL}Edit job</button>` : ''}</div></div>
     ${j.crewNotes ? `<div class="note">${WARN}<span>${esc(j.crewNotes)}</span></div>` : ''}
-    <div class="kpis">${prog}${crewT}${wxT}${cost}</div>
-    <div class="dgrid"><div class="dmain">${scope}${rcptSection(j)}</div><div class="dside">${siteC}${wx5}${schedC}</div></div>`;
+    <div class="kpis">${prog}${crewT}${wxT}${cost}</div>`;
+  return { head, scope, rcpt: rcptSection(j), site: siteC, wx: wx5, sched: schedC };
 }
 function deskJobs() {
   if (!jobById(S.job)) { const all = S.data?.jobs || []; S.job = (all.find(j => j.status === 'In Progress') || all[0])?.id || null; }
-  const head = dBar('Jobs', { search: ['q', 'Search jobs, GCs, cities'], acts: `${canEdit() ? `<button class="dbtn" data-act="rpall">${CLIP}Daily reports</button><button class="dbtn pri" data-act="addpick" data-pick="job">${PLUS}New job</button>` : ''}` });
+  const head = dBar('Jobs', { search: ['q', 'Search jobs, GCs, cities'], acts: `${canEdit() ? `<button class="dbtn" data-act="rpall">${CLIP}Daily reports</button>${S.dEdit ? '' : `<button class="dbtn pri" data-act="addpick" data-pick="job">${PLUS}New job</button>`}` : ''}${dEditBtns('jobs')}` });
   const j = jobById(S.job);
-  $('#app').innerHTML = `${head}<div class="w split"><aside class="jlist">${deskList()}</aside><section class="pane" aria-label="Job details">${j ? deskPane(j) : '<p class="empty" style="padding:40px 8px">No jobs yet.</p>'}</section></div>`;
+  const P = j ? deskPane(j) : { head: '<p class="empty" style="padding:40px 8px">No jobs yet.</p>' };
+  $('#app').innerHTML = `${head}<div class="w jgrid">${dGrid('jobs', { list: `<aside class="jlist">${deskList()}</aside>`, ...P }, [['list'], ['head', 'scope', 'rcpt'], ['site', 'wx', 'sched']], [24, 52, 24])}</div>`;
 }
 function jobScreen() {
   const j = jobById(S.job); if (!j) { S.job = null; return render(); }
@@ -2486,84 +2483,90 @@ function deskDash(all, colA, colB) {
     myday: `<div class="dgb"><div class="sec">My day</div>${colA}</div>`,
     next: `<div class="dgc">${colB.replace(/<button class="rbtn" data-act="radd">[\s\S]*?<\/button>/, '')}</div>`,
     todo: `<section class="dpan dtodo"><h2>Needs your attention <span>${todo.length}</span></h2>${todo.length ? todo.map(([ic, t, sub, a]) => `<button class="drow" ${a}>${ic}<span class="dtt"><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`).join('') : '<p class="dempty">Nothing waiting. Nice.</p>'}</section>` };
-  const lay = dLay(), box = id => W[id] ? `<div class="dw" data-dw="${id}"><button class="dgrip" aria-label="Move ${DW[id]} (arrow keys)" title="Drag to move">${GRIP}</button>${W[id]}</div>` : '';
-  const sw = store.get(dSideKey());
-  return `<main class="w dash">${pinCard()}<div class="dgrd"${sw ? ` style="--dside:${sw}px"` : ''}>
-    <div class="dgl dcol" data-col="a">${lay.a.map(box).join('')}</div>
-    <div class="dsplit" role="separator" aria-orientation="vertical" aria-label="Resize the columns (arrow keys)" tabindex="0" title="Drag to resize the columns · double-click to reset"></div>
-    <div class="dgr dcol" data-col="b">${lay.b.map(box).join('')}</div>
-  </div></main>`;
+  return `<main class="w dash">${pinCard()}${dGrid('home', W, [['quick', 'kpi', 'crews', 'myday'], ['todo', 'next']], [72, 28])}</main>`;
 }
-/* Computer home: every box can be dragged by its grip (or moved with arrow keys) to a new spot or the other column.
-   The layout is kept per person on this computer. */
-const DW = { quick: 'Quick actions', kpi: 'Numbers', crews: 'Crews today', myday: 'My day', next: 'Next up', todo: 'Needs your attention' };
-const DLAY_DEF = { a: ['quick', 'kpi', 'crews', 'myday'], b: ['todo', 'next'] };
+/* Computer pages (Today, Jobs, Overview) are built from boxes in columns. Turn on "Edit layout" in the page header to drag
+   boxes to a new spot or column (or move them with arrow keys on the grip) and drag the lines between columns to resize.
+   Nothing moves unless Edit layout is on. Each page's layout is kept per person on this computer. */
+const DW = { quick: 'Quick actions', kpi: 'Numbers', crews: 'Crews today', myday: 'My day', next: 'Next up', todo: 'Needs your attention',
+  list: 'Job list', head: 'Job summary', scope: 'Scope and products', rcpt: 'Receipts', site: 'Site', wx: 'Weather', sched: 'On the schedule',
+  okpi: 'Labor totals', nl: 'Jobs not listed', fix: 'Needs a look', near: 'Close to 40 hrs', live: 'On the clock now', pto: 'Time off', veh: 'Vehicles', pay: 'Payroll reports', byjob: 'By job', byperson: 'By person' };
+const DWF = new Set(['myday', 'next', 'head']);  // boxes that get a white frame so every column's top box lines up
 const GRIP = I('<circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/>', 16);
-const dLayKey = () => 'dlay_' + (S.me || '');
-const dSideKey = () => 'dside_' + (S.me || '');
-// The line between the two columns drags to make either side wider. Double-click puts it back.
-function dSide(px) {
-  const g = $('#app .dgrd'); if (!g) return; const W = g.getBoundingClientRect().width;
-  const w = Math.round(Math.max(260, Math.min(W - 340, px))); g.style.setProperty('--dside', w + 'px'); return w;
-}
-let dSplitX = null;
-document.addEventListener('pointerdown', e => { const h = e.target.closest?.('.dsplit'); if (!h) return; e.preventDefault(); h.setPointerCapture(e.pointerId); dSplitX = true; h.classList.add('on'); document.body.classList.add('dresizing'); });
-document.addEventListener('pointermove', e => { if (!dSplitX) return; const g = $('#app .dgrd'); if (g) dSide(g.getBoundingClientRect().right - e.clientX - 8); });
-document.addEventListener('pointerup', () => { if (!dSplitX) return; dSplitX = null; $('#app .dsplit')?.classList.remove('on'); document.body.classList.remove('dresizing');
-  const v = parseInt(getComputedStyle($('#app .dgrd')).getPropertyValue('--dside')); if (v) { store.set(dSideKey(), v); const r = $('#app .dlreset'); if (r) r.hidden = false; } });
-document.addEventListener('dblclick', e => { if (!e.target.closest?.('.dsplit')) return; store.set(dSideKey(), null); $('#app .dgrd')?.style.removeProperty('--dside'); });
-document.addEventListener('keydown', e => { const h = e.target.closest?.('.dsplit'); if (!h || !/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault();
-  const g = $('#app .dgrd'), cur = $('#app .dgr').getBoundingClientRect().width, w = dSide(cur + (e.key === 'ArrowLeft' ? 24 : -24)); if (w) { store.set(dSideKey(), w); const r = $('#app .dlreset'); if (r) r.hidden = false; } });
-function dLay() {
-  const s = store.get(dLayKey()), out = { a: [], b: [] }, seen = new Set();
-  if (s) ['a', 'b'].forEach(c => (s[c] || []).forEach(id => { if (DW[id] && !seen.has(id)) { seen.add(id); out[c].push(id); } }));
-  ['a', 'b'].forEach(c => DLAY_DEF[c].forEach(id => { if (!seen.has(id)) { seen.add(id); out[c].push(id); } }));  // new boxes land in their usual spot
+const LAYOUT_I = I('<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>', 18);
+const dKey = (k, pg) => `${k}_${pg}_${S.me || ''}`;
+function dLay(pg, def) {
+  const s = store.get(dKey('dlay', pg)), out = def.map(() => []), seen = new Set(), known = new Set(def.flat());
+  if (Array.isArray(s)) s.forEach((ids, c) => c < out.length && (ids || []).forEach(id => { if (known.has(id) && !seen.has(id)) { seen.add(id); out[c].push(id); } }));
+  def.forEach((ids, c) => ids.forEach(id => { if (!seen.has(id)) { seen.add(id); out[c].push(id); } }));  // new boxes land in their usual spot
   return out;
 }
-function dLaySave() {
-  const g = $('#app .dgrd'); if (!g) return;
-  const l = {}; g.querySelectorAll('.dcol').forEach(c => { l[c.dataset.col] = [...c.querySelectorAll(':scope>.dw')].map(w => w.dataset.dw); });
-  store.set(dLayKey(), l);
-  const r = $('#app .dlreset'); if (r) r.hidden = false;
+function dFr(pg, fr0) { const s = store.get(dKey('dfr', pg)); return Array.isArray(s) && s.length === fr0.length && s.every(x => x > 0) ? s : fr0; }
+const dTmpl = fr => fr.map(f => `minmax(0,${+f.toFixed(3)}fr)`).join(' 16px ');
+function dGrid(pg, W, def, fr0) {
+  const lay = dLay(pg, def), ed = !!S.dEdit, vis = lay.map(ids => ed || ids.some(id => W[id]));  // an empty column folds away unless you're editing
+  const fr = dFr(pg, fr0).map((f, c) => vis[c] ? f : 0), seen = vis.map((v, c) => vis.slice(0, c + 1).some(Boolean));
+  const tmpl = fr.map((f, c) => `${c ? (vis[c] && seen[c - 1] ? '16px ' : '0px ') : ''}minmax(0,${+f.toFixed(3)}fr)`).join(' ');
+  const box = id => `<div class="dw${DWF.has(id) ? ' dfr' : ''}" data-dw="${id}"${W[id] ? '' : ' hidden'}${ed ? ' draggable="true"' : ''}><button class="dgrip" aria-label="Move ${DW[id] || id} (arrow keys)" title="Drag to move"${ed ? '' : ' tabindex="-1"'}>${GRIP}</button>${W[id] || ''}</div>`;
+  return `<div class="dgrd" data-pg="${pg}" style="--dt:${tmpl}">${lay.map((ids, c) => `${c ? `<div class="dsplit" data-i="${c - 1}" role="separator" aria-orientation="vertical" aria-label="Resize the columns (arrow keys)"${ed ? ' tabindex="0"' : ''} title="Drag to resize · double-click to reset"></div>` : ''}<div class="dcol" data-col="${c}">${ids.map(box).join('')}</div>`).join('')}</div>`;
+}
+const dEditBtns = pg => `${S.dEdit ? `<button class="dbtn" data-act="dlreset" data-pg="${pg}" title="Put this page's boxes back where they started">Reset</button>` : ''}<button class="dbtn${S.dEdit ? ' pri' : ''}" data-act="dedit" aria-pressed="${!!S.dEdit}" title="${S.dEdit ? 'Lock the layout' : 'Move and resize the boxes on this page'}">${S.dEdit ? CHECK_I + 'Done' : LAYOUT_I + 'Edit layout'}</button>`;
+function dSave(g = $('#app .dgrd')) {
+  if (!g) return; store.set(dKey('dlay', g.dataset.pg), [...g.querySelectorAll(':scope>.dcol')].map(c => [...c.querySelectorAll(':scope>.dw')].map(w => w.dataset.dw)));
 }
 let dDrag = null;
-document.addEventListener('pointerdown', e => { const g = e.target.closest?.('.dgrip'); if (g) g.closest('.dw').draggable = true; });
-document.addEventListener('pointerup', () => { if (!dDrag) document.querySelectorAll('.dw[draggable=true]').forEach(w => { w.draggable = false; }); });
 document.addEventListener('dragstart', e => {
-  const w = e.target.closest?.('.dw'); if (!w || !w.draggable) return;
+  const w = e.target.closest?.('.dw'); if (!w || !S.dEdit) return;
   dDrag = w; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', w.dataset.dw);
-  setTimeout(() => { w.classList.add('dragging'); $('#app .dgrd')?.classList.add('dmoving'); });
+  setTimeout(() => { w.classList.add('dragging'); w.closest('.dgrd')?.classList.add('dmoving'); });
 });
 document.addEventListener('dragover', e => {
-  if (!dDrag) return; const col = e.target.closest?.('.dcol'); if (!col) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move';
-  const before = [...col.querySelectorAll(':scope>.dw:not(.dragging)')].find(w => { const r = w.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+  if (!dDrag) return; const col = e.target.closest?.('.dgrd>.dcol'); if (!col || col.parentElement !== dDrag.closest('.dgrd')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+  const before = [...col.querySelectorAll(':scope>.dw:not(.dragging):not([hidden])')].find(w => { const r = w.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
   if (before) { if (dDrag.nextElementSibling !== before) dFlip(() => col.insertBefore(dDrag, before)); }
   else if (col.lastElementChild !== dDrag) dFlip(() => col.appendChild(dDrag));
 });
 document.addEventListener('drop', e => { if (dDrag) e.preventDefault(); });
 document.addEventListener('dragend', () => {
-  if (!dDrag) return; const w = dDrag; dDrag = null;
-  w.classList.remove('dragging'); w.draggable = false; $('#app .dgrd')?.classList.remove('dmoving'); dLaySave();
+  if (!dDrag) return; const w = dDrag, g = w.closest('.dgrd'); dDrag = null;
+  w.classList.remove('dragging'); g?.classList.remove('dmoving'); dSave(g);
 });
-// Keyboard: arrows on a grip move its box up/down, or to the other column.
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.dEdit && !$('#sheet .ov') && !$('#ctx') && !e.target.closest?.('#dtop')) { S.dEdit = false; render(); } });
+// Keyboard: arrows on a grip move its box up/down, or into the next column over.
 document.addEventListener('keydown', e => {
-  const g = e.target.closest?.('.dgrip'); if (!g || !/^Arrow/.test(e.key)) return; e.preventDefault();
-  const w = g.closest('.dw'), col = w.parentElement;
+  const gp = e.target.closest?.('.dgrip'); if (!gp || !S.dEdit || !/^Arrow/.test(e.key)) return; e.preventDefault();
+  const w = gp.closest('.dw'), col = w.parentElement, g = col.parentElement, cols = [...g.querySelectorAll(':scope>.dcol')], ci = cols.indexOf(col);
+  const sib = (el, dir) => { let s = el[dir]; while (s && s.hidden) s = s[dir]; return s; };
   dFlip(() => {
-    if (e.key === 'ArrowUp' && w.previousElementSibling) col.insertBefore(w, w.previousElementSibling);
-    else if (e.key === 'ArrowDown' && w.nextElementSibling) col.insertBefore(w.nextElementSibling, w);
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const o = $(`#app .dcol[data-col="${e.key === 'ArrowLeft' ? 'a' : 'b'}"]`); if (o && o !== col) o.appendChild(w); }
+    if (e.key === 'ArrowUp' && sib(w, 'previousElementSibling')) col.insertBefore(w, sib(w, 'previousElementSibling'));
+    else if (e.key === 'ArrowDown' && sib(w, 'nextElementSibling')) col.insertBefore(sib(w, 'nextElementSibling'), w);
+    else if (e.key === 'ArrowLeft' && ci > 0) cols[ci - 1].appendChild(w);
+    else if (e.key === 'ArrowRight' && ci < cols.length - 1) cols[ci + 1].appendChild(w);
   });
-  g.focus(); dLaySave();
+  gp.focus(); dSave(g);
 });
 // Boxes glide to their new spots instead of jumping.
 function dFlip(change) {
-  const ws = [...document.querySelectorAll('#app .dw')], r0 = new Map(ws.map(w => [w, w.getBoundingClientRect()]));
+  const ws = [...document.querySelectorAll('#app .dw:not([hidden])')], r0 = new Map(ws.map(w => [w, w.getBoundingClientRect()]));
   change();
   if (!motionOK.matches) return;
   ws.forEach(w => { if (w === dDrag) return; const a = r0.get(w), b = w.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
     if (dx || dy) w.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
 }
+// The lines between columns: drag (or arrow keys) to move width from one column to its neighbor. Double-click resets.
+let dRs = null;
+function dResize(g, i, px) {
+  const cols = [...g.querySelectorAll(':scope>.dcol')], w = cols.map(c => c.getBoundingClientRect().width), pair = w[i] + w[i + 1];
+  w[i] = Math.max(240, Math.min(pair - 240, px)); w[i + 1] = pair - w[i];
+  const fr = w.map(x => x / 10); g.style.setProperty('--dt', dTmpl(fr)); return fr;
+}
+document.addEventListener('pointerdown', e => { const h = e.target.closest?.('.dsplit'); if (!h || !S.dEdit) return; e.preventDefault(); h.setPointerCapture(e.pointerId);
+  dRs = { h, g: h.parentElement, i: +h.dataset.i, fr: null }; h.classList.add('on'); document.body.classList.add('dresizing'); });
+document.addEventListener('pointermove', e => { if (!dRs) return; const c = dRs.g.querySelectorAll(':scope>.dcol')[dRs.i]; dRs.fr = dResize(dRs.g, dRs.i, e.clientX - c.getBoundingClientRect().left - 8); });
+document.addEventListener('pointerup', () => { if (!dRs) return; const { h, g, fr } = dRs; dRs = null; h.classList.remove('on'); document.body.classList.remove('dresizing'); if (fr) store.set(dKey('dfr', g.dataset.pg), fr); });
+document.addEventListener('dblclick', e => { const h = e.target.closest?.('.dsplit'); if (!h || !S.dEdit) return; store.set(dKey('dfr', h.parentElement.dataset.pg), null); render(); });
+document.addEventListener('keydown', e => { const h = e.target.closest?.('.dsplit'); if (!h || !S.dEdit || !/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault();
+  const g = h.parentElement, i = +h.dataset.i, c = g.querySelectorAll(':scope>.dcol')[i]; store.set(dKey('dfr', g.dataset.pg), dResize(g, i, c.getBoundingClientRect().width + (e.key === 'ArrowLeft' ? -24 : 24))); });
 /* ---------- motion: the header map drifts slower than the page, and cards rise into place as they scroll into view ---------- */
 const motionOK = matchMedia('(prefers-reduced-motion: no-preference)');
 /* Pop-up sheets slide up when they open and down when they close. Redrawing an open sheet (typing, toggles) doesn't replay it. */
@@ -2670,6 +2673,7 @@ const setDesk = () => document.documentElement.classList.toggle('desk', desk());
 setDesk(); loadDeskMap(); deskMQ.addEventListener?.('change', () => { setDesk(); loadDeskMap(); if (S.data && !S.splashHold) { if (!desk() && S.tab === 'jobs') S.job = null; render(); } });
 // Computer: one bar across the top of the window, like a desktop office app: logo, search, settings, who's signed in.
 function deskTop() {
+  document.documentElement.classList.toggle('dedit', !!S.dEdit && desk() && ['today', 'jobs', 'labor'].includes(S.tab));
   if (!desk()) return $('#dtop')?.remove();
   let t = $('#dtop'); if (!t) { document.body.insertAdjacentHTML('afterbegin', '<header id="dtop"></header>'); t = $('#dtop'); }
   if (!t.querySelector('.dts')) t.innerHTML = `<div class="dtl">${LOGO}</div><div class="dtsw"><label class="dts">${SEARCH}<input id="sq" type="search" placeholder="Search anything" autocomplete="off" aria-label="Search everything"><kbd>/</kbd></label><div id="sres" class="dsdrop" hidden aria-live="polite"></div></div><span class="dtr"></span>`;
@@ -3074,7 +3078,8 @@ document.addEventListener('click', e => {
   else if (act === 'settings') settings();
   else if (act === 'crumb') { S.rf = null; leavePages(); render(); }
   else if (act === 'search') desk() ? dsFocus() : searchOpen();
-  else if (act === 'dlreset') { store.set(dLayKey(), null); store.set(dSideKey(), null); render(); }
+  else if (act === 'dlreset') { store.set(dKey('dlay', b.dataset.pg), null); store.set(dKey('dfr', b.dataset.pg), null); render(); }
+  else if (act === 'dedit') { S.dEdit = !S.dEdit; render(); }
   else if (act === 'close') { if (S.rpBack && $('#sheet .sheet.rp')) return reportsAll(); S.rpBack = false; closeSheet(); }
   else if (act === 'rpall') { S.rpOpen = S.rpOpenBy = S.rpW = S.rpM = null; reportsAll(); }
   else if (act === 'refresh') { closeSheet(); load(true); }

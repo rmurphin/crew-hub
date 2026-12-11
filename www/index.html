@@ -1860,40 +1860,61 @@ html.desk #dtop .dsdrop[hidden]{display:none}
 html.desk #dtop .dsdrop .sec{margin:10px 4px 6px}
 html.desk #dtop .dsdrop .card.sres{box-shadow:none;border:1px solid var(--line)}
 html.desk #dtop .dsdrop .shint{margin:12px 6px;color:var(--mute);font-size:14px}
-/* Home: drag boxes around */
-html.desk .dcol{min-height:80px;border-radius:16px;transition:background .15s,box-shadow .15s}
+/* Movable boxes (Today, Jobs, Overview on computers) */
+html.desk .dgrd{display:grid;grid-template-columns:var(--dt);gap:0;align-items:start}
+html.desk .dcol{display:flex;flex-direction:column;gap:16px;min-width:0;min-height:60px;border-radius:16px;container-type:inline-size}
 html.desk .dw{position:relative;min-width:0}
+html.desk .dw[hidden]{display:none}
 html.desk .dw>:not(.dgrip){margin:0 !important}
-html.desk .dw .dgb .sec{margin-top:0}html.desk .dw .dgb .card,html.desk .dw .dgc .card{margin-top:8px}html.desk .dw .dgc>.sec:first-child{margin-top:0}
-html.desk .dgrip{position:absolute;z-index:3;top:-11px;left:50%;transform:translateX(-50%);display:grid;place-items:center;width:44px;height:22px;padding:0;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--mute);cursor:grab;opacity:0;transition:opacity .15s;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+html.desk .dsplit{position:relative;align-self:stretch;outline:0}
+html.desk .dgrip{display:none}
+/* Framed boxes: every column's top box starts on the same line */
+html.desk .dw.dfr{background:var(--card);border-radius:14px;box-shadow:0 0 0 1px var(--line);padding:0 16px 16px}
+html.desk .dw.dfr .sec{margin:0 !important;padding:14px 0 10px;font-size:17px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--ink)}
+html.desk .dw.dfr .sec *{letter-spacing:0}
+html.desk .dw.dfr .card{margin-top:0 !important}
+html.desk .dw.dfr .card+.card,html.desk .dw.dfr .card~*{margin-top:12px !important}
+html.desk .dw.dfr>.jhd,html.desk .dw.dfr>.dgb,html.desk .dw.dfr>.dgc{padding-top:16px}
+html.desk .dw.dfr>.dgb>.sec:first-child,html.desk .dw.dfr>.dgc>.sec:first-child{padding-top:0}
+/* Edit layout mode */
+html.desk.dedit .dw{cursor:grab}
+html.desk.dedit .dw>:not(.dgrip){pointer-events:none;user-select:none}
+html.desk.dedit .dw:not(.dragging)>:not(.dgrip){outline:2px dashed color-mix(in srgb,#2f7de1 40%,transparent);outline-offset:3px;border-radius:14px}
+html.desk.dedit .dw.dfr{outline:2px dashed color-mix(in srgb,#2f7de1 40%,transparent);outline-offset:3px}
+html.desk.dedit .dw.dfr>:not(.dgrip){outline:0}
+html.desk.dedit .dw:hover>:not(.dgrip),html.desk.dedit .dw.dfr:hover{outline-color:color-mix(in srgb,#2f7de1 80%,transparent)}
+html.desk.dedit .dgrip{position:absolute;z-index:3;top:-12px;left:50%;transform:translateX(-50%);display:grid;place-items:center;width:46px;height:24px;padding:0;border-radius:99px;border:1px solid color-mix(in srgb,#2f7de1 50%,transparent);background:var(--card);color:#2f7de1;cursor:grab;box-shadow:0 2px 6px rgba(0,0,0,.1)}
 html.desk .dgrip svg{width:16px;height:16px;transform:rotate(90deg);fill:currentColor;stroke:none}
-html.desk .dw:hover>.dgrip,html.desk .dgrip:focus-visible{opacity:1}
-html.desk .dgrip:hover{color:var(--ink);border-color:color-mix(in srgb,var(--ink) 30%,transparent)}
-html.desk .dgrip:active{cursor:grabbing}
-html.desk .dw:has(>.dgrip:hover)>:not(.dgrip){box-shadow:0 0 0 2px color-mix(in srgb,#2f7de1 40%,transparent) !important;border-radius:14px}
-html.desk .dmoving .dcol{background:color-mix(in srgb,#2f7de1 5%,transparent);box-shadow:0 0 0 2px dashed}
-html.desk .dmoving .dcol{outline:2px dashed color-mix(in srgb,#2f7de1 35%,transparent);outline-offset:6px;box-shadow:none}
-html.desk .dmoving .dgrip{opacity:0 !important}
-html.desk .dw.dragging{opacity:.35}
-html.desk .dw.dragging>:not(.dgrip){outline:2px dashed color-mix(in srgb,#2f7de1 60%,transparent);outline-offset:-2px}
-html.desk .dlreset[hidden]{display:none}
-/* Home: resizable columns; every box reshapes to fit whichever column it's in */
-html.desk .dgrd{grid-template-columns:minmax(0,1fr) 16px var(--dside,340px);gap:0}
-html.desk .dcol{container-type:inline-size}
-html.desk .dsplit{position:relative;align-self:stretch;cursor:col-resize;touch-action:none;outline:0}
-html.desk .dsplit::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:4px;margin-left:-2px;border-radius:4px;background:transparent;transition:background .15s}
-html.desk .dsplit:hover::after,html.desk .dsplit.on::after,html.desk .dsplit:focus-visible::after{background:color-mix(in srgb,#2f7de1 45%,transparent)}
+html.desk.dedit .dw.dragging{opacity:.35}
+html.desk.dedit .dmoving .dcol{background:color-mix(in srgb,#2f7de1 5%,transparent)}
+html.desk.dedit .dcol:empty{outline:2px dashed color-mix(in srgb,#2f7de1 30%,transparent);min-height:160px}
+html.desk.dedit .dsplit{cursor:col-resize;touch-action:none}
+html.desk.dedit .dsplit::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:4px;margin-left:-2px;border-radius:4px;background:color-mix(in srgb,#2f7de1 45%,transparent);transition:background .15s}
+html.desk.dedit .dsplit:hover::after,html.desk.dedit .dsplit.on::after,html.desk.dedit .dsplit:focus-visible::after{background:#2f7de1}
 body.dresizing{cursor:col-resize;user-select:none}
+/* Boxes reshape to fit whichever column they're in */
 html.desk .dquick .dqg{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
 html.desk .dkpi.dsk{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line)}
 html.desk .dkpi.dsk .dk{border-left:0 !important;background:var(--card)}
 html.desk .dkpi.dsk .dk:hover{background:color-mix(in srgb,var(--ink) 4%,var(--card))}
+html.desk .dw .dkpi:not(.dsk){grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line)}
+html.desk .dw .dkpi:not(.dsk) .dk{border:0 !important;background:var(--card)}
+html.desk .dw .dkpi:not(.dsk) .dk.big{grid-column:span 2}
+html.desk .dw .dkpi .dk:nth-child(5){display:flex}
+html.desk .dw .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+html.desk .dw>.jlist{position:static;max-height:calc(100vh - var(--dtop) - 140px)}
+html.desk .jgrid{width:auto !important;margin:16px 20px 40px}
+html.desk .dw .tscroll,html.desk .dw>.dpan{overflow-x:auto}
 @container (max-width:520px){
-  html.desk .dkpi.dsk .dk:last-child:nth-child(odd){grid-column:1/-1}
-  html.desk .dkpi.dsk .dk{padding:12px 14px}
+  html.desk .dw .dkpi:not(.dsk) .dk.big{grid-column:1/-1}
+  html.desk .dkpi .dk{padding:12px 14px}
   html.desk .dquick .dqg{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:2px 12px 14px}
   html.desk .dquick .dq{padding:0 10px;font-size:13.5px;gap:7px;justify-content:flex-start}
   html.desk .dtodo .drow{padding:10px 14px}
+}
+@container (max-width:720px){
+  html.desk .dw .jhd h1{font-size:30px;line-height:1.1}
+  html.desk .dw .jhd{flex-wrap:wrap;gap:12px}
 }
 @container (min-width:620px){
   html.desk .dtodo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -1901,6 +1922,12 @@ html.desk .dkpi.dsk .dk:hover{background:color-mix(in srgb,var(--ink) 4%,var(--c
   html.desk .dtodo .drow:nth-of-type(even){border-left:1px solid var(--line)}
 }
 @media (max-width:1180px){html.desk .dgrd{grid-template-columns:minmax(0,1fr);gap:16px}html.desk .dsplit{display:none}}
+html.desk .dw .dkpi{display:flex !important;flex-wrap:wrap;gap:1px;background:var(--line)}
+html.desk .dw .dkpi .dk{flex:1 1 150px;grid-column:auto !important;border:0 !important;background:var(--card)}
+html.desk .dw .dkpi .dk.big{flex:2 1 300px}
+html.desk .dw .kpis{display:flex !important;flex-wrap:wrap;gap:12px}
+html.desk .dw .kpis>.kpi{flex:1 1 170px;margin:0}
+html.desk .dw .note+.kpis,html.desk .dw .jhd+.kpis{margin-top:12px}
 </style>
 </head>
 <body>
