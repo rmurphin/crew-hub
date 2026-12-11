@@ -62,7 +62,7 @@ function doGet(e) {
       // Vehicles: everything for editors; the crew get the names and last odometer reading (for the receipt form).
       out.vehicles = data.editors[me] ? (data.vehicles || []) : (data.vehicles || []).filter(function (v) { return v.active; }).map(function (v) { return { name: v.name, last: v.last, lastDate: v.lastDate, active: true }; });
       if (data.editors[me]) out.service = data.service || [];
-      if (data.editors[me]) out.sales = sales_();  // Sales side: bids, GCs, people, proposal lines (office only)
+      if (data.editors[me]) out.sales = sales_(true);  // Sales side: bids, GCs, people, proposal lines (office only)
       out.pushPub = PropertiesService.getScriptProperties().getProperty('pushPub') || '';  // sign-out reminder: the sender's public push key
       // Hours and pay: everything for editors, only their own last three weeks for everyone else. Nobody else's pay rate.
       if (data.editors[me]) { out.hours = data.hours; out.pay = data.pay; out.reviews = reviews_(); out.pto = data.pto;
@@ -1370,9 +1370,12 @@ var PPL_H = ['ID', 'Name', 'Role', 'GC', 'Phone', 'Email', 'Notes'];
 var PROP_DEF = { incl: ['Labor, materials and equipment to complete the painting scope above', 'Surface prep per manufacturer\'s instructions', 'Two finish coats unless the spec calls for more', 'Daily cleanup of our work areas'],
   excl: ['Bonds, unless listed in the bid', 'Wall covering, staining of new millwork, and FRP', 'Patching of drywall beyond minor touch-up', 'Work after hours or on weekends', 'Lead or hazardous material abatement', 'Painting of factory-finished items'],
   terms: 'Price good for 30 days. Payment per the subcontract. Change orders billed at time and materials.' };
-function ymd_(v, tz) { if (v instanceof Date) return Utilities.formatDate(v, tz, 'yyyy-MM-dd'); v = String(v || '').trim(); return /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : ''; }
-function sales_() {
+function ymd_(v, tz) { if (v instanceof Date) return Utilities.formatDate(v, tz, 'yyyy-MM-dd'); v = String(v || '').trim();
+  var m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return m[3] + '-' + ('0' + m[1]).slice(-2) + '-' + ('0' + m[2]).slice(-2);
+  return /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : ''; }
+function sales_(merge) {
   var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone();
+  if (merge) salesPlain_(ss, tz);
   var cos = rows_(ss, 'GCs').filter(function (r) { return txt_(r, 'id') && txt_(r, 'name'); }).map(function (r) {
     return { id: txt_(r, 'id'), name: txt_(r, 'name'), kind: txt_(r, 'kind'), city: txt_(r, 'city'), notes: txt_(r, 'notes'),
       terms: { pay: txt_(r, 'pay terms'), ret: txt_(r, 'retainage %') === '' ? '' : num_(r['retainage %']), coi: ymd_(r['insurance cert expires'], tz), msa: ymd_(r['master agreement signed'], tz), days: Math.round(num_(r['days to pay'])) || 0 } }; });
@@ -1392,12 +1395,56 @@ function salesRow_(sh, head, id) {
 }
 function salesHead_(sh) { return sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(function (h) { return String(h).trim().toLowerCase(); }); }
 var BSTAT_ = function (b) { var to = b.to || []; return b.stage === 'new' ? 'New invite' : b.stage === 'pass' ? 'Passed' : to.some(function (t) { return t.st === 'won'; }) ? 'Won' : to.length && to.every(function (t) { return t.st === 'lost'; }) ? 'Lost' : to.some(function (t) { return t.st === 'sent'; }) ? 'Sent' : 'To price'; };
-function putBid_(ss, b, cosById) {
-  var sh = tab_(ss, 'Bids', BIDS_H, [90, 260, 90, 220, 100, 100, 260, 90, 300]), head = salesHead_(sh), row = salesRow_(sh, head, b.id) || firstEmpty_(sh, ['id']);
+function putBid_(ss, b, cosById, at) {
+  var sh = tab_(ss, 'Bids', BIDS_H, [90, 260, 90, 220, 100, 100, 260, 90, 300]), head = salesHead_(sh), row = at || salesRow_(sh, head, b.id) || firstEmpty_(sh, ['id', 'project']);
   var vals = head.map(function () { return ''; }), put = function (h, v) { if (head.indexOf(h) >= 0) vals[head.indexOf(h)] = v; };
   put('id', b.id); put('project', b.name); put('status', BSTAT_(b)); put('gcs', (b.to || []).map(function (t) { return (cosById[t.co] || {}).name || ''; }).filter(String).join(', '));
   put('bid due', b.due || ''); put('base bid', b.amount || ''); put('address', b.address || ''); put('got by', b.gotBy || ''); put('data', JSON.stringify(b));
   sh.getRange(row, 1, 1, head.length).setValues([vals]);
+}
+/* Plain rows: a row on the Bids tab with a Project but no ID was typed by a person or by Claude (the bid-invite
+   workflow adds one when a bid is priced or sent). Columns used: Project, Status (Sent or To price), GCs (names,
+   comma between), Bid due, Base bid, Address, Got by. Data may hold extra JSON: {"alts":[{"name","amount"}],
+   "scope":"…","notes":"…","addenda":2,"sent":"2026-12-12"}. It is folded into the bid with the same project name
+   (or address), usually the invite, and the plain row is removed. With no match it becomes a new bid. */
+function salesPlain_(ss, tz) {
+  var sh = ss.getSheetByName('Bids'); if (!sh || sh.getLastRow() < 2) return;
+  var head = salesHead_(sh), v = sh.getRange(2, 1, sh.getLastRow() - 1, head.length).getValues(), col = function (h) { return head.indexOf(h); };
+  var plain = []; v.forEach(function (r, i) { if (!String(r[col('id')]).trim() && String(r[col('project')] || '').trim()) plain.push(i + 2); });
+  if (!plain.length) return;
+  var lock = LockService.getScriptLock(); if (!lock.tryLock(5000)) return;  // someone is saving; the next open picks it up
+  try {
+    var clip = function (x, n) { return String(x === undefined || x === null ? '' : x).trim().slice(0, n || 300); };
+    var norm = function (x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]/g, ''); };
+    var money = function (x) { return Math.round((Number(String(x || '').replace(/[$,\s]/g, '')) || 0) * 100) / 100; };
+    var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd'), gone = [];
+    plain.forEach(function (rowNo) {
+      var S = sales_(), r = sh.getRange(rowNo, 1, 1, head.length).getValues()[0], get = function (h) { return col(h) < 0 ? '' : r[col(h)]; };
+      var x = {}; try { x = JSON.parse(String(get('data') || '{}')) || {}; } catch (e) { x = {}; }
+      var name = clip(get('project'), 200), addr = clip(get('address'), 300), st = clip(get('status')).toLowerCase();
+      var b = S.bids.filter(function (o) { return o.stage !== 'pass' && (norm(o.name) === norm(name) || (addr && norm(o.address) === norm(addr))); })[0];
+      var into = b ? salesRow_(sh, head, b.id) : 0;
+      if (!b) b = { id: 'b' + Utilities.getUuid().slice(0, 8), name: name, stage: null, to: [], address: addr, type: '', pw: false, due: '', dueTime: '', walk: '', amount: 0, alts: [], addenda: 0, chk: {}, scope: '', notes: '', got: today, gotBy: clip(get('got by'), 80) };
+      if (b.stage === 'new') b.stage = null;  // priced, so it's no longer just an invite
+      if (!b.address && addr) b.address = addr;
+      var due = ymd_(get('bid due'), tz); if (due) b.due = due;
+      if (money(get('base bid')) > 0) b.amount = money(get('base bid'));
+      clip(get('gcs'), 600).split(/\s*[,;]\s*/).filter(String).forEach(function (g) {
+        var w = norm(g.split(/[\s,]+/)[0]), co = S.cos.filter(function (c) { return norm(c.name) === norm(g) || (w.length > 3 && norm(c.name).indexOf(w) === 0); })[0];
+        if (!co) { co = { id: 'c' + Utilities.getUuid().slice(0, 8), name: g.replace(/,?\s+(inc\.?|llc|company llc|co\.?)$/i, ''), kind: 'GC', terms: {} }; salesWrite_(ss, 'co', 'put', co.id, co, clip); S = sales_(); }
+        if (!(b.to || []).some(function (t) { return t.co === co.id; })) b.to.push({ co: co.id, contact: '', st: 'bid', sent: '' });
+      });
+      if (Array.isArray(x.alts) && x.alts.length) b.alts = x.alts.slice(0, 20).map(function (a) { return { name: clip(a.name, 200), amount: money(a.amount), ok: false }; }).filter(function (a) { return a.name; });
+      if (x.scope) b.scope = clip(x.scope, 4000);
+      if (x.notes) b.notes = [b.notes, clip(x.notes, 1000)].filter(String).join('\n');
+      if (+x.addenda >= 0 && x.addenda !== undefined && x.addenda !== '') b.addenda = Math.round(+x.addenda);
+      if (st === 'sent') (b.to || []).forEach(function (t) { if (t.st === 'bid') { t.st = 'sent'; t.sent = ymd_(x.sent, tz) || today; } });
+      var cosById = {}; S.cos.forEach(function (c) { cosById[c.id] = c; });
+      putBid_(ss, b, cosById, into || rowNo);
+      if (into) gone.push(rowNo);
+    });
+    gone.sort(function (a, b) { return b - a; }).forEach(function (rw) { sh.deleteRow(rw); });
+  } finally { lock.releaseLock(); }
 }
 function saveSales_(b, me) {
   var ss = SpreadsheetApp.getActive(), it = b.item || {}, kind = b.kind, op = b.op === 'del' ? 'del' : 'put';
