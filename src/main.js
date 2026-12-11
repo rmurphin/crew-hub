@@ -232,6 +232,7 @@ async function load(manual) {
     if (DEMO) { d.me = d.demoUser; d.canEdit = !/[?&]crew\b/.test(location.search); if (!d.canEdit) { d.myHours = (d.hours || []).filter(h => h.who === d.me).map(({ rate, ...h }) => h); d.myPto = (d.pto || []).filter(p => p.who === d.me); delete d.hours; delete d.pay; delete d.pto; } }
     else if (__PREVIEW__) { d.me = (d.mockKeys || {})[S.key] || null; d.canEdit = (d.mockEditors || []).includes(d.me); if (!d.canEdit) { d.myReceipts = (d.receipts || []).filter(r => r.by === d.me); delete d.receipts; } } // preview only: sample data carries test codes
     if (!d.canEdit && d.jobs) d.jobs = d.jobs.filter(j => !isOH(j));
+    if (d.sales) { Object.assign(d, (SQ.length || S.sBusy) && S.data?.bids ? { bids: S.data.bids, cos: S.data.cos, people: S.data.people, propCfg: S.data.propCfg } : d.sales); delete d.sales; }  // Sales side (office only)
     S.offline = false;
     if (!d.me) { S.bad = true; S.me = S.data = null; store.set('me', null); store.set('data', null); }
     else { S.bad = false; S.me = d.me; fresh = trackChanges(S.data, d); S.data = d; store.set('me', d.me); store.set('data', d); }
@@ -3003,7 +3004,9 @@ if (!PREVIEW && 'serviceWorker' in navigator) {
    Riley, 2026-12-10: a CRM side inside Crew Hub, its own side of the app with a Field / Sales switch.
    Follow-ups page was tried and dropped (Riley: unnecessary). Round 2 adds: one project bid to several GCs,
    new invites from email (Bid it / Pass), addenda checklist before Sent, alternates, proposal, GC terms, backlog.
-   Beta: runs on the demo company only (S.data.bids comes from demoSales); nothing is saved yet. */
+   2026-12-11: real. Saved to the sheet (Bids, GCs, People tabs; proposal lines in a script property) for people with
+   Can edit. New invites come from each office person's own Invite reader script (gas/InviteReader.gs), once a day.
+   The demo company still uses made-up data from demoSales and saves nothing. */
 const SALES_TABS = ['bids', 'ppl'], isSalesTab = t => SALES_TABS.includes(t);
 const salesOn = () => canEdit() && !!S.data?.bids;
 const side = () => salesOn() && store.get('side') === 'sales' ? 'sales' : 'field';
@@ -3085,7 +3088,7 @@ function bidRow(b) {
 // A new invite from email: a card with Pass / Bid it, or Add to the bid it duplicates.
 function inviteCard(b) {
   const dup = sameProject(b), co = coBy(b.to[0]?.co);
-  return `<div class="card nib"><button class="nibt" data-sx="bid" data-id="${b.id}"><span class="nibs">${MAIL_I}${esc(co?.name || 'Invite')} · ${agoTxt(b.got)}</span><b>${esc(b.name)}${b.pw ? '<span class="pill pwp">PW</span>' : ''}</b>
+  return `<div class="card nib"><button class="nibt" data-sx="bid" data-id="${b.id}"><span class="nibs">${MAIL_I}${esc(co?.name || 'Invite')}${b.gotBy && b.gotBy !== S.me ? ` · ${esc(b.gotBy.split(' ')[0])}'s email` : ''} · ${agoTxt(b.got)}</span><b>${esc(b.name)}${b.pw ? '<span class="pill pwp">PW</span>' : ''}</b>
     <small>${esc([city(b.address), b.due ? 'due ' + dueTxt(b.due, b.dueTime) : ''].filter(Boolean).join(' · '))}</small></button>
     ${dup ? `<p class="nibd">Same project as your bid to ${esc(gcNames(dup))}.</p>` : ''}
     <div class="nibb"><button class="fbt" data-sx="pass" data-id="${b.id}">Pass</button>${dup ? `<button class="fbt ok" data-sx="merge" data-id="${b.id}">${CHECK_I}Add to that bid</button>` : `<button class="fbt ok" data-sx="bidit" data-id="${b.id}">${CHECK_I}Bid it</button>`}</div></div>`;
@@ -3107,7 +3110,7 @@ function bidPage(id) {
   const s = bStat(b), left = chkLeft(b), w = wonTo(b), back = SAV.from === 'co' || SAV.from === 'p';
   const kv = [['Bid due', b.due ? `${longD(b.due)}${b.dueTime ? ' · ' + esc(b.dueTime) : ''}` : ''], ['Walk-through', b.walk ? longD(b.walk) + (b.walkNote ? ' · ' + esc(b.walkNote) : '') : ''],
     ['Address', b.address ? `<a href="https://maps.google.com/?q=${encodeURIComponent(b.address)}" target="_blank" rel="noopener">${esc(b.address)}</a>` : ''], ['Type', esc(b.type || '')], ['Wage', b.pw ? 'Prevailing wage' : ''],
-    ['Plans', b.plans ? `<a href="${esc(b.plans)}" target="_blank" rel="noopener">Open plans</a>` : ''], ['Invite', b.mail ? `<a href="${esc(b.mail)}" target="_blank" rel="noopener">Open the email</a> · ${shortD(b.got)}` : '']].filter(x => x[1]);
+    ['Plans', b.plans ? `<a href="${esc(b.plans)}" target="_blank" rel="noopener">Open plans</a>` : ''], ['Invite', b.gotBy && b.gotBy !== S.me ? `In ${esc(b.gotBy.split(' ')[0])}'s email · ${shortD(b.got)}` : b.mail ? `<a href="${esc(b.mail)}" target="_blank" rel="noopener">Open the email</a> · ${shortD(b.got)}` : '']].filter(x => x[1]);
   // Status band: what this bid needs next.
   let band = '';
   if (s === 'new') band = `<div class="bsb"><span><b>New invite</b><small>Came in by email ${agoTxt(b.got)}</small></span><span class="bsbb"><button class="fbt" data-sx="pass" data-id="${id}">Pass</button><button class="fbt ok" data-sx="${sameProject(b) ? 'merge' : 'bidit'}" data-id="${id}">${CHECK_I}${sameProject(b) ? 'Add to bid' : 'Bid it'}</button></span></div>`;
@@ -3144,6 +3147,22 @@ function makeJob(b) {
   jobs.push({ id, name: b.name, gc: coBy(w?.co)?.name || '', address: b.address || '', type: b.type || '', status: 'Not Started', start: '', pw: b.pw ? { rate: b.pwRate || 55.64 } : null, scope: [], subs: [], crewNotes: '',
     site: p ? { contact: `${p.name} (${p.role || 'GC'})`, phone: p.phone || '' } : {}, color: PALETTE.find(c => !used.includes(c)) || PALETTE[0], fromBid: b.id });
   b.job = id; return id;
+}
+
+// The real one: adds the job to the Jobs tab (next job number, GC and its contact from the bid), then links the bid to it.
+async function makeJobLive(b) {
+  if (S.mkBusy) return; S.mkBusy = true; buzz(); toast('Adding the job…');
+  const w = wonTo(b), p = pBy(w?.contact), id = nextJobId();
+  const item = { id, name: b.name, gc: coBy(w?.co)?.name || '', address: b.address || '', type: b.type || '', status: 'Not Started', start: '', rate: '', crewNotes: '',
+    contact: p ? p.name + (p.role ? ` (${p.role})` : '') : '', phone: p?.phone || '', email: p?.email || '', access: '' };
+  try {
+    const r = await postT({ u: S.key, action: 'job', op: 'add', item }, 20000);
+    if (!r.ok) return toast(r.error || 'Could not add the job. Try again.');
+    b.job = id; sSave('bid', b); await load();
+    if ($('#sheet .bidp') && bidBy(b.id)) bidPage(b.id);
+    toast(`${id} added to Jobs under Coming up.${b.pw ? ' Set its prevailing wage rate on the job.' : ''}`, { label: 'Open', fn: () => openFromSales(id) });
+  } catch (e) { toast('No signal. The job wasn\'t added. Try again when you have service.'); }
+  finally { S.mkBusy = false; }
 }
 
 /* Proposal: the quote for one GC, from the bid. Standard includes and excludes are kept once for every proposal. */
@@ -3226,7 +3245,26 @@ function personPage(id) {
   </div></div>`);
 }
 
-/* Forms (beta: saved on this screen only) */
+/* Saving: every Sales change goes to the sheet, one at a time and in order (a new GC before the bid that uses it).
+   The latest copy of a thing is what gets sent, so tapping five checklist boxes fast sends one save, not five. */
+const SQ = [];
+function sSave(kind, item, op = 'put') {
+  store.set('data', S.data);
+  if (DEMO || __PREVIEW__ || !item) return;
+  if (!SQ.some(q => q.kind === kind && q.op === op && q.item.id === item.id)) SQ.push({ kind, op, item });
+  sPump();
+}
+async function sPump() {
+  if (S.sBusy) return; S.sBusy = true;
+  try {
+    while (SQ.length) { const q = SQ[0];
+      try { const r = await postT({ u: S.key, action: 'sales', kind: q.kind, op: q.op, item: q.item }, 20000); if (!r.ok) toast(r.error || 'That change didn\'t save. Try again.'); }
+      catch (e) { SQ.length = 0; toast('No signal, so your last Sales change didn\'t save. Pull down to refresh and try again when you have service.'); break; }
+      SQ.shift(); }
+  } finally { S.sBusy = false; }
+}
+
+/* Forms */
 function sForm(kind, v) { SAV.form = { kind, v, err: '' }; drawSForm(); }
 function drawSForm() {
   const f = SAV.form, v = f.v, opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
@@ -3268,7 +3306,7 @@ function drawSForm() {
     ${f.err ? `<p class="ferr" role="alert">${esc(f.err)}</p>` : ''}<div class="btns${del ? '' : ' one'}"><button class="btn go" data-sx="fsave2">Save</button>${del ? `<button class="btn del" data-sx="altdel">Delete</button>` : ''}</div></div></div>`);
 }
 const coFind = name => { const n = String(name || '').trim(); if (!n) return ''; let c = (S.data.cos || []).find(x => x.name.toLowerCase() === n.toLowerCase());
-  if (!c) { c = { id: 'c' + Date.now().toString(36), name: n, kind: 'GC', terms: {} }; S.data.cos.push(c); } return c.id; };
+  if (!c) { c = { id: 'c' + Date.now().toString(36), name: n, kind: 'GC', terms: {} }; S.data.cos.push(c); sSave('co', c); } return c.id; };
 const amt = x => +String(x || '').replace(/[$,\s]/g, '') || 0;
 function sFormSave() {
   const f = SAV.form, v = f.v, need = { bid: ['name', 'Type the project name.'], person: ['name', 'Type their name.'], co: ['name', 'Type the GC name.'], gcadd: ['coName', 'Pick the GC.'], alt: ['name', 'Say what the alternate covers.'] }[f.kind];
@@ -3277,13 +3315,13 @@ function sFormSave() {
   const nid = () => Date.now().toString(36), b = bidBy(SAV.bid);
   if (f.kind === 'bid') { const o = v.id ? bidBy(v.id) : { id: 'b' + nid(), to: v.coName ? [{ co: coFind(v.coName), contact: v.contact || '', st: 'bid' }] : [], chk: {}, alts: [], addenda: 0 };
     Object.assign(o, { name: v.name.trim(), address: v.address || '', due: v.due || '', dueTime: v.dueTime || '', walk: v.walk || '', amount: amt(v.amount), type: v.type || '', pw: !!v.pw, needBond: !!v.needBond, needCoi: !!v.needCoi, plans: v.plans || '', scope: v.scope || '', notes: v.notes || '' });
-    if (!v.id) S.data.bids.push(o); SAV.form = null; toast(v.id ? 'Bid saved.' : 'Bid added to To price.'); render(); SAV.from = null; return bidPage(o.id); }
+    if (!v.id) S.data.bids.push(o); sSave('bid', o); SAV.form = null; toast(v.id ? 'Bid saved.' : 'Bid added to To price.'); render(); SAV.from = null; return bidPage(o.id); }
   if (f.kind === 'gcadd') { const co = coFind(v.coName); if (b.to.some(t => t.co === co)) { f.err = 'That GC is already on this bid.'; return drawSForm(); }
-    b.to.push({ co, contact: v.contact || '', st: bStat(b) === 'sent' ? 'sent' : 'bid', sent: bStat(b) === 'sent' ? today() : '' }); SAV.form = null; render(); return bidPage(b.id); }
-  if (f.kind === 'alt') { b.alts = b.alts || []; const a = { name: v.name.trim(), amount: amt(v.amount), ok: v.ok || false }; if (v.i != null) b.alts[v.i] = a; else b.alts.push(a); SAV.form = null; render(); return bidPage(b.id); }
-  if (f.kind === 'std') { const ln = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean); Object.assign(S.data.propCfg, { incl: ln(v.incl), excl: ln(v.excl), terms: (v.terms || '').trim() }); SAV.form = null; toast('Saved for every proposal.'); return propPage(SAV.bid); }
-  if (f.kind === 'person') { const o = v.id ? pBy(v.id) : { id: 'p' + nid() }; Object.assign(o, { name: v.name.trim(), role: v.role || '', co: coFind(v.coName), phone: v.phone || '', email: v.email || '', notes: v.notes || '' }); if (!v.id) S.data.people.push(o); SAV.form = null; toast('Contact saved.'); render(); return personPage(o.id); }
-  const c = coBy(v.id); Object.assign(c, { name: v.name.trim(), kind: v.kind || '', city: v.city || '', notes: v.notes || '', terms: { ...(c.terms || {}), pay: v.pay || '', ret: v.ret === '' ? '' : amt(v.ret), coi: v.coi || '', msa: v.msa || '' } }); SAV.form = null; render(); return coPage(v.id);
+    b.to.push({ co, contact: v.contact || '', st: bStat(b) === 'sent' ? 'sent' : 'bid', sent: bStat(b) === 'sent' ? today() : '' }); sSave('bid', b); SAV.form = null; render(); return bidPage(b.id); }
+  if (f.kind === 'alt') { b.alts = b.alts || []; const a = { name: v.name.trim(), amount: amt(v.amount), ok: v.ok || false }; if (v.i != null) b.alts[v.i] = a; else b.alts.push(a); sSave('bid', b); SAV.form = null; render(); return bidPage(b.id); }
+  if (f.kind === 'std') { const ln = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean); Object.assign(S.data.propCfg, { incl: ln(v.incl), excl: ln(v.excl), terms: (v.terms || '').trim() }); sSave('cfg', { id: 'cfg', ...S.data.propCfg }); SAV.form = null; toast('Saved for every proposal.'); return propPage(SAV.bid); }
+  if (f.kind === 'person') { const o = v.id ? pBy(v.id) : { id: 'p' + nid() }; Object.assign(o, { name: v.name.trim(), role: v.role || '', co: coFind(v.coName), phone: v.phone || '', email: v.email || '', notes: v.notes || '' }); if (!v.id) S.data.people.push(o); sSave('person', o); SAV.form = null; toast('Contact saved.'); render(); return personPage(o.id); }
+  const c = coBy(v.id); Object.assign(c, { name: v.name.trim(), kind: v.kind || '', city: v.city || '', notes: v.notes || '', terms: { ...(c.terms || {}), pay: v.pay || '', ret: v.ret === '' ? '' : amt(v.ret), coi: v.coi || '', msa: v.msa || '' } }); sSave('co', c); SAV.form = null; render(); return coPage(v.id);
 }
 function salesAdd(k) { SAV.from = null; SAV.back = null; if (k === 'bid') return sForm('bid', { due: addDays(today(), 7) }); return sForm('person', {}); }
 const SALES_ADD = [['bid', BID_I, 'Bid', 'A bid invite or ITB to price'], ['person', PPL_I, 'GC contact', 'A PM, super, estimator or customer']];
@@ -3292,16 +3330,16 @@ document.addEventListener('click', e => {
   const sd = e.target.closest('[data-side]'); if (sd) return setSide(sd.dataset.side);
   const el = e.target.closest('[data-sx]'); if (!el) return; const d = el.dataset, x = d.sx;
   if (el.classList.contains('ov') && e.target !== el) return;
-  const b = bidBy(SAV.bid), redraw = () => { render(); bidPage(b.id); };
+  const b = bidBy(SAV.bid), redraw = () => { sSave('bid', b); render(); bidPage(b.id); };
   if (x === 'bid') { buzz(); if (!$('#sheet .cop, #sheet .perp')) SAV.from = null; else SAV.from = $('#sheet .cop') ? 'co' : 'p'; return bidPage(d.id); }
   if (x === 'co') { buzz(); return coPage(d.id); }
   if (x === 'person') { buzz(); if (!$('#sheet .cop')) SAV.from = null; return personPage(d.id); }
   if (x === 'close') { SAV.from = null; return closeSheet(); }
   if (x === 'back') { if (SAV.from === 'p' && SAV.p && $('#sheet .bidp')) { SAV.from = SAV.co ? 'co' : null; return personPage(SAV.p); } return SAV.co ? coPage(SAV.co) : closeSheet(); }
   if (x === 'bidit' || x === 'pass' || x === 'merge') { const nb = bidBy(d.id); buzz();
-    if (x === 'bidit') { nb.stage = null; toast('Moved to To price.'); }
-    else if (x === 'pass') { nb.stage = 'pass'; nb.decided = today(); toast('Passed.', { label: 'Undo', fn: () => { nb.stage = 'new'; render(); } }); }
-    else { const into = sameProject(nb); nb.to.forEach(t => { if (!into.to.some(o => o.co === t.co)) into.to.push({ ...t, st: bStat(into) === 'sent' ? 'bid' : t.st }); }); S.data.bids.splice(S.data.bids.indexOf(nb), 1); toast(`Added to ${into.name}.`); render(); return $('#sheet .bidp') ? bidPage(into.id) : undefined; }
+    if (x === 'bidit') { nb.stage = null; sSave('bid', nb); toast('Moved to To price.'); }
+    else if (x === 'pass') { nb.stage = 'pass'; nb.decided = today(); sSave('bid', nb); toast('Passed.', { label: 'Undo', fn: () => { nb.stage = 'new'; sSave('bid', nb); render(); } }); }
+    else { const into = sameProject(nb); nb.to.forEach(t => { if (!into.to.some(o => o.co === t.co)) into.to.push({ ...t, st: bStat(into) === 'sent' ? 'bid' : t.st }); }); S.data.bids.splice(S.data.bids.indexOf(nb), 1); sSave('bid', into); sSave('bid', { id: nb.id }, 'del'); toast(`Added to ${into.name}.`); render(); return $('#sheet .bidp') ? bidPage(into.id) : undefined; }
     render(); return $('#sheet .bidp') ? (x === 'pass' ? closeSheet() : bidPage(nb.id)) : undefined; }
   if (x === 'sendall') { const left = chkLeft(b); if (left.length) { toast(`Finish the checklist first: ${left.map(l => l[1].replace(/ \(\d+\)$/, '')).join(', ')}.`); const c = $('#sheet .chkc'); if (c) { c.scrollIntoView({ block: 'center', behavior: 'smooth' }); glow(c, 250); } return; }
     if (!b.amount) return toast('Type the base bid first (Edit bid).');
@@ -3318,7 +3356,7 @@ document.addEventListener('click', e => {
   if (x === 'altedit') { const a = b.alts[+d.i]; return sForm('alt', { i: +d.i, name: a.name, amount: String(a.amount), ok: a.ok }); }
   if (x === 'altdel') { b.alts.splice(SAV.form.v.i, 1); SAV.form = null; return redraw(); }
   if (x === 'gcadd') return sForm('gcadd', {});
-  if (x === 'mkjob') { const id = makeJob(b); buzz(); redraw(); return toast(`${id} added to Jobs under Coming up.`, { label: 'Open', fn: () => openFromSales(id) }); }
+  if (x === 'mkjob') { if (!DEMO && !__PREVIEW__) return makeJobLive(b); const id = makeJob(b); buzz(); redraw(); return toast(`${id} added to Jobs under Coming up.`, { label: 'Open', fn: () => openFromSales(id) }); }
   if (x === 'openjob') return openFromSales(d.id);
   if (x === 'prop') { SAV.propTo = null; return propPage(b.id); }
   if (x === 'propto') { SAV.propTo = d.v; return propPage(b.id); }
@@ -3361,7 +3399,7 @@ function demoSales(d) {
   const B = (id, name, to, address, o) => ({ id, name, to, address, type: 'Commercial', chk: {}, alts: [], addenda: 0, ...o });
   d.bids = [
     B('n1', 'Kalama Fire Station 3 Seismic Upgrade', [T('c4', 'p7')], '120 N 1st St, Kalama, WA 98625', { stage: 'new', got: t, due: D(19), dueTime: '11 AM', walk: D(6), pw: true, mail: '#', type: 'Interior + Exterior' }),
-    B('n2', 'Salmon Creek Fire Station 7', [T('c6', 'p10')], '11000 NE 117th Ave, Vancouver, WA 98682', { stage: 'new', got: D(-1), due: D(9), pw: true, mail: '#' }),
+    B('n2', 'Salmon Creek Fire Station 7', [T('c6', 'p10')], '11000 NE 117th Ave, Vancouver, WA 98682', { stage: 'new', got: D(-1), due: D(9), pw: true, mail: '#', gotBy: 'Jordan Lee' }),
     B('n3', 'Hockinson Middle School Gym Repaint', [T('c1', 'p2')], '15916 NE 182nd Ave, Brush Prairie, WA 98606', { stage: 'new', got: D(-2), due: D(23), dueTime: '2 PM', pw: true, mail: '#', type: 'Interior' }),
     B('b1', 'Fircrest Middle School Gym', [T('c1', 'p2'), T('c5', 'p8')], '5400 NE 72nd Ave, Vancouver, WA 98661', { due: D(1), dueTime: '2 PM', walk: D(-3), pw: true, type: 'Interior', needBond: true, addenda: 2, chk: { addenda: true, form: true }, amount: 64800,
       alts: [{ name: 'Exterior doors and frames', amount: 4200 }], plans: 'https://example.com/plans/fircrest', scope: 'Interior painting per spec 09 91 00: gym walls and ceiling deck, bleacher rails, locker rooms and corridors 100-140.', notes: 'Alt 1: exterior doors and frames.', mail: '#', got: D(-16) }),

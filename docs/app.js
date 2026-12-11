@@ -240,7 +240,7 @@
       let r = await fetch(DEMO ? "demo.json" : PREVIEW ? DATA_URL : DATA_URL + "?u=" + encodeURIComponent(S.key), { cache: "no-store" });
       if (!r.ok) throw new Error("http");
       let d = await r.json();
-      DEMO && (d = demoDates(d), demoLabor(d), demoVehicles(d), demoSales(d)), DEMO && (d.me = d.demoUser, d.canEdit = !/[?&]crew\b/.test(location.search), d.canEdit || (d.myHours = (d.hours || []).filter((h) => h.who === d.me).map(({ rate, ...h }) => h), d.myPto = (d.pto || []).filter((p) => p.who === d.me), delete d.hours, delete d.pay, delete d.pto)), !d.canEdit && d.jobs && (d.jobs = d.jobs.filter((j) => !isOH(j))), S.offline = !1, d.me ? (S.bad = !1, S.me = d.me, fresh = trackChanges(S.data, d), S.data = d, store.set("me", d.me), store.set("data", d)) : (S.bad = !0, S.me = S.data = null, store.set("me", null), store.set("data", null));
+      DEMO && (d = demoDates(d), demoLabor(d), demoVehicles(d), demoSales(d)), DEMO && (d.me = d.demoUser, d.canEdit = !/[?&]crew\b/.test(location.search), d.canEdit || (d.myHours = (d.hours || []).filter((h) => h.who === d.me).map(({ rate, ...h }) => h), d.myPto = (d.pto || []).filter((p) => p.who === d.me), delete d.hours, delete d.pay, delete d.pto)), !d.canEdit && d.jobs && (d.jobs = d.jobs.filter((j) => !isOH(j))), d.sales && (Object.assign(d, (SQ.length || S.sBusy) && S.data?.bids ? { bids: S.data.bids, cos: S.data.cos, people: S.data.people, propCfg: S.data.propCfg } : d.sales), delete d.sales), S.offline = !1, d.me ? (S.bad = !1, S.me = d.me, fresh = trackChanges(S.data, d), S.data = d, store.set("me", d.me), store.set("data", d)) : (S.bad = !0, S.me = S.data = null, store.set("me", null), store.set("data", null));
     } catch {
       S.offline = !0;
     }
@@ -1627,7 +1627,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612110321".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612110418".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -3511,7 +3511,7 @@
   }
   function inviteCard(b) {
     let dup = sameProject(b), co = coBy(b.to[0]?.co);
-    return `<div class="card nib"><button class="nibt" data-sx="bid" data-id="${b.id}"><span class="nibs">${MAIL_I}${esc(co?.name || "Invite")} \xB7 ${agoTxt(b.got)}</span><b>${esc(b.name)}${b.pw ? '<span class="pill pwp">PW</span>' : ""}</b>
+    return `<div class="card nib"><button class="nibt" data-sx="bid" data-id="${b.id}"><span class="nibs">${MAIL_I}${esc(co?.name || "Invite")}${b.gotBy && b.gotBy !== S.me ? ` \xB7 ${esc(b.gotBy.split(" ")[0])}'s email` : ""} \xB7 ${agoTxt(b.got)}</span><b>${esc(b.name)}${b.pw ? '<span class="pill pwp">PW</span>' : ""}</b>
     <small>${esc([city(b.address), b.due ? "due " + dueTxt(b.due, b.dueTime) : ""].filter(Boolean).join(" \xB7 "))}</small></button>
     ${dup ? `<p class="nibd">Same project as your bid to ${esc(gcNames(dup))}.</p>` : ""}
     <div class="nibb"><button class="fbt" data-sx="pass" data-id="${b.id}">Pass</button>${dup ? `<button class="fbt ok" data-sx="merge" data-id="${b.id}">${CHECK_I}Add to that bid</button>` : `<button class="fbt ok" data-sx="bidit" data-id="${b.id}">${CHECK_I}Bid it</button>`}</div></div>`;
@@ -3534,7 +3534,7 @@
       ["Type", esc(b.type || "")],
       ["Wage", b.pw ? "Prevailing wage" : ""],
       ["Plans", b.plans ? `<a href="${esc(b.plans)}" target="_blank" rel="noopener">Open plans</a>` : ""],
-      ["Invite", b.mail ? `<a href="${esc(b.mail)}" target="_blank" rel="noopener">Open the email</a> \xB7 ${shortD(b.got)}` : ""]
+      ["Invite", b.gotBy && b.gotBy !== S.me ? `In ${esc(b.gotBy.split(" ")[0])}'s email \xB7 ${shortD(b.got)}` : b.mail ? `<a href="${esc(b.mail)}" target="_blank" rel="noopener">Open the email</a> \xB7 ${shortD(b.got)}` : ""]
     ].filter((x) => x[1]), band = "";
     if (s === "new") band = `<div class="bsb"><span><b>New invite</b><small>Came in by email ${agoTxt(b.got)}</small></span><span class="bsbb"><button class="fbt" data-sx="pass" data-id="${id}">Pass</button><button class="fbt ok" data-sx="${sameProject(b) ? "merge" : "bidit"}" data-id="${id}">${CHECK_I}${sameProject(b) ? "Add to bid" : "Bid it"}</button></span></div>`;
     else if (s === "bid") band = `<div class="bsb"><span><b>To price</b><small>Due ${dueTxt(b.due, b.dueTime)}</small></span><span class="bsbb"><button class="fbt ok${left.length ? " dim" : ""}" data-sx="sendall">Mark sent</button></span></div>`;
@@ -3583,6 +3583,34 @@
       color: PALETTE.find((c) => !used.includes(c)) || PALETTE[0],
       fromBid: b.id
     }), b.job = id, id;
+  }
+  async function makeJobLive(b) {
+    if (S.mkBusy) return;
+    S.mkBusy = !0, buzz(), toast("Adding the job\u2026");
+    let w = wonTo(b), p = pBy(w?.contact), id = nextJobId(), item = {
+      id,
+      name: b.name,
+      gc: coBy(w?.co)?.name || "",
+      address: b.address || "",
+      type: b.type || "",
+      status: "Not Started",
+      start: "",
+      rate: "",
+      crewNotes: "",
+      contact: p ? p.name + (p.role ? ` (${p.role})` : "") : "",
+      phone: p?.phone || "",
+      email: p?.email || "",
+      access: ""
+    };
+    try {
+      let r = await postT({ u: S.key, action: "job", op: "add", item }, 2e4);
+      if (!r.ok) return toast(r.error || "Could not add the job. Try again.");
+      b.job = id, sSave("bid", b), await load(), $("#sheet .bidp") && bidBy(b.id) && bidPage(b.id), toast(`${id} added to Jobs under Coming up.${b.pw ? " Set its prevailing wage rate on the job." : ""}`, { label: "Open", fn: () => openFromSales(id) });
+    } catch {
+      toast("No signal. The job wasn't added. Try again when you have service.");
+    } finally {
+      S.mkBusy = !1;
+    }
   }
   function propPage(id) {
     let b = bidBy(id), cfg = S.data.propCfg, to = b.to.find((t) => t.co === SAV.propTo) || wonTo(b) || b.to[0], c = coBy(to?.co), p = pBy(to?.contact);
@@ -3669,6 +3697,30 @@
     <div class="btns one"><button class="btn" data-sx="pedit">${PENCIL}Edit</button></div>
   </div></div>`);
   }
+  var SQ = [];
+  function sSave(kind, item, op = "put") {
+    store.set("data", S.data), !(DEMO || !item) && (SQ.some((q) => q.kind === kind && q.op === op && q.item.id === item.id) || SQ.push({ kind, op, item }), sPump());
+  }
+  async function sPump() {
+    if (!S.sBusy) {
+      S.sBusy = !0;
+      try {
+        for (; SQ.length; ) {
+          let q = SQ[0];
+          try {
+            let r = await postT({ u: S.key, action: "sales", kind: q.kind, op: q.op, item: q.item }, 2e4);
+            r.ok || toast(r.error || "That change didn't save. Try again.");
+          } catch {
+            SQ.length = 0, toast("No signal, so your last Sales change didn't save. Pull down to refresh and try again when you have service.");
+            break;
+          }
+          SQ.shift();
+        }
+      } finally {
+        S.sBusy = !1;
+      }
+    }
+  }
   function sForm(kind, v) {
     SAV.form = { kind, v, err: "" }, drawSForm();
   }
@@ -3698,7 +3750,7 @@
     let n = String(name || "").trim();
     if (!n) return "";
     let c = (S.data.cos || []).find((x) => x.name.toLowerCase() === n.toLowerCase());
-    return c || (c = { id: "c" + Date.now().toString(36), name: n, kind: "GC", terms: {} }, S.data.cos.push(c)), c.id;
+    return c || (c = { id: "c" + Date.now().toString(36), name: n, kind: "GC", terms: {} }, S.data.cos.push(c), sSave("co", c)), c.id;
   }, amt = (x) => +String(x || "").replace(/[$,\s]/g, "") || 0;
   function sFormSave() {
     let f = SAV.form, v = f.v, need = { bid: ["name", "Type the project name."], person: ["name", "Type their name."], co: ["name", "Type the GC name."], gcadd: ["coName", "Pick the GC."], alt: ["name", "Say what the alternate covers."] }[f.kind];
@@ -3709,28 +3761,28 @@
     let nid = () => Date.now().toString(36), b = bidBy(SAV.bid);
     if (f.kind === "bid") {
       let o = v.id ? bidBy(v.id) : { id: "b" + nid(), to: v.coName ? [{ co: coFind(v.coName), contact: v.contact || "", st: "bid" }] : [], chk: {}, alts: [], addenda: 0 };
-      return Object.assign(o, { name: v.name.trim(), address: v.address || "", due: v.due || "", dueTime: v.dueTime || "", walk: v.walk || "", amount: amt(v.amount), type: v.type || "", pw: !!v.pw, needBond: !!v.needBond, needCoi: !!v.needCoi, plans: v.plans || "", scope: v.scope || "", notes: v.notes || "" }), v.id || S.data.bids.push(o), SAV.form = null, toast(v.id ? "Bid saved." : "Bid added to To price."), render(), SAV.from = null, bidPage(o.id);
+      return Object.assign(o, { name: v.name.trim(), address: v.address || "", due: v.due || "", dueTime: v.dueTime || "", walk: v.walk || "", amount: amt(v.amount), type: v.type || "", pw: !!v.pw, needBond: !!v.needBond, needCoi: !!v.needCoi, plans: v.plans || "", scope: v.scope || "", notes: v.notes || "" }), v.id || S.data.bids.push(o), sSave("bid", o), SAV.form = null, toast(v.id ? "Bid saved." : "Bid added to To price."), render(), SAV.from = null, bidPage(o.id);
     }
     if (f.kind === "gcadd") {
       let co = coFind(v.coName);
-      return b.to.some((t) => t.co === co) ? (f.err = "That GC is already on this bid.", drawSForm()) : (b.to.push({ co, contact: v.contact || "", st: bStat(b) === "sent" ? "sent" : "bid", sent: bStat(b) === "sent" ? today() : "" }), SAV.form = null, render(), bidPage(b.id));
+      return b.to.some((t) => t.co === co) ? (f.err = "That GC is already on this bid.", drawSForm()) : (b.to.push({ co, contact: v.contact || "", st: bStat(b) === "sent" ? "sent" : "bid", sent: bStat(b) === "sent" ? today() : "" }), sSave("bid", b), SAV.form = null, render(), bidPage(b.id));
     }
     if (f.kind === "alt") {
       b.alts = b.alts || [];
       let a = { name: v.name.trim(), amount: amt(v.amount), ok: v.ok || !1 };
-      return v.i != null ? b.alts[v.i] = a : b.alts.push(a), SAV.form = null, render(), bidPage(b.id);
+      return v.i != null ? b.alts[v.i] = a : b.alts.push(a), sSave("bid", b), SAV.form = null, render(), bidPage(b.id);
     }
     if (f.kind === "std") {
       let ln = (t) => String(t || "").split(`
 `).map((x) => x.trim()).filter(Boolean);
-      return Object.assign(S.data.propCfg, { incl: ln(v.incl), excl: ln(v.excl), terms: (v.terms || "").trim() }), SAV.form = null, toast("Saved for every proposal."), propPage(SAV.bid);
+      return Object.assign(S.data.propCfg, { incl: ln(v.incl), excl: ln(v.excl), terms: (v.terms || "").trim() }), sSave("cfg", { id: "cfg", ...S.data.propCfg }), SAV.form = null, toast("Saved for every proposal."), propPage(SAV.bid);
     }
     if (f.kind === "person") {
       let o = v.id ? pBy(v.id) : { id: "p" + nid() };
-      return Object.assign(o, { name: v.name.trim(), role: v.role || "", co: coFind(v.coName), phone: v.phone || "", email: v.email || "", notes: v.notes || "" }), v.id || S.data.people.push(o), SAV.form = null, toast("Contact saved."), render(), personPage(o.id);
+      return Object.assign(o, { name: v.name.trim(), role: v.role || "", co: coFind(v.coName), phone: v.phone || "", email: v.email || "", notes: v.notes || "" }), v.id || S.data.people.push(o), sSave("person", o), SAV.form = null, toast("Contact saved."), render(), personPage(o.id);
     }
     let c = coBy(v.id);
-    return Object.assign(c, { name: v.name.trim(), kind: v.kind || "", city: v.city || "", notes: v.notes || "", terms: { ...c.terms || {}, pay: v.pay || "", ret: v.ret === "" ? "" : amt(v.ret), coi: v.coi || "", msa: v.msa || "" } }), SAV.form = null, render(), coPage(v.id);
+    return Object.assign(c, { name: v.name.trim(), kind: v.kind || "", city: v.city || "", notes: v.notes || "", terms: { ...c.terms || {}, pay: v.pay || "", ret: v.ret === "" ? "" : amt(v.ret), coi: v.coi || "", msa: v.msa || "" } }), sSave("co", c), SAV.form = null, render(), coPage(v.id);
   }
   function salesAdd(k) {
     return SAV.from = null, SAV.back = null, k === "bid" ? sForm("bid", { due: addDays(today(), 7) }) : sForm("person", {});
@@ -3744,7 +3796,7 @@
     let d = el.dataset, x = d.sx;
     if (el.classList.contains("ov") && e.target !== el) return;
     let b = bidBy(SAV.bid), redraw = () => {
-      render(), bidPage(b.id);
+      sSave("bid", b), render(), bidPage(b.id);
     };
     if (x === "bid")
       return buzz(), $("#sheet .cop, #sheet .perp") ? SAV.from = $("#sheet .cop") ? "co" : "p" : SAV.from = null, bidPage(d.id);
@@ -3759,16 +3811,16 @@
     if (x === "bidit" || x === "pass" || x === "merge") {
       let nb = bidBy(d.id);
       if (buzz(), x === "bidit")
-        nb.stage = null, toast("Moved to To price.");
+        nb.stage = null, sSave("bid", nb), toast("Moved to To price.");
       else if (x === "pass")
-        nb.stage = "pass", nb.decided = today(), toast("Passed.", { label: "Undo", fn: () => {
-          nb.stage = "new", render();
+        nb.stage = "pass", nb.decided = today(), sSave("bid", nb), toast("Passed.", { label: "Undo", fn: () => {
+          nb.stage = "new", sSave("bid", nb), render();
         } });
       else {
         let into = sameProject(nb);
         return nb.to.forEach((t) => {
           into.to.some((o) => o.co === t.co) || into.to.push({ ...t, st: bStat(into) === "sent" ? "bid" : t.st });
-        }), S.data.bids.splice(S.data.bids.indexOf(nb), 1), toast(`Added to ${into.name}.`), render(), $("#sheet .bidp") ? bidPage(into.id) : void 0;
+        }), S.data.bids.splice(S.data.bids.indexOf(nb), 1), sSave("bid", into), sSave("bid", { id: nb.id }, "del"), toast(`Added to ${into.name}.`), render(), $("#sheet .bidp") ? bidPage(into.id) : void 0;
       }
       return render(), $("#sheet .bidp") ? x === "pass" ? closeSheet() : bidPage(nb.id) : void 0;
     }
@@ -3819,6 +3871,7 @@
       return b.alts.splice(SAV.form.v.i, 1), SAV.form = null, redraw();
     if (x === "gcadd") return sForm("gcadd", {});
     if (x === "mkjob") {
+      if (!DEMO) return makeJobLive(b);
       let id = makeJob(b);
       return buzz(), redraw(), toast(`${id} added to Jobs under Coming up.`, { label: "Open", fn: () => openFromSales(id) });
     }
@@ -3911,7 +3964,7 @@
     let T = (co, contact, st = "bid", sent = "") => ({ co, contact, st, sent }), B = (id, name, to, address, o) => ({ id, name, to, address, type: "Commercial", chk: {}, alts: [], addenda: 0, ...o });
     d.bids = [
       B("n1", "Kalama Fire Station 3 Seismic Upgrade", [T("c4", "p7")], "120 N 1st St, Kalama, WA 98625", { stage: "new", got: t, due: D(19), dueTime: "11 AM", walk: D(6), pw: !0, mail: "#", type: "Interior + Exterior" }),
-      B("n2", "Salmon Creek Fire Station 7", [T("c6", "p10")], "11000 NE 117th Ave, Vancouver, WA 98682", { stage: "new", got: D(-1), due: D(9), pw: !0, mail: "#" }),
+      B("n2", "Salmon Creek Fire Station 7", [T("c6", "p10")], "11000 NE 117th Ave, Vancouver, WA 98682", { stage: "new", got: D(-1), due: D(9), pw: !0, mail: "#", gotBy: "Jordan Lee" }),
       B("n3", "Hockinson Middle School Gym Repaint", [T("c1", "p2")], "15916 NE 182nd Ave, Brush Prairie, WA 98606", { stage: "new", got: D(-2), due: D(23), dueTime: "2 PM", pw: !0, mail: "#", type: "Interior" }),
       B("b1", "Fircrest Middle School Gym", [T("c1", "p2"), T("c5", "p8")], "5400 NE 72nd Ave, Vancouver, WA 98661", {
         due: D(1),
