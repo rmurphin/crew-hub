@@ -47,7 +47,9 @@
  * Job addresses are looked up once (Google Maps) so the app can show the forecast for each site.
  */
 
-var CACHE_SECONDS = 60;
+// Every save from the app (and every hand edit, through onEdit) clears this copy, so it can be kept a while.
+// The 15-minute auto sign-out run rebuilds it, so opening the app almost never waits on a full rebuild.
+var CACHE_SECONDS = 900;
 var DONE = /^(complete|completed|done|closed|cancel)/i;
 
 function doGet(e) {
@@ -80,8 +82,12 @@ function doGet(e) {
 
 function doPost(e) {
   var res;
-  try { res = save_(JSON.parse((e && e.postData && e.postData.contents) || '{}')); }
+  var b = {};
+  try { b = JSON.parse((e && e.postData && e.postData.contents) || '{}'); res = save_(b); }
   catch (err) { res = { ok: false, error: 'Could not save. Try again.' }; }
+  // Sign-ins send in the background, so this phone isn't waiting: rebuild the shared copy now, and the
+  // refresh that follows (on this phone and everyone else's) is served straight from it.
+  if (res && res.ok && b.action === 'clock') { try { shared_(); } catch (err) { /* the next open rebuilds it */ } }
   return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -961,6 +967,7 @@ function autoSignOut() {
     props.setProperty('calSync', today);
     try { calendarFromSignIns_(Utilities.formatDate(new Date(Date.now() - 6 * 864e5), tz, 'yyyy-MM-dd'), today); } catch (err) { console.error(err); }
   }
+  try { shared_(); } catch (err) { console.error(err); }  // keep the app's copy of the sheet ready, so opening the app is quick
 }
 function calendarFromSignIns60() {
   var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone();
