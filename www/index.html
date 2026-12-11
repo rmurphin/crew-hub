@@ -1818,7 +1818,8 @@ html.desk main.dash{padding:0 0 32px;margin-top:16px !important}
 html.desk .dgrd{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
 html.desk .dgl{display:flex;flex-direction:column;gap:16px;min-width:0}
 html.desk .dgl>*{margin:0 !important}
-html.desk .dgr{position:sticky;top:calc(var(--dtop) + 16px)}
+html.desk .dgr{display:flex;flex-direction:column;gap:16px;min-width:0}
+html.desk .dgr>*{margin:0 !important}
 html.desk .dpan{border-radius:14px}
 html.desk .dpan>h2{font-size:17px;font-weight:700}
 html.desk .dquick .dqg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:4px 16px 16px}
@@ -1859,6 +1860,23 @@ html.desk #dtop .dsdrop[hidden]{display:none}
 html.desk #dtop .dsdrop .sec{margin:10px 4px 6px}
 html.desk #dtop .dsdrop .card.sres{box-shadow:none;border:1px solid var(--line)}
 html.desk #dtop .dsdrop .shint{margin:12px 6px;color:var(--mute);font-size:14px}
+/* Home: drag boxes around */
+html.desk .dcol{min-height:80px;border-radius:16px;transition:background .15s,box-shadow .15s}
+html.desk .dw{position:relative;min-width:0}
+html.desk .dw>:not(.dgrip){margin:0 !important}
+html.desk .dw .dgb .sec{margin-top:0}html.desk .dw .dgb .card,html.desk .dw .dgc .card{margin-top:8px}html.desk .dw .dgc>.sec:first-child{margin-top:0}
+html.desk .dgrip{position:absolute;z-index:3;top:-11px;left:50%;transform:translateX(-50%);display:grid;place-items:center;width:44px;height:22px;padding:0;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--mute);cursor:grab;opacity:0;transition:opacity .15s;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+html.desk .dgrip svg{width:16px;height:16px;transform:rotate(90deg);fill:currentColor;stroke:none}
+html.desk .dw:hover>.dgrip,html.desk .dgrip:focus-visible{opacity:1}
+html.desk .dgrip:hover{color:var(--ink);border-color:color-mix(in srgb,var(--ink) 30%,transparent)}
+html.desk .dgrip:active{cursor:grabbing}
+html.desk .dw:has(>.dgrip:hover)>:not(.dgrip){box-shadow:0 0 0 2px color-mix(in srgb,#2f7de1 40%,transparent) !important;border-radius:14px}
+html.desk .dmoving .dcol{background:color-mix(in srgb,#2f7de1 5%,transparent);box-shadow:0 0 0 2px dashed}
+html.desk .dmoving .dcol{outline:2px dashed color-mix(in srgb,#2f7de1 35%,transparent);outline-offset:6px;box-shadow:none}
+html.desk .dmoving .dgrip{opacity:0 !important}
+html.desk .dw.dragging{opacity:.35}
+html.desk .dw.dragging>:not(.dgrip){outline:2px dashed color-mix(in srgb,#2f7de1 60%,transparent);outline-offset:-2px}
+html.desk .dlreset[hidden]{display:none}
 </style>
 </head>
 <body>

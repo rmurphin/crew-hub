@@ -1444,7 +1444,7 @@ function todayScreen() {
   S.rpTop = !!evening;
   const todayBlock = mine.length ? dayCard(mine, 'Today', !!evening) : (evening ? '' : rpDay()) + `<div class="card calm${evening ? ' sm' : ' hero'}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || 'No work today') : 'Not scheduled today'}</div><div class="empty">${off ? '' : canEdit() ? 'Nothing on the schedule for you today.' : 'Nothing on the schedule for you. Check with Riley if that seems wrong.'}</div>${evening ? '' : clockRow(null)}</div>`;
   const tmrLabel = fmtDay(tmr, { weekday: 'short', month: 'short', day: 'numeric' });
-  $('#app').innerHTML = desk() ? dBar(`Hi ${esc(first(S.me))}`, { sub: `${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}${DEMO ? '' : updated()}` }) : `<header class="band tall">${TOPO('today')}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
+  $('#app').innerHTML = desk() ? dBar(`Hi ${esc(first(S.me))}`, { sub: `${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}${DEMO ? '' : updated()}`, acts: canEdit() ? `<button class="dbtn dlreset" data-act="dlreset" title="Put the home boxes back where they started"${store.get(dLayKey()) ? '' : ' hidden'}>Reset layout</button>` : '' }) : `<header class="band tall">${TOPO('today')}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="hi"><h1>Hi ${esc(first(S.me))}</h1><p>${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}</p>${DEMO ? '<span class="demo-pill">Demo · made-up company</span>' : updated()}</div></div></header>`;
   // After 3 PM the day flips to tomorrow, so today's report prompt moves to the top.
   const colA = evening ? (myOpen() ? clockRow(null) : '') + rpDay() + dayCard(tmrRows, 'Tomorrow · ' + tmrLabel, false) : todayBlock;
@@ -2479,15 +2479,74 @@ function deskDash(all, colA, colB) {
     bids.length && [BID_I, `${bids.length} bid${bids.length === 1 ? '' : 's'} due this week`, bids.map(b => b.name).slice(0, 2).join(' · '), 'data-tab="bids"']].filter(Boolean);
   const kp = (l, v, sub, act) => `<button class="dk dkb" ${act}><span>${l}</span><b>${v}</b><small>${sub}</small></button>`;
   const quick = [['radd', RCPT, 'Add a receipt'], ['hadd', PLUS, 'Add hours'], ['tsopen', PENCIL, 'Timesheets'], ['rpall', CLIP, 'Daily reports'], ['lrates', DOLLAR, 'Pay rates'], ['vehopen', TRUCK, 'Vehicles']];
+  const W = {
+    quick: `<section class="dpan dquick"><h2>Quick actions</h2><div class="dqg">${quick.map(([a, ic, l]) => `<button class="dq" data-act="${a}">${ic}<span>${l}</span></button>`).join('')}</div></section>`,
+    kpi: `<section class="dkpi dsk">${kp('On the clock now', `${ins}<small> of ${crewN}</small>`, crewN ? 'scheduled today' : 'nobody scheduled today', 'data-tab="cal"')}${kp('Hours this week', hrs(wH), `${new Set(wl.map(e => e.who)).size} people`, 'data-tab="labor"')}${kp('Labor this week', money0(wC), 'so far', 'data-tab="labor"')}${salesOn() ? kp('Bids due this week', bids.length, `${inv.length} new invite${inv.length === 1 ? '' : 's'}`, 'data-tab="bids"') : ''}</section>`,
+    crews: crewsToday(all),
+    myday: `<div class="dgb"><div class="sec">My day</div>${colA}</div>`,
+    next: `<div class="dgc">${colB.replace(/<button class="rbtn" data-act="radd">[\s\S]*?<\/button>/, '')}</div>`,
+    todo: `<section class="dpan dtodo"><h2>Needs your attention <span>${todo.length}</span></h2>${todo.length ? todo.map(([ic, t, sub, a]) => `<button class="drow" ${a}>${ic}<span class="dtt"><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`).join('') : '<p class="dempty">Nothing waiting. Nice.</p>'}</section>` };
+  const lay = dLay(), box = id => W[id] ? `<div class="dw" data-dw="${id}"><button class="dgrip" aria-label="Move ${DW[id]} (arrow keys)" title="Drag to move">${GRIP}</button>${W[id]}</div>` : '';
   return `<main class="w dash">${pinCard()}<div class="dgrd">
-    <div class="dgl">
-      <section class="dpan dquick"><h2>Quick actions</h2><div class="dqg">${quick.map(([a, ic, l]) => `<button class="dq" data-act="${a}">${ic}<span>${l}</span></button>`).join('')}</div></section>
-      <section class="dkpi dsk">${kp('On the clock now', `${ins}<small> of ${crewN}</small>`, crewN ? 'scheduled today' : 'nobody scheduled today', 'data-tab="cal"')}${kp('Hours this week', hrs(wH), `${new Set(wl.map(e => e.who)).size} people`, 'data-tab="labor"')}${kp('Labor this week', money0(wC), 'so far', 'data-tab="labor"')}${salesOn() ? kp('Bids due this week', bids.length, `${inv.length} new invite${inv.length === 1 ? '' : 's'}`, 'data-tab="bids"') : ''}</section>
-      ${crewsToday(all)}
-      <div class="dg2"><div class="dgb"><div class="sec">My day</div>${colA}</div><div class="dgc">${colB.replace(/<button class="rbtn" data-act="radd">[\s\S]*?<\/button>/, '')}</div></div>
-    </div>
-    <aside class="dgr"><section class="dpan dtodo"><h2>Needs your attention <span>${todo.length}</span></h2>${todo.length ? todo.map(([ic, t, sub, a]) => `<button class="drow" ${a}>${ic}<span class="dtt"><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`).join('') : '<p class="dempty">Nothing waiting. Nice.</p>'}</section></aside>
+    <div class="dgl dcol" data-col="a">${lay.a.map(box).join('')}</div>
+    <div class="dgr dcol" data-col="b">${lay.b.map(box).join('')}</div>
   </div></main>`;
+}
+/* Computer home: every box can be dragged by its grip (or moved with arrow keys) to a new spot or the other column.
+   The layout is kept per person on this computer. */
+const DW = { quick: 'Quick actions', kpi: 'Numbers', crews: 'Crews today', myday: 'My day', next: 'Next up', todo: 'Needs your attention' };
+const DLAY_DEF = { a: ['quick', 'kpi', 'crews', 'myday'], b: ['todo', 'next'] };
+const GRIP = I('<circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/>', 16);
+const dLayKey = () => 'dlay_' + (S.me || '');
+function dLay() {
+  const s = store.get(dLayKey()), out = { a: [], b: [] }, seen = new Set();
+  if (s) ['a', 'b'].forEach(c => (s[c] || []).forEach(id => { if (DW[id] && !seen.has(id)) { seen.add(id); out[c].push(id); } }));
+  ['a', 'b'].forEach(c => DLAY_DEF[c].forEach(id => { if (!seen.has(id)) { seen.add(id); out[c].push(id); } }));  // new boxes land in their usual spot
+  return out;
+}
+function dLaySave() {
+  const g = $('#app .dgrd'); if (!g) return;
+  const l = {}; g.querySelectorAll('.dcol').forEach(c => { l[c.dataset.col] = [...c.querySelectorAll(':scope>.dw')].map(w => w.dataset.dw); });
+  store.set(dLayKey(), l);
+  const r = $('#app .dlreset'); if (r) r.hidden = false;
+}
+let dDrag = null;
+document.addEventListener('pointerdown', e => { const g = e.target.closest?.('.dgrip'); if (g) g.closest('.dw').draggable = true; });
+document.addEventListener('pointerup', () => { if (!dDrag) document.querySelectorAll('.dw[draggable=true]').forEach(w => { w.draggable = false; }); });
+document.addEventListener('dragstart', e => {
+  const w = e.target.closest?.('.dw'); if (!w || !w.draggable) return;
+  dDrag = w; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', w.dataset.dw);
+  setTimeout(() => { w.classList.add('dragging'); $('#app .dgrd')?.classList.add('dmoving'); });
+});
+document.addEventListener('dragover', e => {
+  if (!dDrag) return; const col = e.target.closest?.('.dcol'); if (!col) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+  const before = [...col.querySelectorAll(':scope>.dw:not(.dragging)')].find(w => { const r = w.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+  if (before) { if (dDrag.nextElementSibling !== before) dFlip(() => col.insertBefore(dDrag, before)); }
+  else if (col.lastElementChild !== dDrag) dFlip(() => col.appendChild(dDrag));
+});
+document.addEventListener('drop', e => { if (dDrag) e.preventDefault(); });
+document.addEventListener('dragend', () => {
+  if (!dDrag) return; const w = dDrag; dDrag = null;
+  w.classList.remove('dragging'); w.draggable = false; $('#app .dgrd')?.classList.remove('dmoving'); dLaySave();
+});
+// Keyboard: arrows on a grip move its box up/down, or to the other column.
+document.addEventListener('keydown', e => {
+  const g = e.target.closest?.('.dgrip'); if (!g || !/^Arrow/.test(e.key)) return; e.preventDefault();
+  const w = g.closest('.dw'), col = w.parentElement;
+  dFlip(() => {
+    if (e.key === 'ArrowUp' && w.previousElementSibling) col.insertBefore(w, w.previousElementSibling);
+    else if (e.key === 'ArrowDown' && w.nextElementSibling) col.insertBefore(w.nextElementSibling, w);
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const o = $(`#app .dcol[data-col="${e.key === 'ArrowLeft' ? 'a' : 'b'}"]`); if (o && o !== col) o.appendChild(w); }
+  });
+  g.focus(); dLaySave();
+});
+// Boxes glide to their new spots instead of jumping.
+function dFlip(change) {
+  const ws = [...document.querySelectorAll('#app .dw')], r0 = new Map(ws.map(w => [w, w.getBoundingClientRect()]));
+  change();
+  if (!motionOK.matches) return;
+  ws.forEach(w => { if (w === dDrag) return; const a = r0.get(w), b = w.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+    if (dx || dy) w.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
 }
 /* ---------- motion: the header map drifts slower than the page, and cards rise into place as they scroll into view ---------- */
 const motionOK = matchMedia('(prefers-reduced-motion: no-preference)');
@@ -2999,6 +3058,7 @@ document.addEventListener('click', e => {
   else if (act === 'settings') settings();
   else if (act === 'crumb') { S.rf = null; leavePages(); render(); }
   else if (act === 'search') desk() ? dsFocus() : searchOpen();
+  else if (act === 'dlreset') { store.set(dLayKey(), null); render(); }
   else if (act === 'close') { if (S.rpBack && $('#sheet .sheet.rp')) return reportsAll(); S.rpBack = false; closeSheet(); }
   else if (act === 'rpall') { S.rpOpen = S.rpOpenBy = S.rpW = S.rpM = null; reportsAll(); }
   else if (act === 'refresh') { closeSheet(); load(true); }
