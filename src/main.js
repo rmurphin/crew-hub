@@ -1444,7 +1444,7 @@ function todayScreen() {
   S.rpTop = !!evening;
   const todayBlock = mine.length ? dayCard(mine, 'Today', !!evening) : (evening ? '' : rpDay()) + `<div class="card calm${evening ? ' sm' : ' hero'}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || 'No work today') : 'Not scheduled today'}</div><div class="empty">${off ? '' : canEdit() ? 'Nothing on the schedule for you today.' : 'Nothing on the schedule for you. Check with Riley if that seems wrong.'}</div>${evening ? '' : clockRow(null)}</div>`;
   const tmrLabel = fmtDay(tmr, { weekday: 'short', month: 'short', day: 'numeric' });
-  $('#app').innerHTML = desk() ? dBar(`Hi ${esc(first(S.me))}`, { sub: `${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}${DEMO ? '' : updated()}`, acts: canEdit() ? `<button class="dbtn dlreset" data-act="dlreset" title="Put the home boxes back where they started"${store.get(dLayKey()) ? '' : ' hidden'}>Reset layout</button>` : '' }) : `<header class="band tall">${TOPO('today')}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
+  $('#app').innerHTML = desk() ? dBar(`Hi ${esc(first(S.me))}`, { sub: `${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}${DEMO ? '' : updated()}`, acts: canEdit() ? `<button class="dbtn dlreset" data-act="dlreset" title="Put the home boxes back where they started"${store.get(dLayKey()) || store.get(dSideKey()) ? '' : ' hidden'}>Reset layout</button>` : '' }) : `<header class="band tall">${TOPO('today')}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="hi"><h1>Hi ${esc(first(S.me))}</h1><p>${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}</p>${DEMO ? '<span class="demo-pill">Demo · made-up company</span>' : updated()}</div></div></header>`;
   // After 3 PM the day flips to tomorrow, so today's report prompt moves to the top.
   const colA = evening ? (myOpen() ? clockRow(null) : '') + rpDay() + dayCard(tmrRows, 'Tomorrow · ' + tmrLabel, false) : todayBlock;
@@ -2487,8 +2487,10 @@ function deskDash(all, colA, colB) {
     next: `<div class="dgc">${colB.replace(/<button class="rbtn" data-act="radd">[\s\S]*?<\/button>/, '')}</div>`,
     todo: `<section class="dpan dtodo"><h2>Needs your attention <span>${todo.length}</span></h2>${todo.length ? todo.map(([ic, t, sub, a]) => `<button class="drow" ${a}>${ic}<span class="dtt"><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`).join('') : '<p class="dempty">Nothing waiting. Nice.</p>'}</section>` };
   const lay = dLay(), box = id => W[id] ? `<div class="dw" data-dw="${id}"><button class="dgrip" aria-label="Move ${DW[id]} (arrow keys)" title="Drag to move">${GRIP}</button>${W[id]}</div>` : '';
-  return `<main class="w dash">${pinCard()}<div class="dgrd">
+  const sw = store.get(dSideKey());
+  return `<main class="w dash">${pinCard()}<div class="dgrd"${sw ? ` style="--dside:${sw}px"` : ''}>
     <div class="dgl dcol" data-col="a">${lay.a.map(box).join('')}</div>
+    <div class="dsplit" role="separator" aria-orientation="vertical" aria-label="Resize the columns (arrow keys)" tabindex="0" title="Drag to resize the columns · double-click to reset"></div>
     <div class="dgr dcol" data-col="b">${lay.b.map(box).join('')}</div>
   </div></main>`;
 }
@@ -2498,6 +2500,20 @@ const DW = { quick: 'Quick actions', kpi: 'Numbers', crews: 'Crews today', myday
 const DLAY_DEF = { a: ['quick', 'kpi', 'crews', 'myday'], b: ['todo', 'next'] };
 const GRIP = I('<circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/>', 16);
 const dLayKey = () => 'dlay_' + (S.me || '');
+const dSideKey = () => 'dside_' + (S.me || '');
+// The line between the two columns drags to make either side wider. Double-click puts it back.
+function dSide(px) {
+  const g = $('#app .dgrd'); if (!g) return; const W = g.getBoundingClientRect().width;
+  const w = Math.round(Math.max(260, Math.min(W - 340, px))); g.style.setProperty('--dside', w + 'px'); return w;
+}
+let dSplitX = null;
+document.addEventListener('pointerdown', e => { const h = e.target.closest?.('.dsplit'); if (!h) return; e.preventDefault(); h.setPointerCapture(e.pointerId); dSplitX = true; h.classList.add('on'); document.body.classList.add('dresizing'); });
+document.addEventListener('pointermove', e => { if (!dSplitX) return; const g = $('#app .dgrd'); if (g) dSide(g.getBoundingClientRect().right - e.clientX - 8); });
+document.addEventListener('pointerup', () => { if (!dSplitX) return; dSplitX = null; $('#app .dsplit')?.classList.remove('on'); document.body.classList.remove('dresizing');
+  const v = parseInt(getComputedStyle($('#app .dgrd')).getPropertyValue('--dside')); if (v) { store.set(dSideKey(), v); const r = $('#app .dlreset'); if (r) r.hidden = false; } });
+document.addEventListener('dblclick', e => { if (!e.target.closest?.('.dsplit')) return; store.set(dSideKey(), null); $('#app .dgrd')?.style.removeProperty('--dside'); });
+document.addEventListener('keydown', e => { const h = e.target.closest?.('.dsplit'); if (!h || !/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault();
+  const g = $('#app .dgrd'), cur = $('#app .dgr').getBoundingClientRect().width, w = dSide(cur + (e.key === 'ArrowLeft' ? 24 : -24)); if (w) { store.set(dSideKey(), w); const r = $('#app .dlreset'); if (r) r.hidden = false; } });
 function dLay() {
   const s = store.get(dLayKey()), out = { a: [], b: [] }, seen = new Set();
   if (s) ['a', 'b'].forEach(c => (s[c] || []).forEach(id => { if (DW[id] && !seen.has(id)) { seen.add(id); out[c].push(id); } }));
@@ -3058,7 +3074,7 @@ document.addEventListener('click', e => {
   else if (act === 'settings') settings();
   else if (act === 'crumb') { S.rf = null; leavePages(); render(); }
   else if (act === 'search') desk() ? dsFocus() : searchOpen();
-  else if (act === 'dlreset') { store.set(dLayKey(), null); render(); }
+  else if (act === 'dlreset') { store.set(dLayKey(), null); store.set(dSideKey(), null); render(); }
   else if (act === 'close') { if (S.rpBack && $('#sheet .sheet.rp')) return reportsAll(); S.rpBack = false; closeSheet(); }
   else if (act === 'rpall') { S.rpOpen = S.rpOpenBy = S.rpW = S.rpM = null; reportsAll(); }
   else if (act === 'refresh') { closeSheet(); load(true); }
