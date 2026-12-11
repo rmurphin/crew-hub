@@ -1444,7 +1444,7 @@ function todayScreen() {
   S.rpTop = !!evening;
   const todayBlock = mine.length ? dayCard(mine, 'Today', !!evening) : (evening ? '' : rpDay()) + `<div class="card calm${evening ? ' sm' : ' hero'}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || 'No work today') : 'Not scheduled today'}</div><div class="empty">${off ? '' : canEdit() ? 'Nothing on the schedule for you today.' : 'Nothing on the schedule for you. Check with Riley if that seems wrong.'}</div>${evening ? '' : clockRow(null)}</div>`;
   const tmrLabel = fmtDay(tmr, { weekday: 'short', month: 'short', day: 'numeric' });
-  $('#app').innerHTML = desk() ? dBar(`Hi ${esc(first(S.me))}`, { sub: `${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}${DEMO ? '<span class="demo-pill">Demo · made-up company</span>' : updated()}`, acts: pinBtn + dIcon('search', SEARCH, 'Search everything (/)') }) : `<header class="band tall">${TOPO('today')}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
+  $('#app').innerHTML = desk() ? dBar(`Hi ${esc(first(S.me))}`, { sub: `${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}${DEMO ? '' : updated()}` }) : `<header class="band tall">${TOPO('today')}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="hi"><h1>Hi ${esc(first(S.me))}</h1><p>${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}</p>${DEMO ? '<span class="demo-pill">Demo · made-up company</span>' : updated()}</div></div></header>`;
   // After 3 PM the day flips to tomorrow, so today's report prompt moves to the top.
   const colA = evening ? (myOpen() ? clockRow(null) : '') + rpDay() + dayCard(tmrRows, 'Tomorrow · ' + tmrLabel, false) : todayBlock;
@@ -1453,6 +1453,7 @@ function todayScreen() {
       : next ? `<div class="sec">Next up · ${fmtDay(next.d, { weekday: 'short', month: 'short', day: 'numeric' })}</div>` + dayCard(next.r, fmtDay(next.d, { weekday: 'long' }), true) : '')
     + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>` + pushCard() + ptoCard();
   // Two columns on a computer; on a phone the columns just stack. Office people on a computer also see every crew's day.
+  if (desk() && canEdit()) { $('#app').innerHTML += deskDash(all, colA, colB); S.rpTop = false; return; }
   const board = desk() && canEdit() ? crewsToday(all) : '';
   $('#app').innerHTML += `<main class="w lift tcols">${pinCard()}<div class="col">${colA}</div><div class="col">${board}${colB}</div></main>`;
   S.rpTop = false;
@@ -1492,7 +1493,7 @@ function calScreen() {
   const weWork = k => [...Array(weeks)].some((_, w) => rowsFor(addDays(start, w * 7 + k)).some(r => r.job)), weW = on => on ? (desk() ? '.6fr' : '1fr') : (desk() ? '.32fr' : '.5fr');
   const dayN = id => new Set((S.data?.schedule || []).filter(r => r.job === id && r.date.startsWith(mm)).map(r => r.date)).size;
   const legend = seen.map(id => `<button class="lg" data-job="${id}"><i style="background:${jobColor(id)}"></i><span class="lgt">${esc(jobById(id)?.name || id)}</span><small class="lgn">${(n => n + (n > 1 ? ' days' : ' day'))(dayN(id))}</small></button>`).join('');
-  $('#app').innerHTML = `${desk() ? dBar(first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }), { lead: `${dIcon('mprev', L, 'Previous month')}${dIcon('mnext', RIGHT, 'Next month')}`, sub: mm === today().slice(0, 7) ? 'This month' : '<button class="jt" data-act="mnow">Back to this month</button>', acts: dIcon('search', SEARCH, 'Search everything (/)') }) : `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
+  $('#app').innerHTML = `${desk() ? dBar(first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }), { lead: `${dIcon('mprev', L, 'Previous month')}${dIcon('mnext', RIGHT, 'Next month')}`, sub: mm === today().slice(0, 7) ? 'This month' : '<button class="jt" data-act="mnow">Back to this month</button>' }) : `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="wk"><button data-act="mprev" aria-label="Previous month">${L}</button><b>${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}<br>${mm === today().slice(0, 7) ? '<span class="mt">This month</span>' : '<button class="jt" data-act="mnow">Back to this month</button>'}</b><button data-act="mnext" aria-label="Next month">${R}</button></div></div></header>`}
   <main class="w calw" style="--wk:${weeks};--sa:${weW(weWork(6))};--su:${weW(weWork(0))}"><div class="cal"><div class="cw" aria-hidden="true">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => `<span>${x}</span>`).join('')}</div><div class="cg">${cells}</div>
     ${legend ? `<p class="mykey"><i></i>Days you're on the schedule</p>` : `<p class="empty" style="margin:12px 4px 2px">Nothing scheduled this month.</p>`}</div>
@@ -2421,7 +2422,8 @@ function addPick(k) {
 function dBar(title, o = {}) {
   const crumb = o.crumb ? `<button class="dcr" ${o.crumb[1]}>${esc(o.crumb[0])}</button><span class="dcs" aria-hidden="true">/</span>` : '';
   const srch = o.search ? `<label class="search dsrc">${SEARCH}<input id="${o.search[0]}" type="search" placeholder="${o.search[1]}" value="${esc(S.q)}" autocomplete="off"></label>` : '';
-  return `<header class="band dlh dhd">${TOPO('lab')}<div class="w"><div class="dtool"><div class="dmn">${o.lead || ''}${crumb}<h1>${title}</h1>${o.sub ? `<span class="mt">${o.sub}</span>` : ''}</div>
+  const ic = !o.lead && !o.crumb ? $(`#tabs [data-tab="${S.tab}"] svg`)?.outerHTML || '' : '';
+  return `<header class="band dlh dhd">${TOPO('lab')}<div class="w"><div class="dtool"><div class="dmn">${o.lead || ''}${crumb}<h1>${ic ? `<i class="dhi">${ic}</i>` : ''}${title}</h1>${o.sub ? `<span class="mt">${o.sub}</span>` : ''}</div>
     <div class="dact">${srch}${o.acts || ''}${o.noGear ? '' : `<button class="icb" data-act="settings" aria-label="Settings" title="Settings">${GEAR}</button>`}</div></div></div></header>`;
 }
 const dIcon = (act, icon, label, extra = '') => `<button class="icb" data-act="${act}" aria-label="${label}" title="${label}"${extra}>${icon}</button>`;
@@ -2461,6 +2463,32 @@ function addPop() {
 }
 // Name of the tab a page was opened from, for the page's breadcrumb.
 const tabName = () => ($(`#tabs [data-tab="${S.tab}"]`)?.title || '').replace(/ ·.*$/, '') || 'Back';
+// Computer, office people: Today is a dashboard. Numbers across the top, every crew's day, what needs you, your own day and shortcuts.
+function deskDash(all, colA, colB) {
+  const k = today(), wk = mondayOf(k), hrsAll = S.data?.hours || [], split = otSplit(hrsAll), wl = hrsAll.filter(e => e.date >= wk && e.date <= addDays(wk, 6));
+  const wH = wl.reduce((t, e) => t + worked(e), 0), wC = wl.reduce((t, e) => t + costOf(e, split.get(e)), 0);
+  const hT = hrsAll.filter(e => e.date === k), ins = new Set(hT.filter(e => !e.out).map(e => e.who)).size, crewN = new Set(all.filter(r => r.job).flatMap(r => r.crew)).size;
+  const lw = addDays(wk, -7), toRev = weekPeople(lw).filter(x => !reviewed(lw, x)), look = hrsAll.filter(needsLook), nl = notListed(), pto = ptoGroups(ptoPending()), veh = vAlertsAll();
+  const bids = salesOn() ? S.data.bids.filter(b => bStat(b) === 'bid' && b.due && dDiff(k, b.due) <= 6) : [], inv = salesOn() ? S.data.bids.filter(b => b.stage === 'new') : [];
+  const todo = [toRev.length && [CHECK_I, `${toRev.length} ${toRev.length === 1 ? 'person' : 'people'} to review for payroll`, `Week of ${shortDay(lw)} · ${toRev.map(first).join(', ')}`, `data-tsweek="${lw}"`],
+    look.length && [WARN, `${look.length} sign-out${look.length === 1 ? '' : 's'} to fix`, 'Forgot to sign out, closed automatically', 'data-act="tsopen"'],
+    nl.length && [WARN, `${nl.length} job${nl.length === 1 ? '' : 's'} not listed`, nl.map(g => `“${g.name}”`).join(', '), 'data-tab="labor"'],
+    pto.length && [PLANE, `${pto.length} time-off request${pto.length === 1 ? '' : 's'}`, 'Approve or deny', 'data-act="ptadmin"'],
+    veh.length && [TRUCK, `${veh.length} vehicle reminder${veh.length === 1 ? '' : 's'}`, veh.map(a => `${a.name}: ${a.t}`).slice(0, 2).join(' · '), 'data-act="vehopen"'],
+    inv.length && [MAIL_I, `${inv.length} new bid invite${inv.length === 1 ? '' : 's'}`, 'Bid it or pass', 'data-tab="bids"'],
+    bids.length && [BID_I, `${bids.length} bid${bids.length === 1 ? '' : 's'} due this week`, bids.map(b => b.name).slice(0, 2).join(' · '), 'data-tab="bids"']].filter(Boolean);
+  const kp = (l, v, sub, act) => `<button class="dk dkb" ${act}><span>${l}</span><b>${v}</b><small>${sub}</small></button>`;
+  const quick = [['radd', RCPT, 'Add a receipt'], ['hadd', PLUS, 'Add hours'], ['tsopen', PENCIL, 'Timesheets'], ['rpall', CLIP, 'Daily reports'], ['lrates', DOLLAR, 'Pay rates'], ['vehopen', TRUCK, 'Vehicles']];
+  return `<main class="w dash">${pinCard()}<div class="dgrd">
+    <div class="dgl">
+      <section class="dpan dquick"><h2>Quick actions</h2><div class="dqg">${quick.map(([a, ic, l]) => `<button class="dq" data-act="${a}">${ic}<span>${l}</span></button>`).join('')}</div></section>
+      <section class="dkpi dsk">${kp('On the clock now', `${ins}<small> of ${crewN}</small>`, crewN ? 'scheduled today' : 'nobody scheduled today', 'data-tab="cal"')}${kp('Hours this week', hrs(wH), `${new Set(wl.map(e => e.who)).size} people`, 'data-tab="labor"')}${kp('Labor this week', money0(wC), 'so far', 'data-tab="labor"')}${salesOn() ? kp('Bids due this week', bids.length, `${inv.length} new invite${inv.length === 1 ? '' : 's'}`, 'data-tab="bids"') : ''}</section>
+      ${crewsToday(all)}
+      <div class="dg2"><div class="dgb"><div class="sec">My day</div>${colA}</div><div class="dgc">${colB.replace(/<button class="rbtn" data-act="radd">[\s\S]*?<\/button>/, '')}</div></div>
+    </div>
+    <aside class="dgr"><section class="dpan dtodo"><h2>Needs your attention <span>${todo.length}</span></h2>${todo.length ? todo.map(([ic, t, sub, a]) => `<button class="drow" ${a}>${ic}<span class="dtt"><b>${esc(t)}</b><small>${esc(sub)}</small></span></button>`).join('') : '<p class="dempty">Nothing waiting. Nice.</p>'}</section></aside>
+  </div></main>`;
+}
 /* ---------- motion: the header map drifts slower than the page, and cards rise into place as they scroll into view ---------- */
 const motionOK = matchMedia('(prefers-reduced-motion: no-preference)');
 /* Pop-up sheets slide up when they open and down when they close. Redrawing an open sheet (typing, toggles) doesn't replay it. */
@@ -2551,7 +2579,7 @@ let navT = 0;
 function render(nav) {
   applyAccent();
   if (S.splashHold) { S.splashDirty = true; return; }  // no redraws while the opening animation plays
-  render2(); const fab = canEdit() && S.me && (!S.job || (desk() && S.tab === 'jobs')) && ['today', 'week', 'cal', 'jobs', 'labor', ...SALES_TABS].includes(S.tab) && !!S.data && desk() && S.tab !== 'labor';  // phones use the + in the tab bar
+  render2(); const fab = canEdit() && S.me && (!S.job || (desk() && S.tab === 'jobs')) && ['today', 'week', 'cal', 'jobs', 'labor', ...SALES_TABS].includes(S.tab) && !!S.data && desk();  // phones use the + in the tab bar
   if (fab) $('#app').insertAdjacentHTML('beforeend', `<button class="fab" data-act="addmenu" aria-haspopup="dialog">${PLUS}Add</button>`);
   const a = $('#app'); a.className = '';
   if (fab) a.classList.add('has-fab');
@@ -2565,7 +2593,14 @@ function render(nav) {
 const deskMQ = matchMedia('(min-width: 960px)'), desk = () => deskMQ.matches;
 const setDesk = () => document.documentElement.classList.toggle('desk', desk());
 setDesk(); loadDeskMap(); deskMQ.addEventListener?.('change', () => { setDesk(); loadDeskMap(); if (S.data && !S.splashHold) { if (!desk() && S.tab === 'jobs') S.job = null; render(); } });
+// Computer: one bar across the top of the window, like a desktop office app: logo, search, settings, who's signed in.
+function deskTop() {
+  if (!desk()) return $('#dtop')?.remove();
+  let t = $('#dtop'); if (!t) { document.body.insertAdjacentHTML('afterbegin', '<header id="dtop"></header>'); t = $('#dtop'); }
+  t.innerHTML = `<div class="dtl">${LOGO}</div><button class="dts" data-act="search">${SEARCH}<span>Search anything</span><kbd>/</kbd></button><span class="dtr">${DEMO ? '<span class="demo-pill">Demo · made-up company</span>' : ''}${canEdit() ? `<button class="dtb" data-act="pinedit" title="Pinned note for the crew">${PUSHPIN}</button>` : ''}<button class="dtb" data-act="settings" title="Settings">${GEAR}</button><span class="dtu"><span class="av" style="background:${avColor(S.me)}">${esc(inits(S.me))}</span><b>${esc(S.me)}</b></span></span>`;
+}
 function sideBar() {
+  deskTop();
   const nav = $('#tabs'); if (!nav.querySelector('.slg')) { nav.insertAdjacentHTML('afterbegin', `<div class="slg" aria-hidden="true">${LOGO}</div>`); nav.insertAdjacentHTML('beforeend', '<div class="sfoot"></div>'); }
   nav.querySelector('.sfoot').innerHTML = `<span class="av" style="background:${avColor(S.me)}">${esc(S.me[0])}</span><span><b>${esc(first(S.me))}</b><small>${DEMO ? 'Demo' : canEdit() ? 'Can edit' : 'Crew'}</small></span>`;
   if (!nav.querySelector('.scol')) nav.querySelector('.slg').insertAdjacentHTML('afterend', `<button class="scol" data-act="slim" aria-label="Collapse the sidebar" title="Collapse the sidebar">${I('<path d="M15 6l-6 6 6 6"/>', 18)}</button>`);
@@ -2923,7 +2958,8 @@ document.addEventListener('click', e => {
   if (d.edrow) return editor(JSON.parse(d.edrow));
   if (d.edmode) { S.ed.off = d.edmode === 'off'; S.ed.err = ''; return drawEditor(); }
   if (d.crew && S.ed) { const c = S.ed.crew, i = c.indexOf(d.crew); i < 0 ? c.push(d.crew) : c.splice(i, 1); b.setAttribute('aria-pressed', i < 0); return; }
-  if (d.tab) { buzz(); const left = leavePages(); if (d.tab === S.tab && !S.job) return left ? undefined : scrollTo({ top: 0, behavior: motionOK.matches ? 'smooth' : 'auto' }); navTab(d.tab); S.tab = d.tab; S.job = null; scrollTo(0, 0); return render('tab'); }
+  if (d.tab) { buzz(); if (desk() && salesOn() && isSalesTab(d.tab) !== (side() === 'sales')) { store.set('tab_' + side(), S.tab); store.set('side', isSalesTab(d.tab) ? 'sales' : 'field'); S.q = ''; }
+    const left = leavePages(); if (d.tab === S.tab && !S.job) return left ? undefined : scrollTo({ top: 0, behavior: motionOK.matches ? 'smooth' : 'auto' }); navTab(d.tab); S.tab = d.tab; S.job = null; scrollTo(0, 0); return render('tab'); }
   if (d.job) return openJobFrom(d.job, b.closest('[data-vt], .jl, .as, .card'));
   if (d.day) { S.sel = d.day; if (d.day.slice(0, 7) !== S.month.slice(0, 7)) S.month = d.day.slice(0, 8) + '01'; return render(); }
   const act = d.act;
@@ -3079,11 +3115,13 @@ function salesChrome() {
   const nav = $('#tabs');
   if (!nav.querySelector('[data-tab=bids]')) nav.querySelector('[data-tab=labor]')?.insertAdjacentHTML('afterend', `<button data-tab="bids">${BID_I}Bids</button><button data-tab="ppl">${PPL_I}GCs</button>`);
   const sales = side() === 'sales';
-  nav.querySelectorAll('button[data-tab]').forEach(b => { b.hidden = isSalesTab(b.dataset.tab) !== sales; });
+  nav.querySelectorAll('button[data-tab]').forEach(b => { b.hidden = !desk() && isSalesTab(b.dataset.tab) !== sales; });
+  // Computer: Field and Sales sit in one sidebar under two headings, no switch.
+  nav.querySelectorAll('.sgl').forEach(x => x.remove());
+  if (desk()) { nav.querySelector('[data-tab=today]')?.insertAdjacentHTML('beforebegin', '<div class="sgl">Field</div>'); nav.querySelector('[data-tab=bids]')?.insertAdjacentHTML('beforebegin', '<div class="sgl">Sales</div>'); }
   const nb = nav.querySelector('[data-tab=bids] .nbd'), n = S.data.bids.filter(b => b.stage === 'new').length;
   if (n && !nb) nav.querySelector('[data-tab=bids]').insertAdjacentHTML('beforeend', `<i class="nbd">${n}</i>`); else if (nb) { if (n) nb.textContent = n; else nb.remove(); }
-  if (desk()) { if (!nav.querySelector('.sidesw')) nav.querySelector('.slg').insertAdjacentHTML('afterend', sideSw()); nav.querySelector('.sidesw').outerHTML = sideSw(); }
-  else nav.querySelector('.sidesw')?.remove();
+  nav.querySelector('.sidesw')?.remove();
   const top = $('#app .band .top'); if (top && top.querySelector('.logo') && !top.querySelector('.sidesw') && !desk()) top.querySelector('.logo').insertAdjacentHTML('afterend', sideSw());
 }
 // Tab bar: the + Add slot sits after the second visible tab (after the first when there are only two).
