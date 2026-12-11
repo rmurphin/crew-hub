@@ -152,6 +152,8 @@ const WTS = ['Interior', 'Exterior'], needWT = id => !!id && id !== 'DRIVE' && i
 const wtDef = id => { const t = needWT(id) && jobById(id)?.type; return WTS.includes(t) ? t : ''; };  // a job that is only one kind
 const lineWT = e => needWT(e.job) ? e.wt || wtDef(e.job) : '–', noWT = e => needWT(e.job) && !lineWT(e);
 const stDef = id => (needWT(id) && stateOf(jobById(id)?.address)) || 'WA', lineST = e => e.st || stDef(e.job);
+// Overhead job (Type "Overhead"): a place for company costs. Nobody signs in or gets scheduled there, and crew never see it.
+const isOH = j => /^overhead$/i.test(String(j?.type || '').trim());
 const jobById = id => id === 'NEW' ? NEWJOB : NONJOB[id] || (S.data?.jobs || []).find(j => j.id === id) || (S.data?.doneJobs || []).find(j => j.id === id);
 // Sub-jobs: parts of a job people pick when they sign in (BP Church: Regular or T&M). Shop's are set in Pay rates and rules.
 const subsOf = id => id === 'SHOP' ? (rules().shopSubs || []) : (jobById(id)?.subs || []);
@@ -229,6 +231,7 @@ async function load(manual) {
     let d = await r.json(); if (DEMO) { d = demoDates(d); demoLabor(d); demoVehicles(d); }
     if (DEMO) { d.me = d.demoUser; d.canEdit = !/[?&]crew\b/.test(location.search); if (!d.canEdit) { d.myHours = (d.hours || []).filter(h => h.who === d.me).map(({ rate, ...h }) => h); d.myPto = (d.pto || []).filter(p => p.who === d.me); delete d.hours; delete d.pay; delete d.pto; } }
     else if (__PREVIEW__) { d.me = (d.mockKeys || {})[S.key] || null; d.canEdit = (d.mockEditors || []).includes(d.me); if (!d.canEdit) { d.myReceipts = (d.receipts || []).filter(r => r.by === d.me); delete d.receipts; } } // preview only: sample data carries test codes
+    if (!d.canEdit && d.jobs) d.jobs = d.jobs.filter(j => !isOH(j));
     S.offline = false;
     if (!d.me) { S.bad = true; S.me = S.data = null; store.set('me', null); store.set('data', null); }
     else { S.bad = false; S.me = d.me; fresh = trackChanges(S.data, d); S.data = d; store.set('me', d.me); store.set('data', d); }
@@ -590,7 +593,7 @@ function signSheet(mode, def) {
   const open = myOpen(), sched = mineOn(today()).filter(x => x.job).map(x => x.job);
   const f = S.sf = S.sf && S.sf.mode === mode ? S.sf : { mode, job: mode === 'switch' ? '' : (def || sched[0] || ''), sub: '', wt: '', st: '', note: '', q: '', at: '', busy: false };
   const keep = id => id !== open?.job || subsOf(id).length > 1;  // switching parts of the same job is a switch too
-  const jobs = (S.data.jobs || []).filter(j => j.status !== 'Complete' || sched.includes(j.id) || j.id === f.job);
+  const jobs = (S.data.jobs || []).filter(j => !isOH(j) && (j.status !== 'Complete' || sched.includes(j.id) || j.id === f.job));
   const q = f.q.trim().toLowerCase(), hit = j => !q || [j.name, j.id, j.address, j.gc].some(x => String(x || '').toLowerCase().includes(q));
   const mineJ = jobs.filter(j => sched.includes(j.id) && keep(j.id)), others = jobs.filter(j => !sched.includes(j.id) && keep(j.id) && hit(j))
     .sort((a, b) => (a.status === 'In Progress' ? 0 : 1) - (b.status === 'In Progress' ? 0 : 1) || a.name.localeCompare(b.name));
@@ -831,7 +834,7 @@ function hoursForm(e) {
   drawHours();
 }
 function drawHours() {
-  const f = S.hf, v = f.v, crew = (S.data.crew || []), jobs = S.data.jobs || [];
+  const f = S.hf, v = f.v, crew = (S.data.crew || []), jobs = (S.data.jobs || []).filter(j => !isOH(j) || j.id === v.job);
   const opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
   const fake = { ...v, lunch: +v.lunch || 0 }, h = v.out ? worked(fake) : 0;
   const cost = (+v.rate || 0) * h, was = f.row && (S.data.hours || []).find(e => e.row === f.row);
@@ -1095,7 +1098,7 @@ function nlSheet(name) {
   const grp = notListed().find(g => g.name.toLowerCase() === String(name).toLowerCase()); if (!grp) { S.nl = null; closeSheet(); return render(); }
   S.nl = { name: grp.name, q: S.nl?.name === grp.name ? S.nl.q : '' };
   const q = S.nl.q.trim().toLowerCase(), days = [...new Set(grp.lines.map(e => e.date))].sort();
-  const jobs = (S.data.jobs || []).filter(j => !q || [j.name, j.id, j.address, j.gc].some(x => String(x || '').toLowerCase().includes(q)))
+  const jobs = (S.data.jobs || []).filter(j => !isOH(j)).filter(j => !q || [j.name, j.id, j.address, j.gc].some(x => String(x || '').toLowerCase().includes(q)))
     .sort((a, b) => (a.status === 'In Progress' ? 0 : a.status === 'Complete' ? 2 : 1) - (b.status === 'In Progress' ? 0 : b.status === 'Complete' ? 2 : 1) || a.name.localeCompare(b.name));
   showSheet(`<div class="ov" data-act="nlclose"><div class="sheet ed sgn nls" role="dialog" aria-modal="true" aria-labelledby="nlH">
     <div class="sh"><h2 id="nlH">Job not listed</h2><button class="done" data-act="nlclose">Close</button></div>
@@ -1709,7 +1712,7 @@ function editor(src) {  // src: a schedule entry to edit, or { date } to add
   e.multi = !!e.thru; drawEditor();
 }
 function drawEditor() {
-  const e = S.ed, jobs = (S.data?.jobs || []), crew = S.data?.crew || [];
+  const e = S.ed, jobs = (S.data?.jobs || []).filter(j => !isOH(j) || j.id === e.job), crew = S.data?.crew || [];
   const opt = (v, l, sel) => `<option value="${esc(v)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
   showSheet(`<div class="ov" data-act="edclose"><div class="sheet ed" role="dialog" aria-modal="true" aria-labelledby="edH">
     <div class="sh"><h2 id="edH">${e.row ? 'Edit schedule' : 'Add to schedule'}</h2><button class="done" data-act="edclose">Cancel</button></div>
@@ -1763,7 +1766,7 @@ function previewWrite(b) {  // preview only: apply the change to the sample data
 
 /* ---------- editing jobs and scope (same "Can edit" people) ---------- */
 const STATUSES = ['Not Started', 'In Progress', 'Complete'];
-const JOB_FIELDS = [['name', 'Job name'], ['gc', 'GC'], ['address', 'Address', 'area'], ['type', 'Type', 'list', ['Commercial', 'Interior', 'Exterior', 'Interior + Exterior', 'Industrial']],
+const JOB_FIELDS = [['name', 'Job name'], ['gc', 'GC'], ['address', 'Address', 'area'], ['type', 'Type', 'list', ['Commercial', 'Interior', 'Exterior', 'Interior + Exterior', 'Industrial', 'Overhead']],
   ['status', 'Status', 'select', STATUSES], ['start', 'Start date', 'date'], ['rate', 'Prevailing wage ($/hr)', 'num'], ['subs', 'Sub-jobs (optional)', 'subs'], ['crewNotes', 'Notes for the crew', 'area'],
   ['@', 'Site & contacts'], ['contact', 'Site contact', 'area'], ['phone', 'Phone', 'tel'], ['email', 'Email', 'area'], ['access', 'Site access', 'area']];
 const SCOPE_FIELDS = [['area', 'Area', 'list'], ['scope', 'Scope'], ['product', 'Product'], ['color', 'Color'], ['sheen', 'Sheen', 'list', ['Flat', 'Matte', 'Eggshell', 'Satin', 'Semi-Gloss', 'Gloss']],
