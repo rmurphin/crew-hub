@@ -1,6 +1,6 @@
 // Offline shell: the app opens with no signal and shows the last schedule it saved.
 // The schedule feed itself (Google) is never cached here; the app keeps its own copy.
-const V = 'crew-hub-202612111448';
+const V = 'crew-hub-202612111824';
 const SHELL = ['./', 'index.html', 'app.js', 'fonts/archivo.woff2', 'manifest.webmanifest', 'icon-192.png', 'apple-touch-icon.png'];
 // cache: 'reload' skips the browser's own 10-minute copy, so an update never stores the old app.js again.
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
@@ -8,9 +8,16 @@ self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Pr
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
+  // Opening the app: the newest page when the network answers quickly, otherwise the saved one after 2.5 seconds,
+  // so weak job-site signal never leaves a blank screen. The download keeps going and is saved for next time.
   if (req.mode === 'navigate') {
-    e.respondWith(fetch(req).then(r => { const copy = r.clone(); caches.open(V).then(c => c.put('index.html', copy)); return r; })
-      .catch(() => caches.match('index.html')));
+    const net = fetch(req).then(r => { if (r.ok) { const copy = r.clone(); e.waitUntil(caches.open(V).then(c => c.put('index.html', copy))); } return r; });
+    e.respondWith(caches.match('index.html').then(saved => {
+      if (!saved) return net;
+      const slow = new Promise(res => setTimeout(() => res(saved), 2500));
+      return Promise.race([net.catch(() => saved), slow]);
+    }));
+    e.waitUntil(net.catch(() => {}));
     return;
   }
   // App settings (icons, shortcuts) always come fresh when online, so changes reach installs.

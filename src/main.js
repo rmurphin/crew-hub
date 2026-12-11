@@ -223,12 +223,15 @@ function demoLabor(d) {
 async function load(manual) {
   if (!S.key) return render();
   if (DEMO && S.data) { render(); if (manual) toast('Demo: nothing to refresh. Your changes stay until you close it.'); return; }
-  if (CQ().length) { await flushClock(); if (CQ().length) { S.offline = true; render(); if (manual) toast('No signal. Your sign-in is saved on your phone and sends when you have service.'); return; } }
+  if (CQ().length) { if (S.qBusy) return render();  // already sending; that send refreshes when it's done
+    await flushClock(); if (CQ().length) { S.offline = true; render(); if (manual) toast('No signal. Your sign-in is saved on your phone and sends when you have service.'); return; } }
   let fresh = [];
   try {
     const r = await fetch(DEMO ? 'demo.json' : PREVIEW ? DATA_URL : DATA_URL + '?u=' + encodeURIComponent(S.key), { cache: 'no-store' });
     if (!r.ok) throw new Error('http');
-    let d = await r.json(); if (DEMO) { d = demoDates(d); demoLabor(d); demoVehicles(d); demoSales(d); }
+    let d = await r.json();
+    if (!DEMO && CQ().length) { S.offline = false; setTimeout(() => load(), 50); return render(); }  // tapped again while this was loading: send that first, then refresh
+    if (DEMO) { d = demoDates(d); demoLabor(d); demoVehicles(d); demoSales(d); }
     if (DEMO) { d.me = d.demoUser; d.canEdit = !/[?&]crew\b/.test(location.search); if (!d.canEdit) { d.myHours = (d.hours || []).filter(h => h.who === d.me).map(({ rate, ...h }) => h); d.myPto = (d.pto || []).filter(p => p.who === d.me); delete d.hours; delete d.pay; delete d.pto; } }
     else if (__PREVIEW__) { d.me = (d.mockKeys || {})[S.key] || null; d.canEdit = (d.mockEditors || []).includes(d.me); if (!d.canEdit) { d.myReceipts = (d.receipts || []).filter(r => r.by === d.me); delete d.receipts; } } // preview only: sample data carries test codes
     if (!d.canEdit && d.jobs) d.jobs = d.jobs.filter(j => !isOH(j));
@@ -638,10 +641,10 @@ async function clock(op, job, note, at, sub, wt, st) {
   const tap = nowHM(), body = { u: S.key, action: 'clock', op, job, sub: sub || '', wt: wt || '', st: st || '', date: today(), time: at || tap, at: at || '', note: note || '' };
   try {
     const live = !(__PREVIEW__ || DEMO);
-    // No signal, or something is already waiting to send: keep it on the phone, in order.
-    if (live && (!navigator.onLine || CQ().length)) { queueClock(body, tap); return; }
-    let res;
-    try { res = live ? await postT(body) : previewClock(body); } catch (e) { if (live) { queueClock(body, tap); return; } throw e; }
+    // Instant: the tap shows right away (worked out on the phone with the sheet's rules) and sends in the background,
+    // oldest first. With no signal it simply waits on the phone until there is some.
+    if (live) { queueClock(body, tap, true); return; }
+    const res = previewClock(body);
     if (!res.ok) throw new Error(res.error || 'Could not save.');
     if (!(__PREVIEW__ || DEMO)) { if (res.today) applyClock(res); else await load(); }  // an older sheet script doesn't send today's lines
     render(); soonLoad(20000);  // the sheet's reply has today's lines; a full refresh follows quietly
@@ -662,22 +665,26 @@ async function postT(body, ms = 12000) {  // a weak signal that never answers co
   try { return await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body), signal: ac.signal }).then(r => r.json()); }
   catch (e) { throw OFFLINE; } finally { clearTimeout(t); }
 }
-function queueClock(body, tap) {
+function queueClock(body, tap, instant) {
+  const sw = body.op === 'in' && myOpen();
   const res = previewClock(body);  // this phone's copy of the sheet's rules
   if (!res.ok) return toast(res.error);
   if (res.entry) { res.entry.q = 1; if (body.op === 'in') res.entry.row = -Date.now(); }
   // An older sheet script reads "at" but not "tap", so a sign-in still lands at the time it was tapped.
-  store.set('clockQ', [...CQ(), { ...body, q: 1, tap, at: body.at || (body.op === 'in' ? body.time : '') }]);
+  store.set('clockQ', [...CQ(), { ...body, q: 1, tap, qt: Date.now(), at: body.at || (body.op === 'in' ? body.time : '') }]);
   store.set('data', S.data); buzz();
   S.sf = null; if ($('#sheet .sgn')) closeSheet();
   render();
   const what = body.op === 'in' ? (myOpen() && myOpen() !== res.entry ? 'Switched' : 'Signed in') : 'Signed out';
-  toast(navigator.onLine && !S.offline ? `${what} at ${time12(body.time)}. Saved on your phone, sending now.` : `No signal. ${what} at ${time12(body.time)}, saved on your phone. It sends when you have service.`);
-  if (navigator.onLine) setTimeout(() => load(), 300);
+  const e = res.entry;
+  if (instant && navigator.onLine && !S.offline) toast(res.removed && body.op === 'out' ? 'Signed out right away, so that sign-in was removed.' : e?.flag === 'cap40' ? `Signed out at 40 hrs, ${time12(e.out)}. Overtime is off.`
+    : body.op === 'in' ? `${sw ? 'Switched to ' + lineName({ job: body.job, sub: body.sub }) : 'Signed in'} at ${time12(body.time)}.` : `Signed out. ${hrsL(e ? worked(e) : 0)} today${e?.lunch ? ` after a ${e.lunch} min lunch` : ''}.`);
+  else toast(navigator.onLine && !S.offline ? `${what} at ${time12(body.time)}. Saved on your phone, sending now.` : `No signal. ${what} at ${time12(body.time)}, saved on your phone. It sends when you have service.`);
+  if (navigator.onLine) setTimeout(() => load(), instant ? 0 : 300);
 }
 async function flushClock() {
   if (S.qBusy || DEMO || __PREVIEW__ || !CQ().length) return;
-  S.qBusy = true; let sent = 0, bad = 0, lastOp = '';
+  S.qBusy = true; let sent = 0, bad = 0, lastOp = '', late = S.offline || CQ().some(it => !it.qt || Date.now() - it.qt > 15e3);
   try {
     while (CQ().length) {
       const it = CQ()[0]; let res;
@@ -687,10 +694,11 @@ async function flushClock() {
       store.set('clockQ', CQ().slice(1)); sent++; lastOp = it.op;
     }
   } finally { S.qBusy = false; }
-  if (sent && !bad && !CQ().length) toast(sent > 1 ? 'Signal is back. Your saved sign-ins and sign-outs were sent.' : `Signal is back. Your saved ${lastOp === 'in' ? 'sign-in' : 'sign-out'} was sent.`);
+  if (sent && !bad && !CQ().length && late) toast(sent > 1 ? 'Signal is back. Your saved sign-ins and sign-outs were sent.' : `Signal is back. Your saved ${lastOp === 'in' ? 'sign-in' : 'sign-out'} was sent.`);
   return sent;
 }
-const qTag = () => CQ().length ? `<p class="qtag">${CLOUD_OFF}<span>Saved on your phone. It sends when you have signal.</span></p>` : '';
+const qWait = () => CQ().length && (S.offline || !navigator.onLine || CQ().some(it => !it.qt || Date.now() - it.qt > 15e3));  // a normal tap sends in a second or two, so no note for that
+const qTag = () => qWait() ? `<p class="qtag">${CLOUD_OFF}<span>Saved on your phone. It sends when you have signal.</span></p>` : '';
 function previewClock(b) {  // preview only: what the sheet script does
   const list = S.data[canEdit() ? 'hours' : 'myHours'] ||= [], r = rules();
   const close = (e, t) => {  // lunch once per day, like the sheet script
@@ -3391,24 +3399,24 @@ const splash = $('#splash');
 render('tab');
 if (splash) {
   // Just the contour lines here: no mountain markers or labels competing with the logo. Computers wait briefly for the wide map.
-  const deskReady = desk() ? Promise.race([DESK_MAP.p || Promise.resolve(), new Promise(r => setTimeout(r, 900))]).catch(() => {}) : Promise.resolve();
+  const deskReady = desk() ? Promise.race([DESK_MAP.p || Promise.resolve(), new Promise(r => setTimeout(r, 400))]).catch(() => {}) : Promise.resolve();
   const putMap = () => { const map = TOPO('splash'), lines = map.slice(0, map.indexOf('</g>') + 4).replace('<use href="#topo-map"/>', '<use href="#topo-map"/>' + TOPO_FILL);
     splash.insertAdjacentHTML('afterbegin', lines + '</svg></svg>'); };
   S.splashHold = true;
   const frames = n => new Promise(r => { const f = () => (--n ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); });
-  const fontReady = Promise.race([Promise.all([document.fonts?.load('900 1em Archivo'), document.fonts?.ready]), new Promise(r => setTimeout(r, 700))]);
+  const fontReady = Promise.race([Promise.all([document.fonts?.load('900 1em Archivo'), document.fonts?.ready]), new Promise(r => setTimeout(r, 400))]);
   let finished = false;
   const finish = async () => {
     if (finished) return; finished = true;
     S.splashHold = false;
     if (S.splashDirty) { S.splashDirty = false; render(); await frames(2); }
-    splash.classList.add('out'); setTimeout(() => splash.remove(), 600);
-    if (waitLoad) setTimeout(() => { load(); loadWeather(); }, 520);  // fresh data once the logo has faded
+    splash.classList.add('out'); setTimeout(() => splash.remove(), 380);
+    if (waitLoad) setTimeout(() => { load(); loadWeather(); }, 200);  // fresh data once the logo has faded
   };
-  // With a saved schedule on the phone, the app is already showing it, so checking for updates can wait 2 seconds.
+  // With a saved schedule on the phone, the app is already showing it, so checking for updates waits for the logo to clear.
   var waitLoad = !!(S.key && S.data);
-  Promise.all([fontReady, deskReady]).then(() => { putMap(); return frames(2); }).then(() => { splash.classList.add('go'); setTimeout(finish, 2400); });
-  setTimeout(finish, 4200);  // never hold the app longer than this
+  Promise.all([fontReady, deskReady]).then(() => { putMap(); return frames(2); }).then(() => { splash.classList.add('go'); setTimeout(finish, 800); });
+  setTimeout(finish, 1800);  // never hold the app longer than this
 }
 if (!splash || !waitLoad) { load(); loadWeather(); }
 // The Android app checks once per open whether a newer build is posted on the hub site.

@@ -7,7 +7,7 @@ const feed = process.argv[2];
 if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(feed || '')) { console.error('Pass the sheet script /exec URL'); process.exit(1); }
 const stamp = new Date().toISOString().replace(/\D/g, '').slice(0, 12);
 mkdirSync('docs/fonts', { recursive: true });
-await build({ entryPoints: ['src/main.js'], bundle: true, minifySyntax: true, format: 'iife', target: ['es2020', 'safari15', 'chrome100'], loader: { '.svg': 'text' },
+await build({ entryPoints: ['src/main.js'], bundle: true, minifySyntax: true, minifyWhitespace: true, format: 'iife', target: ['es2020', 'safari15', 'chrome100'], loader: { '.svg': 'text' },
   define: { __FEED__: JSON.stringify(feed), __PREVIEW__: 'false', __BUILD__: JSON.stringify(stamp) }, outfile: 'docs/app.js' });
 copyFileSync('www/index.html', 'docs/index.html');
 // first-time setup from the working folder: copy assets if docs/ doesn't have them yet
