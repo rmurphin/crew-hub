@@ -2958,48 +2958,6 @@ document.addEventListener('touchend', async () => {
   await Promise.all([load(true), new Promise(r => setTimeout(r, 700))]);
   ptr.classList.remove('spin'); ptrAt(-70, 0);
 });
-/* Opening animation. The app's first screen is built and the logo font loaded while the screen is still plain dark,
-   then the logo fades up with nothing else running. Schedule and weather updates that arrive meanwhile are held and
-   drawn once, behind the finished logo, before it fades away. */
-const splash = $('#splash');
-render('tab');
-if (splash) {
-  // Just the contour lines here: no mountain markers or labels competing with the logo. Computers wait briefly for the wide map.
-  const deskReady = desk() ? Promise.race([DESK_MAP.p || Promise.resolve(), new Promise(r => setTimeout(r, 900))]).catch(() => {}) : Promise.resolve();
-  const putMap = () => { const map = TOPO('splash'), lines = map.slice(0, map.indexOf('</g>') + 4).replace('<use href="#topo-map"/>', '<use href="#topo-map"/>' + TOPO_FILL);
-    splash.insertAdjacentHTML('afterbegin', lines + '</svg></svg>'); };
-  S.splashHold = true;
-  const frames = n => new Promise(r => { const f = () => (--n ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); });
-  const fontReady = Promise.race([Promise.all([document.fonts?.load('900 1em Archivo'), document.fonts?.ready]), new Promise(r => setTimeout(r, 700))]);
-  let finished = false;
-  const finish = async () => {
-    if (finished) return; finished = true;
-    S.splashHold = false;
-    if (S.splashDirty) { S.splashDirty = false; render(); await frames(2); }
-    splash.classList.add('out'); setTimeout(() => splash.remove(), 600);
-    if (waitLoad) setTimeout(() => { load(); loadWeather(); }, 520);  // fresh data once the logo has faded
-  };
-  // With a saved schedule on the phone, the app is already showing it, so checking for updates can wait 2 seconds.
-  var waitLoad = !!(S.key && S.data);
-  Promise.all([fontReady, deskReady]).then(() => { putMap(); return frames(2); }).then(() => { splash.classList.add('go'); setTimeout(finish, 2400); });
-  setTimeout(finish, 4200);  // never hold the app longer than this
-}
-if (!splash || !waitLoad) { load(); loadWeather(); }
-// The Android app checks once per open whether a newer build is posted on the hub site.
-if (APP && !PREVIEW) fetch('app/version.json', { cache: 'no-store' }).then(r => r.json()).then(v => {
-  if (+v.build > +APP) { S.appUpd = v; setTimeout(() => toast('A new version of the Crew Hub app is ready.', { label: 'Update', fn: () => { location.href = APK_URL; } }), 5000); }
-}).catch(() => {});
-if (!PREVIEW && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-  // A new version finished downloading: switch to it now. Right after opening, just reload; later, ask first so nothing typed is lost.
-  const had = !!navigator.serviceWorker.controller, born = Date.now();
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!had) return;
-    if (Date.now() - born < 20000 && !$('#sheet .sheet')) location.reload();
-    else toast('The hub just updated.', { label: 'Reload', fn: () => location.reload() });
-  });
-}
-
 /* ---------- Sales side (office only): bids and GCs ----------
    Riley, 2026-12-10: a CRM side inside Crew Hub, its own side of the app with a Field / Sales switch.
    Follow-ups page was tried and dropped (Riley: unnecessary). Round 2 adds: one project bid to several GCs,
@@ -3425,3 +3383,46 @@ function demoSales(d) {
     terms: 'Price good for 30 days. Payment per the subcontract. Change orders billed at time and materials.' };
   const j = (d.jobs || []).find(x => x.id === 'D-105'); if (j) j.fromBid = 'b10';
 }
+
+/* Opening animation. The app's first screen is built and the logo font loaded while the screen is still plain dark,
+   then the logo fades up with nothing else running. Schedule and weather updates that arrive meanwhile are held and
+   drawn once, behind the finished logo, before it fades away. */
+const splash = $('#splash');
+render('tab');
+if (splash) {
+  // Just the contour lines here: no mountain markers or labels competing with the logo. Computers wait briefly for the wide map.
+  const deskReady = desk() ? Promise.race([DESK_MAP.p || Promise.resolve(), new Promise(r => setTimeout(r, 900))]).catch(() => {}) : Promise.resolve();
+  const putMap = () => { const map = TOPO('splash'), lines = map.slice(0, map.indexOf('</g>') + 4).replace('<use href="#topo-map"/>', '<use href="#topo-map"/>' + TOPO_FILL);
+    splash.insertAdjacentHTML('afterbegin', lines + '</svg></svg>'); };
+  S.splashHold = true;
+  const frames = n => new Promise(r => { const f = () => (--n ? requestAnimationFrame(f) : r()); requestAnimationFrame(f); });
+  const fontReady = Promise.race([Promise.all([document.fonts?.load('900 1em Archivo'), document.fonts?.ready]), new Promise(r => setTimeout(r, 700))]);
+  let finished = false;
+  const finish = async () => {
+    if (finished) return; finished = true;
+    S.splashHold = false;
+    if (S.splashDirty) { S.splashDirty = false; render(); await frames(2); }
+    splash.classList.add('out'); setTimeout(() => splash.remove(), 600);
+    if (waitLoad) setTimeout(() => { load(); loadWeather(); }, 520);  // fresh data once the logo has faded
+  };
+  // With a saved schedule on the phone, the app is already showing it, so checking for updates can wait 2 seconds.
+  var waitLoad = !!(S.key && S.data);
+  Promise.all([fontReady, deskReady]).then(() => { putMap(); return frames(2); }).then(() => { splash.classList.add('go'); setTimeout(finish, 2400); });
+  setTimeout(finish, 4200);  // never hold the app longer than this
+}
+if (!splash || !waitLoad) { load(); loadWeather(); }
+// The Android app checks once per open whether a newer build is posted on the hub site.
+if (APP && !PREVIEW) fetch('app/version.json', { cache: 'no-store' }).then(r => r.json()).then(v => {
+  if (+v.build > +APP) { S.appUpd = v; setTimeout(() => toast('A new version of the Crew Hub app is ready.', { label: 'Update', fn: () => { location.href = APK_URL; } }), 5000); }
+}).catch(() => {});
+if (!PREVIEW && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // A new version finished downloading: switch to it now. Right after opening, just reload; later, ask first so nothing typed is lost.
+  const had = !!navigator.serviceWorker.controller, born = Date.now();
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had) return;
+    if (Date.now() - born < 20000 && !$('#sheet .sheet')) location.reload();
+    else toast('The hub just updated.', { label: 'Reload', fn: () => location.reload() });
+  });
+}
+

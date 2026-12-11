@@ -1627,7 +1627,7 @@
     ${installed() || ANDROID && !desk() && !DEMO ? "" : desk() ? `<div class="sec">Install it on this computer</div>
     <ol><li>In Chrome, click the install icon at the right end of the address bar (or \u22EE menu, <b>Cast, save, and share</b>, <b>Install page as app</b>).</li><li>Open MPNW Crew Hub from the Start menu, taskbar or desktop.</li></ol>` : `<div class="sec">Put this on your home screen</div>
     <ol>${isIOS ? "<li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>, then Add.</li>" : "<li>In Chrome, tap the \u22EE menu.</li><li>Tap <b>Add to Home screen</b> (or Install app).</li>"}<li>Open MPNW Crew from the new icon.</li></ol>`}
-    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612110418".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
+    <p class="empty" style="font-size:13px;margin-top:16px">MPNW Crew Hub ${VERSION} \xB7 build ${"202612111441".slice(4)}${S.data?.updated ? " \xB7 schedule " + new Date(S.data.updated).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : ""}</p></div></div>`);
   }
   var WX_ICONS = {
     sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -3403,43 +3403,6 @@
     if (pull = null, ptr.classList.remove("drag", "ready"), !go) return ptrAt(-70, 0);
     ptr.classList.add("spin"), ptrAt(14, 0), await Promise.all([load(!0), new Promise((r) => setTimeout(r, 700))]), ptr.classList.remove("spin"), ptrAt(-70, 0);
   });
-  var splash = $("#splash");
-  render("tab");
-  if (splash) {
-    let deskReady = desk() ? Promise.race([DESK_MAP.p || Promise.resolve(), new Promise((r) => setTimeout(r, 900))]).catch(() => {
-    }) : Promise.resolve(), putMap = () => {
-      let map = TOPO("splash"), lines = map.slice(0, map.indexOf("</g>") + 4).replace('<use href="#topo-map"/>', '<use href="#topo-map"/>' + topo_fill_default);
-      splash.insertAdjacentHTML("afterbegin", lines + "</svg></svg>");
-    };
-    S.splashHold = !0;
-    let frames = (n) => new Promise((r) => {
-      let f = () => --n ? requestAnimationFrame(f) : r();
-      requestAnimationFrame(f);
-    }), fontReady = Promise.race([Promise.all([document.fonts?.load("900 1em Archivo"), document.fonts?.ready]), new Promise((r) => setTimeout(r, 700))]), finished = !1, finish = async () => {
-      finished || (finished = !0, S.splashHold = !1, S.splashDirty && (S.splashDirty = !1, render(), await frames(2)), splash.classList.add("out"), setTimeout(() => splash.remove(), 600), waitLoad && setTimeout(() => {
-        load(), loadWeather();
-      }, 520));
-    };
-    waitLoad = !!(S.key && S.data), Promise.all([fontReady, deskReady]).then(() => (putMap(), frames(2))).then(() => {
-      splash.classList.add("go"), setTimeout(finish, 2400);
-    }), setTimeout(finish, 4200);
-  }
-  var waitLoad;
-  (!splash || !waitLoad) && (load(), loadWeather());
-  APP && !PREVIEW && fetch("app/version.json", { cache: "no-store" }).then((r) => r.json()).then((v) => {
-    +v.build > +APP && (S.appUpd = v, setTimeout(() => toast("A new version of the Crew Hub app is ready.", { label: "Update", fn: () => {
-      location.href = APK_URL;
-    } }), 5e3));
-  }).catch(() => {
-  });
-  if (!PREVIEW && "serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js").catch(() => {
-    });
-    let had = !!navigator.serviceWorker.controller, born = Date.now();
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      had && (Date.now() - born < 2e4 && !$("#sheet .sheet") ? location.reload() : toast("The hub just updated.", { label: "Reload", fn: () => location.reload() }));
-    });
-  }
   var SALES_TABS = ["bids", "ppl"], isSalesTab = (t) => SALES_TABS.includes(t), salesOn = () => canEdit() && !!S.data?.bids, side = () => salesOn() && store.get("side") === "sales" ? "sales" : "field", BID_I = I('<path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20z"/><path d="M14 3.5V8h4"/><path d="M12.5 11v6.5M14.3 12.3c-.4-.6-1-.9-1.8-.9-1 0-1.8.6-1.8 1.4 0 1.9 3.7 1 3.7 3 0 .8-.8 1.4-1.9 1.4-.8 0-1.5-.3-1.9-1"/>', 24), PPL_I = I('<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16.2 14.6c2.3-.2 4 1.2 4.4 4.4"/>', 24), CALL_I = I('<path d="M5 4.5h3l1.5 4-2 1.3a10 10 0 0 0 4.7 4.7l1.3-2 4 1.5v3a1.5 1.5 0 0 1-1.6 1.5A15 15 0 0 1 3.5 6.1 1.5 1.5 0 0 1 5 4.5z"/>', 18), TEXT_I = I('<path d="M4.5 5.5h15v10h-9l-4 3.5v-3.5h-2z"/>', 18), MAIL_I = I('<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4 7 8 6 8-6"/>', 18), CHECK_I = I('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 18), DOC_I = I('<path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20z"/><path d="M14 3.5V8h4M9.5 12h5M9.5 15.5h5"/>', 18), X_I = I('<path d="M6 6l12 12M18 6 6 18"/>', 16), LOST_WHY = ["Price too high", "GC went with another sub", "Our GCs didn't win it", "Project on hold"], PASS_WHY = ["Not our scope", "Too far", "Too busy", "Too small"];
   var SAV = {}, coBy = (id) => (S.data.cos || []).find((c) => c.id === id), pBy = (id) => (S.data.people || []).find((p) => p.id === id), bidBy = (id) => (S.data.bids || []).find((b) => b.id === id), bStat = (b) => b.stage === "new" ? "new" : b.stage === "pass" ? "pass" : b.to.some((t) => t.st === "won") ? "won" : b.to.length && b.to.every((t) => t.st === "lost") ? "lost" : b.to.some((t) => t.st === "sent") ? "sent" : "bid", sentOn = (b) => b.to.map((t) => t.sent).filter(Boolean).sort()[0] || "", wonTo = (b) => b.to.find((t) => t.st === "won"), gcNames = (b) => {
     let n = b.to.map((t) => coBy(t.co)?.name).filter(Boolean);
@@ -4007,5 +3970,42 @@
     };
     let j = (d.jobs || []).find((x) => x.id === "D-105");
     j && (j.fromBid = "b10");
+  }
+  var splash = $("#splash");
+  render("tab");
+  if (splash) {
+    let deskReady = desk() ? Promise.race([DESK_MAP.p || Promise.resolve(), new Promise((r) => setTimeout(r, 900))]).catch(() => {
+    }) : Promise.resolve(), putMap = () => {
+      let map = TOPO("splash"), lines = map.slice(0, map.indexOf("</g>") + 4).replace('<use href="#topo-map"/>', '<use href="#topo-map"/>' + topo_fill_default);
+      splash.insertAdjacentHTML("afterbegin", lines + "</svg></svg>");
+    };
+    S.splashHold = !0;
+    let frames = (n) => new Promise((r) => {
+      let f = () => --n ? requestAnimationFrame(f) : r();
+      requestAnimationFrame(f);
+    }), fontReady = Promise.race([Promise.all([document.fonts?.load("900 1em Archivo"), document.fonts?.ready]), new Promise((r) => setTimeout(r, 700))]), finished = !1, finish = async () => {
+      finished || (finished = !0, S.splashHold = !1, S.splashDirty && (S.splashDirty = !1, render(), await frames(2)), splash.classList.add("out"), setTimeout(() => splash.remove(), 600), waitLoad && setTimeout(() => {
+        load(), loadWeather();
+      }, 520));
+    };
+    waitLoad = !!(S.key && S.data), Promise.all([fontReady, deskReady]).then(() => (putMap(), frames(2))).then(() => {
+      splash.classList.add("go"), setTimeout(finish, 2400);
+    }), setTimeout(finish, 4200);
+  }
+  var waitLoad;
+  (!splash || !waitLoad) && (load(), loadWeather());
+  APP && !PREVIEW && fetch("app/version.json", { cache: "no-store" }).then((r) => r.json()).then((v) => {
+    +v.build > +APP && (S.appUpd = v, setTimeout(() => toast("A new version of the Crew Hub app is ready.", { label: "Update", fn: () => {
+      location.href = APK_URL;
+    } }), 5e3));
+  }).catch(() => {
+  });
+  if (!PREVIEW && "serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(() => {
+    });
+    let had = !!navigator.serviceWorker.controller, born = Date.now();
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      had && (Date.now() - born < 2e4 && !$("#sheet .sheet") ? location.reload() : toast("The hub just updated.", { label: "Reload", fn: () => location.reload() }));
+    });
   }
 })();
