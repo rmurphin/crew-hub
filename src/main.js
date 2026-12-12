@@ -140,7 +140,7 @@ const LOGO = '<div class="logo">MP<i>NW</i><small>CREW HUB</small></div>';
 // The code stays in the address on purpose, so an iPhone home-screen icon (which keeps its own storage) opens already signed in.
 const urlKey = DEMO ? 'demo' : new URLSearchParams(location.search).get('u');
 if (urlKey && urlKey !== store.get('key')) { store.set('key', urlKey); store.set('me', null); store.set('data', null); }
-const S = { key: urlKey || store.get('key'), bad: false, data: store.get('data'), me: store.get('me'), tab: 'today', week: mondayOf(today()), month: today().slice(0, 8) + '01', sel: today(), mine: true, q: '', job: null, offline: false, changed: new Set(Object.keys(store.get('changed') || {})), glowDone: new Set() };
+const S = { key: urlKey || store.get('key'), bad: false, data: store.get('data'), me: store.get('me'), tab: 'today', week: mondayOf(today()), month: today().slice(0, 8) + '01', sel: today(), mine: true, q: '', jf: store.get('jf') || undefined, job: null, offline: false, changed: new Set(Object.keys(store.get('changed') || {})), glowDone: new Set() };
 // Drive time and Shop: paid time that isn't on a job. They sign in like a job but never show in job lists.
 const NONJOB = { DRIVE: { id: 'DRIVE', name: 'Drive time', color: '#64748b', nonjob: 'Driving between jobs or to the supplier', status: 'In Progress' },
   SHOP: { id: 'SHOP', name: 'Shop', color: '#8a6d3b', nonjob: 'At the shop: loading, cleaning, prep', status: 'In Progress' } };
@@ -225,6 +225,7 @@ async function load(manual) {
   if (DEMO && S.data) { render(); if (manual) toast('Demo: nothing to refresh. Your changes stay until you close it.'); return; }
   if (CQ().length) { if (S.qBusy) return render();  // already sending; that send refreshes when it's done
     await flushClock(); if (CQ().length) { S.offline = true; render(); if (manual) toast('No signal. Your sign-in is saved on your phone and sends when you have service.'); return; } }
+  if (!DEMO && wBusy()) return render();  // changes are still going to the sheet; that send refreshes when it's done
   let fresh = [];
   try {
     const r = await fetch(DEMO ? 'demo.json' : PREVIEW ? DATA_URL : DATA_URL + '?u=' + encodeURIComponent(S.key), { cache: 'no-store' });
@@ -740,7 +741,7 @@ const inL = (d, R) => d >= R.a && d <= R.b;
 const lperSeg = () => `<div class="seg2 lper" role="group" aria-label="Show a week or a month">${[['week', 'Week'], ['month', 'Month']].map(([v, l]) => `<button data-lper="${v}" aria-pressed="${lper() === v}">${l}</button>`).join('')}</div>`;
 // Pages with several sections show them as tabs instead of one long scroll (Riley, 2026-12-09).
 // tabs: [id, label, html, badge]. Empty tabs are left out; the picked tab is remembered per page while the app is open.
-const PTAB = {};
+const PTAB = Object.assign({}, store.get('ptab'));
 function ptabs(key, tabs) {
   tabs = tabs.filter(t => t && String(t[2] || '').trim());
   if (!tabs.length) return '';
@@ -942,9 +943,9 @@ async function ratesSave() {
   f.busy = true; ratesForm();
   try {
     const body = { u: S.key, action: 'rates', item };
-    const res = (__PREVIEW__ || DEMO) ? previewRates(body) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
+    const res = quick(body, previewRates);
     if (!res.ok) throw new Error(res.error || 'Could not save.');
-    S.rf = null; closeSheet(); if (__PREVIEW__ || DEMO) render(); else await load(); buzz(); toast('Rates saved.');
+    S.rf = null; closeSheet(); render(); buzz(); toast('Rates saved.');
   } catch (err) { f.busy = false; f.err = err.message; ratesForm(); }
 }
 function previewRates(b) {
@@ -1040,9 +1041,9 @@ function ptoCard() {
   return `<button class="rbtn ptc" data-act="ptome">${PLANE}<span><b>Time off · ${hrsH(Math.max(0, b.bal))} PTO</b><small>${b.pending ? `${hrsH(b.pending)} waiting for approval` : 'Ask for a day off, see what you have'}</small></span></button>`;
 }
 async function ptoPost(body, msg) {
-  const res = (__PREVIEW__ || DEMO) ? previewPto(body) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify({ u: S.key, action: 'pto', ...body }) }).then(r => r.json());
+  const res = quick({ u: S.key, action: 'pto', ...body }, previewPto);
   if (!res.ok) throw new Error(res.error || 'Could not save.');
-  if (!(__PREVIEW__ || DEMO)) await load(); buzz(); if (msg) toast(msg);
+  buzz(); if (msg) toast(msg);
 }
 function previewPto(b) {
   const list = S.data[canEdit() ? 'pto' : 'myPto'] ||= [], row = () => 5000 + Math.floor(Math.random() * 1e5);
@@ -1499,7 +1500,7 @@ function calScreen() {
   $('#app').innerHTML = `${desk() ? dBar(first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }), { lead: `${dIcon('mprev', L, 'Previous month')}${dIcon('mnext', RIGHT, 'Next month')}`, sub: mm === today().slice(0, 7) ? 'This month' : '<button class="jt" data-act="mnow">Back to this month</button>' }) : `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="wk"><button data-act="mprev" aria-label="Previous month">${L}</button><b>${first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}<br>${mm === today().slice(0, 7) ? '<span class="mt">This month</span>' : '<button class="jt" data-act="mnow">Back to this month</button>'}</b><button data-act="mnext" aria-label="Next month">${R}</button></div></div></header>`}
   <main class="w calw" style="--wk:${weeks};--sa:${weW(weWork(6))};--su:${weW(weWork(0))}"><div class="cal"><div class="cw" aria-hidden="true">${['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(x => `<span>${x}</span>`).join('')}</div><div class="cg">${cells}</div>
-    ${legend ? `<p class="mykey"><i></i>Days you're on the schedule</p>` : `<p class="empty" style="margin:12px 4px 2px">Nothing scheduled this month.</p>`}</div>
+    ${legend ? `<p class="mykey"><i></i>Days you're on the schedule</p>` : (canEdit() && dNone('Nothing scheduled this month.', ['data-act="edadd"', 'Add to the schedule'], 'dncal')) || `<p class="empty" style="margin:12px 4px 2px">Nothing scheduled this month.</p>`}</div>
     ${legend && desk() ? `<div class="sec">Jobs this month</div><div class="legend">${legend}</div>` : ''}</main>
   ${weekBoard()}
   ${legend && !desk() ? `<main class="w calw calx"><div class="sec">Jobs this month</div><div class="legend card lgc">${legend}</div></main>` : ''}`;
@@ -1551,12 +1552,14 @@ function deskList() {
   const grp = { pin: pins, on: rest.filter(j => j.status === 'In Progress'), up: rest.filter(j => j.status !== 'In Progress' && j.status !== 'Complete').sort((a, b) => (a.start || '9999').localeCompare(b.start || '9999')),
     done: rest.filter(j => j.status === 'Complete') };
   const row = j => { const meta = [j.gc, city(j.address)].filter(Boolean).join(' · '), soon = j.start && j.status !== 'In Progress' && j.start >= today() ? fmtDay(j.start, { month: 'short', day: 'numeric' }) : '';
-    return `<button class="jrow${j.id === S.job ? ' sel' : ''}" data-job="${j.id}"><span class="jn1">${jdot(j.id)}<b>${esc(j.name)}</b><span class="jid">${esc(j.id)}</span>${pwPill(j)}${jPinBtn(j.id)}</span>
+    const pd = f === 'all' && pinned.has(j.id) && !S.q.trim();
+    return `<button class="jrow${j.id === S.job ? ' sel' : ''}${pd ? ' jpinned' : ''}" data-job="${j.id}"${pd ? ' draggable="true" title="Drag to reorder your pinned jobs"' : ''}><span class="jn1">${jdot(j.id)}<b>${esc(j.name)}</b><span class="jid">${esc(j.id)}</span>${pwPill(j)}${jPinBtn(j.id)}</span>
       <span class="jn2"><span>${esc(meta)}</span>${canEdit() && jobTotal(j.id) ? `<em>${money(jobTotal(j.id))}</em>` : soon ? `<em>Starts ${soon}</em>` : ''}</span></button>`; };
   const sect = (k, label) => grp[k].length && (f === 'all' || f === k) ? `<div class="jgh">${label}<span>${grp[k].length}</span></div>${grp[k].map(row).join('')}` : '';
   const body = (grp.pin.length ? `<div class="jgh"><b class="jghp">${STAR_I}Pinned</b><span>${grp.pin.length}</span></div>${grp.pin.map(row).join('')}` : '') + sect('on', 'In progress') + sect('up', 'Coming up') + sect('done', 'Complete');
   return `${rpAllBtn()}<div class="jfil" role="group" aria-label="Show">${JF.map(([k, l]) => `<button data-jf="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>
-    <div class="jrows">${body || '<p class="empty" style="padding:24px 16px">No jobs match.</p>'}</div>`;
+    <div class="jrows">${body || (S.q.trim() || f !== 'all' ? dNone(S.q.trim() ? `No jobs match “${esc(S.q.trim())}”.` : `No ${JF.find(x => x[0] === f)[1].toLowerCase()} jobs.`, ['data-act="jfclear"', 'Show all jobs', ''], 'dnl')
+      : canEdit() && dNone('No jobs yet.', ['data-act="addpick" data-pick="job"', 'New job'], 'dnl')) || '<p class="empty" style="padding:24px 16px">No jobs match.</p>'}</div>`;
 }
 function deskPane(j) {
   const site = j.site || {}, k = today(), sched = (S.data.schedule || []).filter(r => r.job === j.id && r.date >= k).sort((a, b) => a.date.localeCompare(b.date) || (a.start || '').localeCompare(b.start || ''));
@@ -1578,7 +1581,7 @@ function deskPane(j) {
       <td>${cell(na(s.sqft))}</td><td class="num">${cell(s.gallons ? (/\D/.test(s.gallons) ? s.gallons : s.gallons + ' gal') : '')}</td>${canEdit() ? `<td class="ed"><button class="tpen" data-sidx="${i}" aria-label="Edit this line" title="Edit this line">${PENCIL}</button></td>` : ''}</tr>`; }).join('');
   const scope = `<section class="dcard"><div class="dch"><h3>Scope &amp; products</h3>${canEdit() ? '<button class="addl" data-act="sadd">+ Add line</button>' : ''}</div>
     ${rows ? `<div class="tscroll"><table class="stbl"><thead><tr><th>Product &amp; scope</th><th>Color</th><th>Sheen</th><th class="num">Coats</th><th>Coverage</th><th class="num">Qty</th>${canEdit() ? '<th></th>' : ''}</tr></thead><tbody>${rows}</tbody></table></div>`
-      : '<p class="empty">Scope hasn\'t been entered yet. Check with Riley before starting.</p>'}</section>`;
+      : (canEdit() && dNone('No scope lines yet. Add the products, colors and sheens so the crew has them on site.', ['data-act="sadd"', 'Add the first line'])) || '<p class="empty">Scope hasn\'t been entered yet. Check with Riley before starting.</p>'}</section>`;
   const wx5 = j.geo && WX.data[geoKey(j)] ? `<section class="dcard"><div class="dch"><h3>Weather at the site</h3></div><div class="wx5">${[...Array(5)].map((_, n) => { const d = addDays(k, n), x = wxFor(j, d); if (!x) return '';
     return `<div><b>${n ? fmtDay(d, { weekday: 'short' }) : 'Today'}</b>${wxIcon(x.code, 22)}<span>${x.hi}° <i>${x.lo}°</i></span><small>${x.pop}%</small></div>`; }).join('')}</div></section>` : '';
   const siteC = `<section class="dcard"><div class="dch"><h3>Site</h3>${canEdit() ? '<button class="addl" data-act="jedit">Edit</button>' : ''}</div>${siteMap(j)}
@@ -1721,11 +1724,9 @@ async function pinSave(text) {
   const body = { u: S.key, action: 'pin', text };
   try {
     let res;
-    if (__PREVIEW__ || DEMO) { S.data.pinned = text ? { text, by: S.me, at: new Date().toISOString() } : null; res = { ok: true }; }
-    else res = await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
+    res = quick(body, () => { S.data.pinned = text ? { text, by: S.me, at: new Date().toISOString() } : null; return { ok: true }; });
     if (!res.ok) throw new Error(res.error || 'Could not save.');
-    S.pinDraft = null; closeSheet();
-    if (__PREVIEW__ || DEMO) render(); else await load();
+    S.pinDraft = null; closeSheet(); render(); buzz();
     toast(text ? 'Pinned for the crew.' : 'Pinned note removed.');
   } catch (e) { pinEditor(S.offline || !navigator.onLine ? 'No signal. Nothing was saved, try again when you have service.' : e.message); }
 }
@@ -1770,10 +1771,9 @@ async function edSave(del) {
     : { date: e.from, thru: e.multi ? e.thru : '', job: e.job, start: e.start, crew: e.crew, notes: e.notes.trim() };
   const body = { u: S.key, action: del ? 'delete' : e.row ? 'update' : 'add', row: e.row, expect: e.expect, item };
   try {
-    const res = (__PREVIEW__ || DEMO) ? previewWrite(body) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
+    const res = quick(body, previewWrite);
     if (!res.ok) throw new Error(res.error || 'Could not save.');
-    S.ed = null; closeSheet();
-    if (__PREVIEW__ || DEMO) { render(); toast(del ? 'Removed from the schedule.' : 'Saved to the schedule.'); } else { await load(); toast(del ? 'Removed from the schedule.' : 'Saved to the schedule.'); }
+    S.ed = null; closeSheet(); render(); buzz(); toast(del ? 'Removed from the schedule.' : 'Saved to the schedule.');
   } catch (err) { e.busy = false; e.err = S.offline || !navigator.onLine ? 'No signal. Nothing was saved, try again when you have service.' : err.message; drawEditor(); }
 }
 function previewWrite(b) {  // preview only: apply the change to the sample data the way the sheet script would
@@ -1862,12 +1862,12 @@ async function formSave(del) {
   const body = { u: S.key, action: f.kind, op: del ? 'delete' : f.row ? 'update' : 'add', row: f.row, expect: f.expect, job: f.job, item };
   const was = del && f.kind === 'rcpt' ? (S.data.receipts || []).find(r => r.row === f.row) : null;  // who entered it, for Undo
   try {
-    const res = (__PREVIEW__ || DEMO) ? (f.kind === 'rcpt' ? previewRcpt(body) : f.kind === 'veh' || f.kind === 'svc' ? previewVeh(body) : previewForm(body)) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
+    const res = quick(body, formPv(f.kind));
     if (!res.ok) throw new Error(res.error || 'Could not save.');
     S.form = null; closeSheet();
     if (f.kind === 'job' && !f.row) S.job = item.id;
     if (f.kind === 'rcpt' && item.vehicle) store.set('veh', item.vehicle);
-    if (__PREVIEW__ || DEMO) render(); else await load();
+    render();
     if (f.kind === 'veh' || f.kind === 'svc') { const back = f.kind === 'veh' ? (del ? null : item.name) : S.vw || item.vehicle; if (back && vehBy(back)) vehDetail(back); else vehSheet(); }
     if (f.kind === 'job' && !f.row && S.nlAfter) { const nm = S.nlAfter; S.nlAfter = null; nlMatch(nm, item.id); return; }
     const back = { rcpt: 1, svc: 1, scope: 1, veh: 1 }[f.kind] && del;  // Undo re-adds what was deleted
@@ -1878,13 +1878,14 @@ async function formSave(del) {
 async function formRestore(kind, job, item) {
   const body = { u: S.key, action: kind, op: 'add', job, item, restore: 1 };
   try {
-    const res = (__PREVIEW__ || DEMO) ? (kind === 'rcpt' ? previewRcpt(body) : kind === 'veh' || kind === 'svc' ? previewVeh(body) : previewForm(body)) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
+    const res = quick(body, formPv(kind));
     if (!res.ok) throw new Error(res.error || 'Could not put it back.');
-    if (__PREVIEW__ || DEMO) render(); else await load();
+    render();
     if (S.vw && (kind === 'svc' || kind === 'veh') && $('#sheet .ov')) vehBy(S.vw) ? vehDetail(S.vw) : vehSheet();
     toast(kind === 'rcpt' ? 'Receipt put back.' : 'Put back.');
   } catch (err) { toast(err.message || 'Could not put it back. Check your signal.'); }
 }
+const formPv = k => k === 'rcpt' ? previewRcpt : k === 'veh' || k === 'svc' ? previewVeh : previewForm;
 function previewForm(b) {  // preview only: apply the change to the sample data the way the sheet script would
   const jobs = S.data.jobs, it = b.item;
   if (b.action === 'job') {
@@ -1972,7 +1973,7 @@ function rcptSection(j) {
     <div class="cbar">${cats.map(c => `<i style="flex:${by[c]};background:${CAT_COLOR[c]}"></i>`).join('')}</div>
     <div class="clg">${cats.map(c => `<span><i style="background:${CAT_COLOR[c]}"></i>${c} <b>${money(by[c])}</b></span>`).join('')}</div>
     ${labRows}${shown.map(r => rcptRow(r, true)).join('')}${list.length > shown.length ? `<button class="lnk more" data-act="rall">Show all ${list.length}</button>` : ''}`
-    : '<div class="empty">No receipts yet.</div>'}</div>`;
+    : dNone('No costs yet. Receipts and labor for this job add up here.', ['data-act="radd"', 'Add a receipt'], 'dnr') || '<div class="empty">No receipts yet.</div>'}</div>`;
 }
 function previewRcpt(b) {  // preview only: same as the sheet script would do
   const key = canEdit() ? 'receipts' : 'myReceipts', list = S.data[key] = S.data[key] || [], i = list.findIndex(r => r.row === b.row);
@@ -2230,9 +2231,9 @@ function drawResults() {
   const box = $('#sres'); if (!box) return;
   const q = S.sq || '', ws = words(q), d = S.data || {};
   if (!ws.length) {
-    const recent = store.get('recentSearch') || [];
-    box.innerHTML = recent.length ? `<div class="sec">Recent</div><div class="schips">${recent.map(r => `<button data-sq="${esc(r)}">${esc(r)}</button>`).join('')}</div>`
-      : `<p class="shint">Try a job name, a person, a product like ProMar, a color like SW 7006, or a city.</p>`;
+    const recent = store.get('recentSearch') || [], rv = recentHTML();
+    box.innerHTML = rv + (recent.length ? `<div class="sec">${rv ? 'Recent searches' : 'Recent'}</div><div class="schips">${recent.map(r => `<button data-sq="${esc(r)}">${esc(r)}</button>`).join('')}</div>`
+      : rv ? '' : `<p class="shint">Try a job name, a person, a product like ProMar, a color like SW 7006, or a city.</p>`);
     return;
   }
   const groups = [];
@@ -2280,7 +2281,8 @@ const sourceFor = id => [...document.querySelectorAll(`#app [data-vt="${id}"], #
   .find(el => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; });
 // Card-to-page: the tapped card grows into the job page, and Back shrinks it back into place.
 function deskOpen(id) {
-  const fromTab = S.tab !== 'jobs'; S.tab = 'jobs'; S.job = id; scrollTo(0, 0); render(fromTab ? 'tab' : undefined);
+  const fromTab = S.tab !== 'jobs', swap = !fromTab && S.job !== id; S.tab = 'jobs'; S.job = id; scrollTo(0, 0); render(fromTab ? 'tab' : undefined);
+  if (swap) dIn('#app .jgrid .dw:not([data-dw="list"])');
   $('.jrow.sel')?.scrollIntoView({ block: 'nearest' }); countUp();
 }
 function openJobFrom(id, src) {
@@ -2447,13 +2449,18 @@ function dBar(title, o = {}) {
 const dIcon = (act, icon, label, extra = '') => `<button class="icb" data-act="${act}" aria-label="${label}" title="${label}"${extra}>${icon}</button>`;
 // Sortable table. cols: [key, label, class, sortable?]; rows: { a: row attributes, c: {key: html}, v: {key: sort value} }.
 // The picked column and direction are kept per table on this computer.
+const SRCH_T = ['bnew', 'bbid', 'bsent', 'bwon', 'blost', 'cos', 'ppl'];
 function dTable(key, cols, rows, def, empty = 'Nothing here.') {
   const all = store.get('dsort') || {}, [ck, dir] = all[key] || def || [];
   if (ck) { const m = dir === 'desc' ? -1 : 1; rows = rows.slice().sort((a, b) => { const x = a.v?.[ck], y = b.v?.[ck];
     if (x == null || x === '') return y == null || y === '' ? 0 : 1; if (y == null || y === '') return -1;
     return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'en', { numeric: true })) * m; }); }
   const th = ([k, l, cls = '', so = true]) => `<th class="${cls}"${so ? ` data-dsort="${key}|${k}" aria-sort="${ck === k ? (dir === 'desc' ? 'descending' : 'ascending') : 'none'}" tabindex="0"` : ''}>${l}${so ? `<i class="dsi" aria-hidden="true">${ck === k ? (dir === 'desc' ? '↓' : '↑') : ''}</i>` : ''}</th>`;
-  if (!rows.length) return `<p class="empty sempty">${empty}</p>`;
+  if (!rows.length) {
+    const q = SRCH_T.includes(key) && S.q.trim();
+    if (q) return dNone(`Nothing matches “${esc(q)}”.`, ['data-act="sqclear"', 'Clear the search', '']) || `<p class="empty sempty">${empty}</p>`;
+    return (Array.isArray(empty) ? dNone(...empty) : null) || `<p class="empty sempty">${Array.isArray(empty) ? empty[0] : empty}</p>`;
+  }
   return `<div class="dtw"><table class="dt"><thead><tr>${cols.map(th).join('')}</tr></thead><tbody>${rows.map(r => `<tr ${r.a || ''}${r.a && !/tabindex/.test(r.a) ? ' tabindex="0"' : ''}>${cols.map(([k, , cls = '']) => `<td class="${cls}">${r.c[k] ?? ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 function dSort(spec) {
@@ -2498,7 +2505,7 @@ function deskDash(all, colA, colB) {
   const kp = (l, v, sub, act) => `<button class="dk dkb" ${act}><span>${l}</span><b>${v}</b><small>${sub}</small></button>`;
   const quick = [['radd', RCPT, 'Add a receipt'], ['hadd', PLUS, 'Add hours'], ['tsopen', PENCIL, 'Timesheets'], ['rpall', CLIP, 'Daily reports'], ['lrates', DOLLAR, 'Pay rates'], ['vehopen', TRUCK, 'Vehicles']];
   const W = {
-    quick: `<section class="dpan dquick"><h2>Quick actions</h2><div class="dqg">${quick.map(([a, ic, l]) => `<button class="dq" data-act="${a}">${ic}<span>${l}</span></button>`).join('')}</div></section>`,
+    quick: `<section class="dpan dquick"><h2>Quick actions</h2><div class="dqg">${qOrder(quick).map(([a, ic, l]) => `<button class="dq" data-act="${a}"${S.dEdit ? '' : ' draggable="true"'}>${ic}<span>${l}</span></button>`).join('')}</div></section>`,
     kpi: `<section class="dkpi dsk">${kp('On the clock now', `${ins}<small> of ${crewN}</small>`, crewN ? 'scheduled today' : 'nobody scheduled today', 'data-tab="cal"')}${kp('Hours this week', hrs(wH), `${new Set(wl.map(e => e.who)).size} people`, 'data-tab="labor"')}${kp('Labor this week', money0(wC), 'so far', 'data-tab="labor"')}${salesOn() ? kp('Bids due this week', bids.length, `${inv.length} new invite${inv.length === 1 ? '' : 's'}`, 'data-tab="bids"') : ''}</section>`,
     crews: crewsToday(all),
     myday: `<div class="dgb"><div class="sec">My day</div>${colA}</div>`,
@@ -2531,14 +2538,16 @@ document.addEventListener('keydown', e => { const s = e.target.closest?.('[data-
 const PREF_PG = ['home', 'jobs', 'ov'];
 function prefsOut() {
   const lay = {}, fr = {}; PREF_PG.forEach(pg => { const l = store.get(dKey('dlay', pg)), f = store.get(dKey('dfr', pg)); if (l) lay[pg] = l; if (f) fr[pg] = f; });
-  return { t: store.get(dKey('prefsT', 'all')) || 0, lay, fr, pins: jPins() };
+  return { t: store.get(dKey('prefsT', 'all')) || 0, lay, fr, pins: jPins(), x: { dq: store.get(dKey('dqord', 'all')) || null, sidew: store.get('sidew') || null } };
 }
 // From the server on every refresh: a newer copy (saved on another computer) replaces this one; an older one means this computer has unsent changes.
 function prefsIn(p) {
   const mine = store.get(dKey('prefsT', 'all')) || 0;
   if (!p || !(p.t > mine)) { if (mine && (!p || p.t < mine)) prefsSend(); return false; }
   PREF_PG.forEach(pg => { store.set(dKey('dlay', pg), p.lay?.[pg] || null); store.set(dKey('dfr', pg), p.fr?.[pg] || null); });
-  store.set(dKey('jpins', 'all'), p.pins || []); store.set(dKey('prefsT', 'all'), p.t); return true;
+  store.set(dKey('jpins', 'all'), p.pins || []); store.set(dKey('prefsT', 'all'), p.t);
+  if (p.x) { store.set(dKey('dqord', 'all'), p.x.dq || null); store.set('sidew', p.x.sidew || null); sideW(p.x.sidew); }
+  return true;
 }
 let prefsTm = 0;
 function prefsSend(ms = 1200) {
@@ -2560,7 +2569,7 @@ function dGrid(pg, W, def, fr0) {
   const fr = dFr(pg, fr0).map((f, c) => vis[c] ? f : 0), seen = vis.map((v, c) => vis.slice(0, c + 1).some(Boolean));
   const tmpl = fr.map((f, c) => `${c ? (vis[c] && seen[c - 1] ? '16px ' : '0px ') : ''}minmax(0,${+f.toFixed(3)}fr)`).join(' ');
   const box = id => `<div class="dw${DWF.has(id) ? ' dfr' : ''}" data-dw="${id}"${W[id] ? '' : ' hidden'}${ed ? ' draggable="true"' : ''}><button class="dgrip" aria-label="Move ${DW[id] || id} (arrow keys)" title="Drag to move"${ed ? '' : ' tabindex="-1"'}>${GRIP}</button>${W[id] || ''}</div>`;
-  return `<div class="dgrd" data-pg="${pg}" style="--dt:${tmpl}">${lay.map((ids, c) => `${c ? `<div class="dsplit" data-i="${c - 1}" role="separator" aria-orientation="vertical" aria-label="Resize the columns (arrow keys)"${ed ? ' tabindex="0"' : ''} title="Drag to resize · double-click to reset"></div>` : ''}<div class="dcol" data-col="${c}">${ids.map(box).join('')}</div>`).join('')}</div>`;
+  return `<div class="dgrd" data-pg="${pg}" style="--dt:${tmpl}">${lay.map((ids, c) => `${c ? `<div class="dsplit" data-i="${c - 1}" role="separator" aria-orientation="vertical" aria-label="Resize the columns (arrow keys)" tabindex="0" title="Drag to resize · double-click to reset"></div>` : ''}<div class="dcol" data-col="${c}">${ids.map(box).join('')}</div>`).join('')}</div>`;
 }
 const dEditBtns = pg => `${S.dEdit ? `<button class="dbtn" data-act="dlreset" data-pg="${pg}" title="Put this page's boxes back where they started">Reset</button>` : ''}<button class="dbtn${S.dEdit ? ' pri' : ''}" data-act="dedit" aria-pressed="${!!S.dEdit}" title="${S.dEdit ? 'Lock the layout' : 'Move and resize the boxes on this page'}">${S.dEdit ? CHECK_I + 'Done' : LAYOUT_I + 'Edit layout'}</button>`;
 function dSave(g = $('#app .dgrd')) {
@@ -2617,15 +2626,17 @@ function dResize(g, i, px) {
   w[i] = Math.max(240, Math.min(pair - 240, px)); w[i + 1] = pair - w[i];
   const fr = w.map(x => x / 10); g.style.setProperty('--dt', dTmpl(fr)); return fr;
 }
-document.addEventListener('pointerdown', e => { const h = e.target.closest?.('.dsplit'); if (!h || !S.dEdit) return; e.preventDefault(); h.setPointerCapture(e.pointerId);
+document.addEventListener('pointerdown', e => { const h = e.target.closest?.('.dsplit'); if (!h || !desk()) return; e.preventDefault(); h.setPointerCapture(e.pointerId);
   dRs = { h, g: h.parentElement, i: +h.dataset.i, fr: null }; h.classList.add('on'); document.body.classList.add('dresizing'); });
 document.addEventListener('pointermove', e => { if (!dRs) return; const c = dRs.g.querySelectorAll(':scope>.dcol')[dRs.i]; dRs.fr = dResize(dRs.g, dRs.i, e.clientX - c.getBoundingClientRect().left - 8); });
 document.addEventListener('pointerup', () => { if (!dRs) return; const { h, g, fr } = dRs; dRs = null; h.classList.remove('on'); document.body.classList.remove('dresizing'); if (fr) { store.set(dKey('dfr', g.dataset.pg), fr); prefsChanged(); } });
-document.addEventListener('dblclick', e => { const h = e.target.closest?.('.dsplit'); if (!h || !S.dEdit) return; store.set(dKey('dfr', h.parentElement.dataset.pg), null); prefsChanged(); render(); });
-document.addEventListener('keydown', e => { const h = e.target.closest?.('.dsplit'); if (!h || !S.dEdit || !/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault();
+document.addEventListener('dblclick', e => { const h = e.target.closest?.('.dsplit'); if (!h) return; store.set(dKey('dfr', h.parentElement.dataset.pg), null); prefsChanged(); render(); });
+document.addEventListener('keydown', e => { const h = e.target.closest?.('.dsplit'); if (!h || !/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault();
   const g = h.parentElement, i = +h.dataset.i, c = g.querySelectorAll(':scope>.dcol')[i]; store.set(dKey('dfr', g.dataset.pg), dResize(g, i, c.getBoundingClientRect().width + (e.key === 'ArrowLeft' ? -24 : 24))); prefsChanged(); });
 /* ---------- motion: the header map drifts slower than the page, and cards rise into place as they scroll into view ---------- */
 const motionOK = matchMedia('(prefers-reduced-motion: no-preference)');
+// Computer: a quick fade as new content takes the place of old (switching jobs, page tabs, or one page to another).
+function dIn(x) { if (!desk() || !motionOK.matches) return; (typeof x === 'string' ? [...document.querySelectorAll(x)] : x ? [x] : []).forEach(el => { el.classList.remove('dfade'); void el.offsetWidth; el.classList.add('dfade'); setTimeout(() => el.classList.remove('dfade'), 260); }); }
 /* Pop-up sheets slide up when they open and down when they close. Redrawing an open sheet (typing, toggles) doesn't replay it. */
 /* Pages (timesheets, reports, payroll, time off, vehicles) open as full pages with the tab bar still showing. A pop-up opened from a page
    (fix hours, edit a vehicle) floats over that page, which waits in #pgkeep until the page redraws or everything closes. */
@@ -2645,8 +2656,9 @@ function showSheet(html) {
   if (!was && !keep.firstChild && TRAIL[TRAIL.length - 1] !== 'sheet') navPush('sheet');
   if (page) { ovN.classList.add('pg'); if (keep.firstChild || was?.classList.contains('pg')) fresh = false; keep.innerHTML = ''; }
   else if (was?.classList.contains('pg')) { was.classList.remove('anim'); was.inert = true; keep.replaceChildren(was); fresh = true; }
-  const keepX = [...box.querySelectorAll('.tsp, .ptabs')].map(e => e.scrollLeft);
-  box.replaceChildren(t.content); if (page) pageHead(box.querySelector('.ov'));
+  const keepX = [...box.querySelectorAll('.tsp, .ptabs')].map(e => e.scrollLeft), sig = o => o ? (o.querySelector('.sheet')?.className || '') + '|' + (o.querySelector('.sheet>.sh h2, .sheet')?.textContent || '').slice(0, 60) : '';
+  const swapPg = page && was?.classList.contains('pg') && sig(was) !== sig(ovN);
+  box.replaceChildren(t.content); if (swapPg) dIn(box.querySelector('.ov .sheet')); if (page) pageHead(box.querySelector('.ov'));
   box.querySelectorAll('.tsp, .ptabs').forEach((e, i) => { e.scrollLeft = keepX[i] || 0; chipInView(e); }); document.documentElement.classList.add('locked');
   const sh = box.querySelector('.sheet'); if (sh) { const bar = sh.querySelector(':scope>.sh'); if (bar) sh.style.setProperty('--shh', bar.offsetHeight + 'px'); sh.addEventListener('scroll', () => sh.classList.toggle('scrolled', sh.scrollTop > 4), { passive: true }); }
   if (fresh && motionOK.matches) box.querySelector('.ov').classList.add('anim');
@@ -2750,6 +2762,7 @@ function sideBar() {
   deskTop();
   const nav = $('#tabs'); if (!nav.querySelector('.slg')) { nav.insertAdjacentHTML('afterbegin', `<div class="slg" aria-hidden="true">${LOGO}</div>`); nav.insertAdjacentHTML('beforeend', '<div class="sfoot"></div>'); }
   nav.querySelector('.sfoot').innerHTML = `<span class="av" style="background:${avColor(S.me)}">${esc(S.me[0])}</span><span><b>${esc(first(S.me))}</b><small>${DEMO ? 'Demo' : canEdit() ? 'Can edit' : 'Crew'}</small></span>`;
+  if (!nav.querySelector('.sgrab')) nav.insertAdjacentHTML('beforeend', '<div class="sgrab" role="separator" aria-orientation="vertical" aria-label="Sidebar width" title="Drag to resize the sidebar · double-click to reset"></div>');
   if (!nav.querySelector('.scol')) nav.querySelector('.slg').insertAdjacentHTML('afterend', `<button class="scol" data-act="slim" aria-label="Collapse the sidebar" title="Collapse the sidebar">${I('<path d="M15 6l-6 6 6 6"/>', 18)}</button>`);
   if (canEdit() && !nav.querySelector('[data-tab=labor]')) nav.querySelector('[data-tab=jobs]').insertAdjacentHTML('afterend', `<button data-tab="labor">${I('<path d="M4 20V4M4 20h16"/><path d="M8.5 16v-4M13 16V8M17.5 16v-6"/>', 24)}${OFFICE}</button>`);
   if (!canEdit()) nav.querySelector('[data-tab=labor]')?.remove();
@@ -2781,14 +2794,13 @@ document.addEventListener('keydown', e => {
 /* ---------- computer extras: drag to reschedule, right-click menus, calendar previews, taskbar shortcuts ---------- */
 // One schedule change without opening the editor, with an Undo on the message.
 async function schedPost(body, msg, undo) {
-  toast('Saving…');
   try {
     const b = { u: S.key, ...body };
-    const res = (__PREVIEW__ || DEMO) ? previewWrite(b) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(b) }).then(r => r.json());
+    const res = quick(b, previewWrite);
     if (!res.ok) throw new Error(res.error || 'Could not save.');
-    if (__PREVIEW__ || DEMO) render(); else await load();
+    render(); buzz();
     toast(msg, undo ? { label: 'Undo', fn: () => schedPost(undo, 'Change undone.') } : null);
-  } catch (err) { toast(S.offline || !navigator.onLine ? 'No signal. Nothing was saved.' : err.message); if (!__PREVIEW__ && !DEMO) load(); }
+  } catch (err) { toast(S.offline || !navigator.onLine ? 'No signal. Nothing was saved.' : err.message); }
 }
 const itemOf = (r, over = {}) => ({ date: r.from || r.date, thru: r.thru || '', job: r.job, start: r.start, crew: [...r.crew], notes: r.notes || '', ...over });
 const multiDay = r => !!(r.thru && r.thru !== (r.from || r.date));
@@ -2838,17 +2850,20 @@ function deskAfter() {
   if (!desk() || !canEdit() || S.tab !== 'cal' || S.job) return;
   const board = $('main.board'); if (!board) return;
   board.querySelectorAll('.as[data-edrow]').forEach(b => { const r = JSON.parse(b.dataset.edrow); if (r.job) b.draggable = true; });
+  document.querySelectorAll('.cal .cd[data-day] .cn i[data-cj]').forEach(c => { c.draggable = true; c.title = 'Drag to another day'; });
   board.insertAdjacentHTML('beforebegin', `<div class="w cstrip"><span>Drag a job to another day, or drag a name onto a job</span>${(S.data?.crew || []).map(c => `<span class="chip dc" draggable="true" data-dragcrew="${esc(c.name)}"><i class="av" style="background:${avColor(c.name)}">${esc(first(c.name)[0] || '')}</i>${esc(first(c.name))}</span>`).join('')}</div>`);
 }
 const dropClear = () => document.querySelectorAll('.dropok').forEach(x => x.classList.remove('dropok'));
 document.addEventListener('dragstart', e => {
-  const row = e.target.closest?.('.board .as[data-edrow]'), chip = e.target.closest?.('[data-dragcrew]');
-  if (row) S.drag = { kind: 'row', r: JSON.parse(row.dataset.edrow) }; else if (chip) S.drag = { kind: 'crew', who: chip.dataset.dragcrew }; else return;
+  let row = e.target.closest?.('.board .as[data-edrow]'), chip = e.target.closest?.('[data-dragcrew]'), mc = e.target.closest?.('.cal .cn i[data-cj]');
+  const mr = mc && rowsOn(mc.closest('[data-day]').dataset.day).find(x => x.job === mc.dataset.cj);
+  if (mr) { row = mc; S.drag = { kind: 'row', r: mr }; }
+  else if (row) S.drag = { kind: 'row', r: JSON.parse(row.dataset.edrow) }; else if (chip) S.drag = { kind: 'crew', who: chip.dataset.dragcrew }; else return;
   e.dataTransfer.effectAllowed = row ? 'move' : 'copy'; e.dataTransfer.setData('text/plain', S.drag.kind); (row || chip).classList.add('dragging'); ctxClose(); hovHide();
 });
 document.addEventListener('dragover', e => {
   const d = S.drag; if (!d) return; let tgt = null;
-  if (d.kind === 'row') { const day = e.target.closest('.board .day[data-date]'); if (day && day.dataset.date !== d.r.date && !rowsOn(day.dataset.date).some(x => !x.job)) tgt = day; }
+  if (d.kind === 'row') { const day = e.target.closest('.board .day[data-date], .cal .cd[data-day]'), dd = day && (day.dataset.date || day.dataset.day); if (day && dd !== d.r.date && !rowsOn(dd).some(x => !x.job)) tgt = day; }
   else { const as = e.target.closest('.board .as[data-edrow]'); if (as && JSON.parse(as.dataset.edrow).job) tgt = as; }
   if (!tgt) { dropClear(); return; }
   e.preventDefault(); e.dataTransfer.dropEffect = d.kind === 'row' ? 'move' : 'copy';
@@ -2856,14 +2871,18 @@ document.addEventListener('dragover', e => {
 });
 document.addEventListener('drop', e => {
   const d = S.drag, tgt = $('.dropok'); if (!d || !tgt) return; e.preventDefault(); dropClear(); S.drag = null;
-  if (d.kind === 'row') moveRow(d.r, tgt.dataset.date); else addCrew(JSON.parse(tgt.dataset.edrow), d.who);
+  if (d.kind === 'row') moveRow(d.r, tgt.dataset.date || tgt.dataset.day); else addCrew(JSON.parse(tgt.dataset.edrow), d.who);
 });
 document.addEventListener('dragend', () => { S.drag = null; dropClear(); document.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging')); });
 
 // Right-click menus on jobs and schedule rows
 function ctxClose() { $('#ctx')?.remove(); S.ctx = null; }
 document.addEventListener('contextmenu', e => {
-  if (!desk() || !S.data || S.dEdit) return;
+  if (!desk()) { if (lpFired && Date.now() - lpFired < 900 || e.target.closest?.(LP_SEL)) e.preventDefault(); return; }  // phone: press-and-hold has its own menu
+  ctxOpen(e);
+});
+function ctxOpen(e) {
+  if (!S.data || S.dEdit) return;
   if (ctxOther(e)) return;  // people, bids, GCs and contacts have their own menus
   const el = e.target.closest('[data-edrow], .card[data-vt], .jl[data-job], .jrow[data-job], .lg[data-job], .as[data-job], [data-cj], .jhd, tr[data-lsheet^="job|"]');
   if (!el) return ctxClose();
@@ -2881,9 +2900,13 @@ document.addEventListener('contextmenu', e => {
     canEdit() && r?.job && '<hr>', canEdit() && r?.job && it('dup', PLUS, `Copy to the next workday`),
     j && '<hr>', j && it('rcpt', RCPT, 'Add a receipt'), j && canEdit() && it('hours', CLOCK, 'Add hours'), j && it('pin', STAR_I, jPins().includes(job) ? 'Unpin' : 'Pin to top')].filter(Boolean).join('');
   document.body.insertAdjacentHTML('beforeend', `<div id="ctx" class="ctx" role="menu">${j ? `<div class="ctt">${jdot(job)}${esc(j.name)}</div>` : ''}${items}</div>`);
-  const m = $('#ctx'), w = m.offsetWidth, h = m.offsetHeight;
-  m.style.left = Math.min(e.clientX, innerWidth - w - 8) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - h - 8) + 'px';
-});
+  ctxPlace(e);
+}
+function ctxPlace(e) {  // next to the pointer; on a phone, a little above the finger so it isn't hidden under it
+  const m = $('#ctx'); if (!m) return; const w = m.offsetWidth, h = m.offsetHeight, y = e.lp ? e.clientY - 24 : e.clientY;
+  m.style.left = Math.max(8, Math.min(e.clientX - (e.lp ? w / 2 : 0), innerWidth - w - 8)) + 'px'; m.style.top = Math.max(8, Math.min(y, innerHeight - h - 8)) + 'px';
+  if (e.lp) m.classList.add('lpm');
+}
 document.addEventListener('click', e => {
   const b = e.target.closest('#ctx [data-ctx]'); if (!b) { if (!e.target.closest('#ctx')) ctxClose(); return; }
   e.stopPropagation(); const { job, r, run } = S.ctx || {}, j = jobById(job), a = b.dataset.ctx; ctxClose();
@@ -2903,8 +2926,7 @@ function ctxShow(e, title, items, run) {
   e.preventDefault(); ctxClose(); S.ctx = { run };
   const it = ([act, icon, label]) => act === '-' ? '<hr>' : `<button role="menuitem" data-ctx="${act}">${icon}${label}</button>`;
   document.body.insertAdjacentHTML('beforeend', `<div id="ctx" class="ctx" role="menu"><div class="ctt">${title}</div>${items.filter(Boolean).map(it).join('')}</div>`);
-  const m = $('#ctx'), w = m.offsetWidth, h = m.offsetHeight;
-  m.style.left = Math.min(e.clientX, innerWidth - w - 8) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - h - 8) + 'px';
+  ctxPlace(e);
 }
 function sxRun(x, id, extra = {}) {  // run a Sales button's action from a menu, as if it were clicked
   const b = document.createElement('button'); b.hidden = true; b.dataset.sx = x; if (id) b.dataset.id = id; Object.assign(b.dataset, extra);
@@ -2963,6 +2985,181 @@ document.addEventListener('mouseover', e => {
   }, 280);
 });
 
+/* ---------- feel, round 2: things that make the app easier to drive (computer first; the phone only gets long-press and buzz) ---------- */
+// Recently viewed: the last jobs, bids, GCs and people you opened, shown in the search box before you type (computer).
+const recentKey = () => dKey('recent', 'all');
+function recentAdd(k, id) { if (!desk() || !id || !S.me) return; const l = (store.get(recentKey()) || []).filter(x => !(x[0] === k && x[1] === id)); l.unshift([k, id]); store.set(recentKey(), l.slice(0, 8)); }
+function recentItems() {
+  return (store.get(recentKey()) || []).map(([k, id]) => {
+    if (k === 'job') { const j = jobById(id); return j && { icon: 'job', c: jobColor(id), t: esc(j.name), s: esc([j.id, j.gc, city(j.address)].filter(Boolean).join(' · ')), act: `data-sjob="${esc(id)}"` }; }
+    if (!salesOn()) return null;
+    if (k === 'bid') { const b = bidBy(id); return b && { icon: 'bid', t: esc(b.name), s: esc(['Bid', STAT_L[bStat(b)] || '', gcNames(b)].filter(Boolean).join(' · ')), act: `data-srec="bid|${esc(id)}"` }; }
+    if (k === 'co') { const c = coBy(id); return c && { icon: 'co', t: esc(c.name), s: esc(['GC', c.city].filter(Boolean).join(' · ')), act: `data-srec="co|${esc(id)}"` }; }
+    if (k === 'per') { const p = pBy(id); return p && { icon: 'person', t: esc(p.name), s: esc([p.role, coBy(p.co)?.name].filter(Boolean).join(' · ') || 'Contact'), act: `data-srec="person|${esc(id)}"` }; }
+    return null;
+  }).filter(Boolean);
+}
+const recentHTML = () => { const l = desk() ? recentItems() : []; if (!l.length) return '';
+  const ic = x => x.icon === 'bid' ? BID_I : x.icon === 'co' ? PPL_I : SR_ICONS[x.icon];
+  return `<div class="sec">Recently viewed</div><div class="card sres">${l.map(x => `<button class="sx" ${x.act}><span class="si"${x.c ? ` style="--jc:${x.c}"` : ''}>${ic(x)}</span><span class="st2"><b>${x.t}</b><small>${x.s}</small></span></button>`).join('')}</div>`; };
+
+// Helpful empty spots on a computer: what goes there, and the button that adds one.
+function dNone(txt, btn, cls = '') {
+  if (!desk()) return null;
+  return `<div class="dnone ${cls}"><p>${txt}</p>${btn ? `<button class="btn go dnb" ${btn[0]}>${btn[2] ?? PLUS}${btn[1]}</button>` : ''}</div>`;
+}
+
+// Dates you can type in plain words (computer): "tue", "tomorrow", "next fri", "12/18", "dec 18", "+3". The calendar button still opens the picker.
+const DOW = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'], MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const CAL_I = I('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', 17);
+const prettyDay = k => k ? fmtDay(k, { weekday: 'short', month: 'short', day: 'numeric', year: k.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' }) : '';
+function parseDay(s, o = {}) {
+  s = String(s || '').trim().toLowerCase().replace(/[.,]/g, ' ').replace(/\s+/g, ' '); if (!s) return '';
+  const t = today(), past = !!(o.max && o.max <= t), ok = k => { const d = fromKey(k); return !isNaN(d) && keyOf(d) === k ? k : null; };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return ok(s);
+  if (/^(today|tod|now)$/.test(s)) return t;
+  if (/^(tomorrow|tmrw?|tom)$/.test(s)) return addDays(t, 1);
+  if (/^(yesterday|yday|yest)$/.test(s)) return addDays(t, -1);
+  let m = s.match(/^(?:in )?([+-]?\d+) ?(d|day|days|w|wk|week|weeks)?( ago)?$/);
+  if (m && (m[1][0] === '+' || m[1][0] === '-' || m[2] || /^in /.test(s))) { const n = +m[1] * (/^w/.test(m[2] || '') ? 7 : 1) * (m[3] ? -1 : 1); return addDays(t, n); }
+  m = s.match(/^(next |last |this )?([a-z]{3})[a-z]*$/);
+  if (m && DOW.includes(m[2])) {
+    const want = DOW.indexOf(m[2]), now = fromKey(t).getDay();
+    if (m[1] === 'last ' || (!m[1] && past)) { let back = (now - want + 7) % 7; if (m[1] === 'last ' && !back) back = 7; return addDays(t, -back); }
+    const fwd = (want - now + 7) % 7; return addDays(t, m[1] === 'next ' ? fwd || 7 : fwd);
+  }
+  const yr = (mo, d, y) => {
+    if (y != null) { y = +y; if (y < 100) y += 2000; return ok(`${y}-${pad(mo)}-${pad(d)}`); }
+    const y0 = +t.slice(0, 4), c = [y0 - 1, y0, y0 + 1].map(Y => ok(`${Y}-${pad(mo)}-${pad(d)}`)).filter(Boolean);
+    if (!c.length) return null;
+    if (past) return c.filter(k => k <= t).pop() || c[0];  // a receipt date: the last time that day came around
+    return c.reduce((a, k) => Math.abs(fromKey(k) - fromKey(t)) < Math.abs(fromKey(a) - fromKey(t)) ? k : a);  // otherwise the nearest one
+  };
+  m = s.match(/^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2}|\d{4}))?$/); if (m) return yr(+m[1], +m[2], m[3]);
+  m = s.match(/^([a-z]{3})[a-z]* (\d{1,2})(?:st|nd|rd|th)?(?: (\d{4}))?$/); if (m && MON.includes(m[1])) return yr(MON.indexOf(m[1]) + 1, +m[2], m[3]);
+  m = s.match(/^(\d{1,2})(?:st|nd|rd|th)? ([a-z]{3})[a-z]*(?: (\d{4}))?$/); if (m && MON.includes(m[2])) return yr(MON.indexOf(m[2]) + 1, +m[1], m[3]);
+  m = s.match(/^(\d{1,2})(?:st|nd|rd|th)?$/);
+  if (m) { const d = +m[1], [Y, M] = t.split('-').map(Number), at = mo => { const x = new Date(Y, mo, d); return x.getDate() === d ? keyOf(x) : null; };  // just a day: this month, or the last/next one that has it
+    let k = at(M - 1); if (past && (!k || k > t)) k = at(M - 2); else if (!past && (!k || k < addDays(t, -14))) k = at(M) || k; return k; }
+  return null;
+}
+function dtEnhance(inp) {
+  if (inp.dataset.dtx || !inp.isConnected) return; inp.dataset.dtx = '1';
+  const w = document.createElement('span'); w.className = 'dtx';
+  w.innerHTML = `<input type="text" class="dtxi" autocomplete="off" spellcheck="false" placeholder="${inp.placeholder ? esc(inp.placeholder) : 'Type a day, like tue or 12/18'}" title="Type a date in plain words: today, tue, next fri, 12/18, dec 18, +3. Up and down arrows move a day."><button type="button" class="dtpk" tabindex="-1" aria-label="Pick a date" title="Pick a date">${CAL_I}</button>`;
+  inp.before(w); w.append(inp); inp.classList.add('dnat'); inp.tabIndex = -1;
+  const tx = w.querySelector('.dtxi'); tx.value = prettyDay(inp.value); if (inp.disabled) tx.disabled = true;
+  const set = k => {
+    if (k === inp.value) { tx.value = prettyDay(k); w.classList.remove('bad'); return; }
+    if (k && ((inp.min && k < inp.min) || (inp.max && k > inp.max))) { w.classList.add('bad'); toast(inp.max && k > inp.max ? `That's after ${prettyDay(inp.max)}. Pick an earlier day.` : `That's before ${prettyDay(inp.min)}. Pick a later day.`); return; }
+    inp.value = k; tx.value = prettyDay(k); w.classList.remove('bad');
+    inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const commit = () => { if (fold(tx.value) === fold(prettyDay(inp.value))) return true; const k = parseDay(tx.value, { max: inp.max, min: inp.min });
+    if (k === null) { w.classList.add('bad'); toast('Try a day like tue, tomorrow, 12/18 or dec 18.'); return false; } set(k); return true; };
+  tx.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { if (!commit()) { e.preventDefault(); e.stopPropagation(); } }
+    else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.altKey) { e.preventDefault(); const base = parseDay(tx.value, { max: inp.max }) || inp.value || today(); set(addDays(base, e.key === 'ArrowUp' ? 1 : -1)); tx.select(); }
+    else if (e.key === 'Escape' && fold(tx.value) !== fold(prettyDay(inp.value))) { e.preventDefault(); e.stopPropagation(); tx.value = prettyDay(inp.value); w.classList.remove('bad'); }
+  });
+  tx.addEventListener('blur', () => { if (tx.isConnected) commit(); });
+  tx.addEventListener('focus', () => setTimeout(() => tx.select(), 0));
+  tx.addEventListener('input', () => w.classList.remove('bad'));
+  inp.addEventListener('change', () => { if (tx.isConnected && document.activeElement !== tx) tx.value = prettyDay(inp.value); });
+  w.querySelector('.dtpk').addEventListener('click', e => { e.preventDefault(); try { inp.showPicker(); } catch { inp.focus(); } });
+}
+const dtScan = root => { if (desk()) (root.querySelectorAll ? root : document).querySelectorAll('input[type=date]:not([data-dtx])').forEach(dtEnhance); };
+new MutationObserver(ms => { if (!desk()) return; for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches('input[type=date]')) dtEnhance(n); else if (n.querySelector('input[type=date]')) dtScan(n); } })
+  .observe(document.body, { childList: true, subtree: true });
+
+// Instant saves: the change shows (and the form closes) right away, then goes to the sheet in the background, one at a time
+// and in order. If the sheet says no, or the signal drops, the screen goes back to how it was and says what didn't save.
+const WQ = [];
+function quick(body, pv) {
+  if (__PREVIEW__ || DEMO) return pv(body);
+  if (S.offline || !navigator.onLine) throw new Error('No signal. Nothing was saved, try again when you have service.');
+  const snap = JSON.stringify(S.data), res = pv(body); if (!res?.ok) return res;
+  WQ.push({ body, snap }); store.set('data', S.data); wPump(); return res;
+}
+async function wPump() {
+  if (S.wBusy) return; S.wBusy = true; let net = false, failed = false; tsvShow();
+  try {
+    while (WQ.length) {
+      const it = WQ[0]; let r;
+      try { r = await postT(it.body, 25000); } catch { r = { ok: false, error: "No signal. That change didn't save." }; net = true; }
+      if (!r.ok) { failed = true; S.data = JSON.parse(it.snap); WQ.length = 0; store.set('data', S.data); render(); toast(r.error || "That change didn't save. Try again."); break; }
+      WQ.shift();
+    }
+  } finally { S.wBusy = false; }
+  if (!(failed && net)) load();
+}
+const wBusy = () => !!(S.wBusy || WQ.length);
+
+// Remember your place per page: page tabs and the job list filter stay as you left them.
+const PTAB_KEEP = k => k !== 'job';
+function ptabKeep() { store.set('ptab', Object.fromEntries(Object.entries(PTAB).filter(([k]) => PTAB_KEEP(k)))); }
+
+// Drag to reorder: pinned jobs (in the job list) and the Quick actions on the home page.
+function qOrder(list) { const o = store.get(dKey('dqord', 'all')); if (!Array.isArray(o)) return list; return list.slice().sort((a, b) => { const x = o.indexOf(a[0]), y = o.indexOf(b[0]); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); }); }
+let rDrag = null;
+document.addEventListener('dragstart', e => {
+  if (S.dEdit || !desk()) return;
+  const el = e.target.closest?.('.jrow.jpinned, .dq[data-act]'); if (!el) return;
+  rDrag = el; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', el.dataset.job || el.dataset.act);
+  setTimeout(() => el.classList.add('rdrag')); hovHide(); ctxClose();
+});
+document.addEventListener('dragover', e => {
+  if (!rDrag) return; const sel = rDrag.classList.contains('dq') ? '.dq[data-act]' : '.jrow.jpinned', box = rDrag.parentElement;
+  const over = e.target.closest?.(sel); if (!over && !e.target.closest?.('.dqg, .jrows')) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (!over || over === rDrag || over.parentElement !== box) return;
+  const r = over.getBoundingClientRect(), grid = rDrag.classList.contains('dq'), after = grid ? (e.clientY > r.bottom - 4 || (e.clientY >= r.top && e.clientX > r.left + r.width / 2)) : e.clientY > r.top + r.height / 2;
+  const ref = after ? over.nextElementSibling : over; if (ref === rDrag || ref === rDrag.nextElementSibling && !after) return;
+  rFlip(box, () => box.insertBefore(rDrag, ref));
+});
+document.addEventListener('drop', e => { if (rDrag) e.preventDefault(); });
+document.addEventListener('dragend', () => {
+  if (!rDrag) return; const el = rDrag, box = el.parentElement; rDrag = null; el.classList.remove('rdrag');
+  if (el.classList.contains('dq')) { store.set(dKey('dqord', 'all'), [...box.querySelectorAll('.dq[data-act]')].map(b => b.dataset.act)); }
+  else { const was = jPins(), now = [...box.querySelectorAll('.jrow.jpinned')].map(b => b.dataset.job); if (now.join() === was.join()) return;
+    store.set(dKey('jpins', 'all'), [...now, ...was.filter(id => !now.includes(id))]); toast('Pinned jobs reordered.', { label: 'Undo', fn: () => { store.set(dKey('jpins', 'all'), was); prefsChanged(); if ($('.jlist')) $('.jlist').innerHTML = deskList(); } }); }
+  prefsChanged(); buzz();
+});
+function rFlip(box, change) {
+  const els = [...box.children], r0 = new Map(els.map(x => [x, x.getBoundingClientRect()])); change(); if (!motionOK.matches) return;
+  els.forEach(x => { if (x === rDrag) return; const a = r0.get(x), b = x.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
+    if (dx || dy) x.animate([{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' }); });
+}
+
+// The sidebar's right edge: drag to make it wider or narrower (drag it far left to fold it to icons). Double-click resets.
+let sRs = null;
+const SIDE_MIN = 196, SIDE_MAX = 340;
+function sideW(px) { const v = px ? Math.round(Math.max(SIDE_MIN, Math.min(SIDE_MAX, px))) : null; document.documentElement.style.setProperty('--sidew', v ? v + 'px' : ''); return v; }
+sideW(store.get('sidew'));
+document.addEventListener('pointerdown', e => { const h = e.target.closest?.('.sgrab'); if (!h || !desk()) return; e.preventDefault(); h.setPointerCapture(e.pointerId); sRs = { h, x0: e.clientX, slim: document.documentElement.classList.contains('slim') }; h.classList.add('on'); document.body.classList.add('dresizing'); });
+document.addEventListener('pointermove', e => {
+  if (!sRs) return; const x = e.clientX;
+  if (x < 140) { if (!document.documentElement.classList.contains('slim')) { setSlim(true); store.set('slim', true); } return; }
+  if (document.documentElement.classList.contains('slim')) { setSlim(false); store.set('slim', false); }
+  sRs.w = sideW(x); calFit();
+});
+document.addEventListener('pointerup', () => { if (!sRs) return; const { h, w } = sRs; sRs = null; h.classList.remove('on'); document.body.classList.remove('dresizing'); if (w) { store.set('sidew', w); prefsChanged(); } calFit(); });
+document.addEventListener('dblclick', e => { if (!e.target.closest?.('.sgrab')) return; store.set('sidew', null); sideW(null); setSlim(false); store.set('slim', false); prefsChanged(); calFit(); });
+
+// Phone: press and hold a job, a schedule card or a person for the same menu a right-click gives on a computer.
+let lp = null, lpFired = 0;
+const LP_SEL = '[data-edrow], .card[data-vt], .jl[data-job], .lg[data-job], .as[data-job], [data-cj], tr[data-lsheet^="job|"], [data-tsp], [data-sx="bid"][data-id], [data-sx="person"][data-id], [data-sx="co"][data-id]';
+document.addEventListener('touchstart', e => {
+  if (desk() || !S.data || e.touches.length !== 1) return; const el = e.target.closest?.(LP_SEL); if (!el || e.target.closest('input, textarea, select, a[href], #ctx')) return;
+  const t = e.touches[0]; clearTimeout(lp?.t);
+  lp = { el, x: t.clientX, y: t.clientY, t: setTimeout(() => {
+    const ev = { target: el, clientX: lp.x, clientY: lp.y, preventDefault() {}, lp: true };
+    ctxOpen(ev); if ($('#ctx')) { lpFired = Date.now(); buzz(); el.classList.remove('press'); }
+    lp = null; }, 480) };
+}, { passive: true });
+document.addEventListener('touchmove', e => { if (!lp) return; const t = e.touches[0]; if (Math.hypot(t.clientX - lp.x, t.clientY - lp.y) > 9) { clearTimeout(lp.t); lp = null; } }, { passive: true });
+['touchend', 'touchcancel'].forEach(t => document.addEventListener(t, e => { if (lp) { clearTimeout(lp.t); lp = null; } if (Date.now() - lpFired < 700 && t === 'touchend') e.preventDefault(); }, { passive: false }));
+document.addEventListener('click', e => { if (Date.now() - lpFired < 700 && !e.target.closest('#ctx')) { e.preventDefault(); e.stopPropagation(); } }, true);
+
 // Taskbar shortcuts open the app with ?go=…
 let GO = new URLSearchParams(location.search).get('go'), DAYQ = new URLSearchParams(location.search).get('day');
 // The Android app calls this when a widget day is tapped while the hub is already open.
@@ -2991,7 +3188,7 @@ function goShortcut() {
   if (['week', 'cal', 'jobs', 'today'].includes(g) || g === 'newjob') { S.tab = g === 'newjob' ? 'jobs' : g; S.job = null; render('tab'); }
 }
 // Opening a job adds a history step, so the phone's own back button or swipe closes it.
-function openJob(id) { if (desk()) return deskOpen(id); S.listY = scrollY; S.job = id; navPush('job'); scrollTo(0, 0); render('push'); }
+function openJob(id) { recentAdd('job', id); if (desk()) return deskOpen(id); S.listY = scrollY; S.job = id; navPush('job'); scrollTo(0, 0); render('push'); }
 function closeJob() { S.job = null; render('pop'); scrollTo(0, S.listY || 0); parallax(); }
 /* Android back button (Riley, 2026-12-09). The app's WebView steps back through browser history, so tab changes, job pages and pop-ups each add
    an entry and TRAIL remembers what each one undoes. Back closes the top pop-up or page (one level at a time), then the job, then returns to the
@@ -3034,15 +3231,16 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button, .ov, tr[data-hrow], tr[data-tsw], tr[data-lsheet], tr[data-tsp], tr[data-payweek], tr[data-tsweek]'); if (!b) return; const d = b.dataset;
   if (b.classList.contains('ov') && e.target !== b) return;
   if (d.act === 'sclose') { closeSheet(); S.sAll = null; return; }
-  if (d.ptab) { const k = d.ptab.split('|')[0]; PTAB[k] = d.ptab.split('|')[1]; buzz();
+  if (d.ptab) { const k = d.ptab.split('|')[0]; PTAB[k] = d.ptab.split('|')[1]; buzz(); if (PTAB_KEEP(k)) ptabKeep();
     document.querySelectorAll(`[data-ptab^="${k}|"]`).forEach(x => x.setAttribute('aria-selected', x === b));
-    document.querySelectorAll(`[data-ptp^="${k}|"]`).forEach(x => { x.hidden = x.dataset.ptp !== d.ptab; if (!x.hidden) x.querySelectorAll('.rv').forEach(e => e.classList.remove('rv')); });
+    document.querySelectorAll(`[data-ptp^="${k}|"]`).forEach(x => { x.hidden = x.dataset.ptp !== d.ptab; if (!x.hidden) { x.querySelectorAll('.rv').forEach(e => e.classList.remove('rv')); dIn(x); } });
     return; }
-  if (d.jf) { S.jf = d.jf; $('.jlist').innerHTML = deskList(); return; }
+  if (d.jf) { S.jf = d.jf; store.set('jf', d.jf); $('.jlist').innerHTML = deskList(); return; }
   if (d.accentSet) { buzz(); store.set('accent', d.accentSet); applyAccent(d.accentSet); document.querySelectorAll('[data-accent-set]').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
   if (d.themeSet) { buzz(); store.set('theme', d.themeSet === 'auto' ? null : d.themeSet); applyTheme(d.themeSet); document.querySelectorAll('[data-theme-set]').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
   if (d.sq !== undefined) { S.sq = d.sq; $('#sq').value = d.sq; return drawResults(); }
   if (d.sall) { S.sAll = d.sall; return drawResults(); }
+  if (d.srec) return searchGo(() => { const [k, id] = d.srec.split('|'); if (side() !== 'sales') setSide('sales'); sxRun(k, id); });
   if (d.sjob) return searchGo(() => { if (S.job !== d.sjob) { S.tab = 'jobs'; openJob(d.sjob); } else render();
     // Products jump to their scope line, receipts to the receipts section.
     const line = d.sline !== undefined ? jobById(d.sjob)?.scope?.[+d.sline] : null;
@@ -3166,6 +3364,8 @@ document.addEventListener('click', e => {
     S.sel = S.month.slice(0, 7) === today().slice(0, 7) ? today() : S.month; render(act === 'mprev' ? 'prev' : act === 'mnext' ? 'next' : 'tab'); }
   else if (act === 'addmenu') addMenu();
   else if (act === 'addpick') addPick(d.pick);
+  else if (act === 'jfclear') { S.jf = 'all'; store.set('jf', 'all'); S.q = ''; const q = $('#q'); if (q) q.value = ''; $('.jlist') ? ($('.jlist').innerHTML = deskList()) : render(); }
+  else if (act === 'sqclear') { S.q = ''; render(); $('#sq2, #q')?.focus(); }
   else if (act === 'edadd') editor({ date: S.tab === 'cal' ? S.sel : S.tab === 'week' && S.week > today() ? S.week : today() });
   else if (act === 'edsave') edSave(false);
   else if (act === 'jedit') jobForm(jobById(S.job));
@@ -3364,7 +3564,7 @@ function bidTable(kind, l) {
       { got: b.got || '', gc: co?.name || '', due: b.due || '' }); }), ['got', 'desc'], 'No new invites.');
   if (kind === 'bid') return dTable('bbid', [['due', 'Bid due', 'nw'], ['name', 'Project'], ['gc', 'Bidding to'], ['city', 'City', 'nw'], ['walk', 'Walk-through', 'nw'], ['ready', 'Checklist', 'nw'], ['amt', 'Price', 'n']], l.map(b => { const left = chkLeft(b).length, all = chkItems(b).length;
     return row(b, { due: b.due ? `<span class="bdue ${dueCls(b.due)}">${dueTxt(b.due, b.dueTime)}</span>` : '<span class="mu">–</span>', name: nm(b), gc: esc(gcNames(b)), city: esc(city(b.address)), walk: b.walk ? `${shortD(b.walk)}${b.walk < today() ? '<small>done</small>' : ''}` : '<span class="mu">–</span>',
-      ready: left ? `${all - left} of ${all} ready` : '<span class="bwon">Ready to send</span>', amt: price(b) }, { due: b.due || '', gc: gcNames(b), walk: b.walk || '', ready: (all - left) / (all || 1), amt: +b.amount || 0 }); }), ['due', 'asc'], 'Nothing to price.');
+      ready: left ? `${all - left} of ${all} ready` : '<span class="bwon">Ready to send</span>', amt: price(b) }, { due: b.due || '', gc: gcNames(b), walk: b.walk || '', ready: (all - left) / (all || 1), amt: +b.amount || 0 }); }), ['due', 'asc'], ['Nothing to price right now.', ['data-act="addpick" data-pick="bid"', 'New bid']]);
   if (kind === 'sent') return dTable('bsent', [['sent', 'Sent', 'nw'], ['name', 'Project'], ['gc', 'GCs'], ['city', 'City'], ['wait', 'Waiting', 'nw'], ['amt', 'Price', 'n']], l.map(b => { const n = dDiff(sentOn(b), today());
     return row(b, { sent: shortD(sentOn(b)), name: nm(b), gc: esc(gcNames(b)), city: esc(city(b.address)), wait: `<span class="bsm${n >= 7 ? ' bwarn' : ''}">${n >= 7 ? `${n} days, no answer` : agoTxt(sentOn(b))}</span>`, amt: price(b) }, { sent: sentOn(b), gc: gcNames(b), wait: n, amt: +b.amount || 0 }); }), ['sent', 'asc'], 'No bids waiting on an answer.');
   if (kind === 'won') return dTable('bwon', [['dec', 'Won', 'nw'], ['name', 'Project'], ['gc', 'GC'], ['city', 'City'], ['job', 'Job', 'nw'], ['amt', 'Value', 'n']], l.map(b => { const g = coBy(wonTo(b)?.co)?.name || '';
@@ -3387,7 +3587,7 @@ function bidsScreen() {
     ${ptabs('bids', [nu.length && ['new', 'New', `<p class="hint nih">From your bid invite emails. Bid it or pass.</p>${desk() ? bidTable('new', nu) : nu.map(inviteCard).join('')}`, nu.length], ['bid', 'To price', list(open, 'Nothing to price.', 'bid'), open.length], ['sent', 'Sent', list(sent, 'No bids waiting on an answer.', 'sent'), sent.length], ['won', 'Won', list(won, 'No wins yet.', 'won'), desk() && won.length], ['lost', 'Lost', list(lost, 'Nothing lost or passed.', 'lost'), desk() && lost.length]])}</main>`;
 }
 function bidPage(id) {
-  const b = bidBy(id); if (!b) return closeSheet(); SAV.bid = id;
+  const b = bidBy(id); if (!b) return closeSheet(); SAV.bid = id; recentAdd('bid', id);
   const s = bStat(b), left = chkLeft(b), w = wonTo(b), back = SAV.from === 'co' || SAV.from === 'p';
   const kv = [['Bid due', b.due ? `${longD(b.due)}${b.dueTime ? ' · ' + esc(b.dueTime) : ''}` : ''], ['Walk-through', b.walk ? longD(b.walk) + (b.walkNote ? ' · ' + esc(b.walkNote) : '') : ''],
     ['Address', b.address ? `<a href="https://maps.google.com/?q=${encodeURIComponent(b.address)}" target="_blank" rel="noopener">${esc(b.address)}</a>` : ''], ['Type', esc(b.type || '')], ['Wage', b.pw ? 'Prevailing wage' : ''],
@@ -3506,7 +3706,7 @@ function pplScreen() {
         v: { name: c.name.toLowerCase(), kind: c.kind || '', jobs: st.jobs.length, open: st.open.length, bids: st.bids.length, win: st.ws.pct ?? -1, days: +t.days || null, coi: t.coi || '' } }; }), ['name', 'asc'], 'No GCs match.');
     const pT = dTable('ppl', [['name', 'Name'], ['role', 'Role'], ['co', 'Company'], ['phone', 'Phone', 'nw'], ['email', 'Email']], ppl.map(p => { const co = coBy(p.co), tel = String(p.phone || '').replace(/\D/g, '');
       return { a: `data-sx="person" data-id="${p.id}"`, c: { name: `<span class="dnm"><span class="av" style="background:${avColor(p.name)}">${esc(inits(p.name))}</span><b>${esc(p.name)}</b></span>`, role: esc(p.role || ''), co: esc(co?.name || ''), phone: tel ? `<a href="tel:${tel}">${esc(p.phone)}</a>` : '<span class="mu">–</span>', email: p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : '<span class="mu">–</span>' },
-        v: { name: p.name.toLowerCase(), role: p.role || '', co: co?.name || '', phone: p.phone || '', email: p.email || '' } }; }), ['name', 'asc'], 'No one matches.');
+        v: { name: p.name.toLowerCase(), role: p.role || '', co: co?.name || '', phone: p.phone || '', email: p.email || '' } }; }), ['name', 'asc'], ['No contacts yet.', ['data-act="addpick" data-pick="person"', 'New contact']]);
     $('#app').innerHTML = `${sHead('Search GCs, people, phone')}<main class="w sales">${ptabs('ct', [['co', 'GCs', coT, cos.length], ['p', 'People', pT, ppl.length]])}</main>`;
     return;
   }
@@ -3521,7 +3721,7 @@ function bidMini(key, bids) {
       v: { when, name: b.name.toLowerCase(), st, amt: +b.amount || 0 } }; }), ['when', 'desc'], 'No bids yet.');
 }
 function coPage(id) {
-  const c = coBy(id); if (!c) return closeSheet(); SAV.co = id; SAV.from = 'co'; S.dRe = () => coPage(id);
+  const c = coBy(id); if (!c) return closeSheet(); SAV.co = id; SAV.from = 'co'; recentAdd('co', id); S.dRe = () => coPage(id);
   const st = coStats(c), ppl = (S.data.people || []).filter(p => p.co === id), t = c.terms || {}, cw = coiWarn(c);
   const tile = (b, s) => `<div class="vt"><b>${b}</b><small>${s}</small></div>`;
   const terms = [['Pay terms', esc(t.pay || '')], ['Retainage', t.ret != null && t.ret !== '' ? esc(t.ret) + '%' : ''], ['Pays in', t.days ? `about ${t.days} days <small class="qbs">avg of ${t.daysN || 'recent'} invoices in QuickBooks</small>` : ''],
@@ -3550,7 +3750,7 @@ function coPage(id) {
   </div></div>`);
 }
 function personPage(id) {
-  const p = pBy(id); if (!p) return closeSheet(); SAV.p = id; S.dRe = () => personPage(id);
+  const p = pBy(id); if (!p) return closeSheet(); SAV.p = id; recentAdd('per', id); S.dRe = () => personPage(id);
   const co = coBy(p.co), tel = String(p.phone || '').replace(/\D/g, ''), bids = S.data.bids.filter(b => b.to.some(t => t.contact === id) && b.stage !== 'new');
   const jobs = (S.data.jobs || []).filter(j => String(j.site?.contact || '').startsWith(p.name)), back = SAV.from === 'co';
   const pDesk = `<div class="dcols"><div class="dc1">

@@ -1535,7 +1535,7 @@ function saveInvite_(b, me) {
 function prefs_(me) { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('prefs|' + me) || 'null'); } catch (e) { return null; } }
 function savePrefs_(b, me) {
   var p = b.prefs; if (!p || typeof p !== 'object') return { ok: false, error: 'Nothing to save.' };
-  var json = JSON.stringify({ t: Number(p.t) || Date.now(), lay: p.lay || {}, fr: p.fr || {}, pins: (p.pins || []).slice(0, 40) });
+  var json = JSON.stringify({ t: Number(p.t) || Date.now(), lay: p.lay || {}, fr: p.fr || {}, pins: (p.pins || []).slice(0, 40), x: p.x && typeof p.x === 'object' ? p.x : {} });
   if (json.length > 8000) return { ok: false, error: 'Too big to save.' };
   var cur = prefs_(me); if (cur && cur.t > (Number(p.t) || 0)) return { ok: true, prefs: cur };  // a newer copy from another computer wins
   PropertiesService.getScriptProperties().setProperty('prefs|' + me, json);
