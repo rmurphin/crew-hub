@@ -1567,6 +1567,368 @@ html.desk.slim #tabs .sidesw{flex-direction:column;margin:4px 6px 8px}html.desk.
 .prterms{margin-top:16px !important;color:#4a524c;font-size:13.5px}.prsig{margin-top:28px !important;padding-top:8px;border-top:1px solid #1b1f1c;width:220px;font-weight:700}.prsig small{font-weight:500;color:#6b746d}
 @media print{.propp>:not(.prop){display:none !important}.prop{box-shadow:none;margin:0;padding:0;page:prop}@page prop{size:letter portrait;margin:16mm}}
 @media(max-width:400px){.bsb{flex-wrap:wrap}.bsbb{width:100%}.bsbb .fbt{flex:1}}
+
+/* ===== Computer layout pass 2 (2026-12-11). Everything here is html.desk only, so phones are untouched. ===== */
+/* One slim toolbar on every screen: back/arrows, breadcrumb, title, search, actions, settings */
+html.desk .band.dhd{padding:14px 0}
+html.desk .dhd .w{width:min(1480px,calc(100% - 64px))}
+html.desk .dhd .dtool{min-height:44px}
+html.desk .dhd .dmn{flex:1 1 auto;gap:6px}
+html.desk .dhd .dmn h1{display:flex;align-items:center;gap:10px;font-size:24px;margin:0 6px 0 4px;overflow:hidden;text-overflow:ellipsis;min-width:0}
+html.desk .dhd .dmn>.icb+h1,html.desk .dhd .dmn>.dcs+h1{margin-left:4px}
+html.desk .dhd .dmn .mt{display:flex;align-items:center;gap:10px;white-space:nowrap}
+html.desk .dhd .dmn .mt .demo-pill{margin:0}
+html.desk .dhd .dmn .mt .upd,html.desk .dhd .dmn .mt>p{margin:0}
+html.desk .dhd .dcr{border:0;background:none;color:#9aa69d;font:inherit;font-size:15px;font-weight:700;padding:6px 6px;border-radius:8px;cursor:pointer;white-space:nowrap}
+html.desk .dhd .dcr:hover{color:#fff;background:rgba(255,255,255,.07)}
+html.desk .dhd .dcs{color:#5f6b62;font-weight:700;margin:0 2px}
+html.desk .dhd .dact{flex:none}
+html.desk .dhd .dact .icb,html.desk .dhd .dmn .icb{width:38px;height:38px;flex:none;margin-left:0}
+html.desk .dhd .dsrc{margin:0 6px 0 0;min-height:38px;height:38px;width:clamp(220px,26vw,380px);border-radius:calc(10px*var(--sq))}
+html.desk .dhd .dsrc input{height:36px;font-size:14.5px}
+html.desk .dhd .dsrc svg{width:17px;height:17px}
+html.desk .dhd .topo text,html.desk .dhd .topo svg>path,html.desk .dhd .topo svg>circle{display:none}
+html.desk .dhd+.lift{margin-top:24px}
+/* Pages opened from a screen (timesheets, reports, bids, GCs): same toolbar, and they use the width */
+html.desk :is(#sheet,#pgkeep) .ov.pg>.pgh.dhd{padding:14px 0}
+html.desk :is(#sheet,#pgkeep) .ov.pg>.pgh.dhd .w{width:min(1480px,calc(100% - 64px)) !important}
+html.desk :is(#sheet,#pgkeep) .ov.pg .sheet{padding:22px max(32px,calc((100% - 960px)/2)) 48px !important}
+html.desk :is(#sheet,#pgkeep) .ov.pg .sheet:is(.rpall,.bidp,.cop,.perp,.rtp,.tsw,.payw,.vhs){padding:22px max(32px,calc((100% - 1480px)/2)) 48px !important}
+html.desk:has(#sheet .ov.pg) #cbar,html.desk:has(#pgkeep .ov) #cbar{display:none}
+html.desk .vhs .vlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}
+html.desk .vhs .vlist .vcard{margin:0}
+html.desk .vhs>.btns{max-width:560px}
+html.desk :is(#sheet,#pgkeep) .ov.pg .sheet>.sub:first-of-type{margin-top:0}
+/* Sortable tables */
+html.desk .dtw{background:var(--card);border-radius:calc(16px*var(--sq));corner-shape:superellipse(1.5);box-shadow:0 0 0 1px var(--line);overflow:hidden}
+html.desk .dt{width:100%;border-collapse:collapse;font-size:14.5px}
+html.desk .dt th{position:sticky;top:0;z-index:1;background:var(--soft);text-align:left;font-size:12px;font-weight:750;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);padding:10px 14px;white-space:nowrap;border-bottom:1px solid var(--line);user-select:none}
+html.desk .dt th[data-dsort]{cursor:pointer}
+html.desk .dt th[data-dsort]:hover{color:var(--ink)}
+html.desk .dt th[aria-sort=ascending],html.desk .dt th[aria-sort=descending]{color:var(--ink)}
+html.desk .dt .dsi{font-style:normal;display:inline-block;width:12px;margin-left:4px;color:var(--green2)}
+html.desk .dt td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+html.desk .dt tbody tr:last-child td{border-bottom:0}
+html.desk .dt tbody tr[tabindex]{cursor:pointer}
+html.desk .dt tbody tr[tabindex]:hover td{background:color-mix(in srgb,var(--green2) 6%,transparent)}
+html.desk .dt tbody tr[tabindex]:focus-visible{outline:2px solid var(--green2);outline-offset:-2px}
+html.desk .dt .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+html.desk .dt th.n{text-align:right}
+html.desk .dt .nw{white-space:nowrap}
+html.desk .dt .mu{color:var(--mute)}
+html.desk .dt .bad{color:#d1453b;font-weight:650}html.desk .dt .warn{color:#b7791f;font-weight:650}
+html.desk .dt td b{font-weight:750}
+html.desk .dt td small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
+html.desk .dt .pill{margin-left:6px;vertical-align:1px}
+html.desk .dt .dtb{display:flex;gap:8px;justify-content:flex-end}
+html.desk .dt .dtb .fbt{min-height:34px;padding:0 12px;font-size:13.5px}
+html.desk .dt .bdue{margin:0}
+html.desk .dt .coi{width:32px;height:32px;font-size:12px;flex:none}
+html.desk .dt .dnm{display:flex;align-items:center;gap:10px}
+html.desk .dt .av{width:30px;height:30px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font-size:12px;font-weight:800;flex:none}
+html.desk .dt a{color:var(--green2);font-weight:650;text-decoration:none}
+html.desk .dt a:hover{text-decoration:underline}
+/* Add: a small menu above the sidebar button */
+.ctx.addpop{padding:6px;max-width:340px}
+.ctx.addpop button{padding:8px 10px;gap:12px}
+.ctx.addpop .ami{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:calc(10px*var(--sq));corner-shape:superellipse(1.5);background:var(--tint);color:var(--green2)}
+.ctx.addpop .ami svg{width:18px;height:18px}
+.ctx.addpop b{display:block;font-size:14.5px}
+.ctx.addpop small{display:block;font-size:12.5px;color:var(--mute);font-weight:500}
+/* Sales on a computer: KPI strip, tabs sized to their labels, tables */
+html.desk main.sales{width:min(1480px,calc(100% - 64px));padding-top:22px}
+html.desk .dkpi.bkpi{grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:18px}
+html.desk .dkpi.bkpi .dk:nth-child(5){display:flex}
+html.desk .dkpi.bkpi .dk{border-left:1px solid var(--line);border-bottom:0;grid-column:auto}
+html.desk .dkpi.bkpi .dk:first-child{border-left:0}
+html.desk .dk b.hotn{color:#d1453b}
+html.desk main.sales>.ptabs{display:inline-flex;width:auto;max-width:100%;margin:0 0 14px}
+html.desk main.sales>.ptabs button{flex:none;padding:0 20px}
+html.desk main.sales .nih{margin:0 0 10px}
+/* Detail pages on a computer: main column + a side column with actions and details */
+html.desk .dcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:0 28px;align-items:start}
+html.desk .dc1>:first-child,html.desk .dc2>:first-child{margin-top:0}
+html.desk .dc2{position:sticky;top:0}
+html.desk .dsa{display:flex;gap:10px;margin:0 0 14px}
+html.desk .dsa .btn{flex:1;min-height:44px;margin:0}
+html.desk .dinfo .dsub{display:flex;align-items:center;gap:6px;margin:0 0 10px;font-weight:700}
+html.desk .dinfo .kv{grid-template-columns:auto minmax(0,1fr)}
+html.desk .dc1 .vtiles{margin-top:0}
+html.desk .dst{display:inline-block;font-size:12.5px;font-weight:750;padding:3px 9px;border-radius:999px;background:var(--soft);color:var(--mute)}
+html.desk .dst.won{background:var(--tint);color:var(--green2)}html.desk .dst.sent{background:var(--amber);color:var(--amberink)}html.desk .dst.bid,html.desk .dst.new{background:color-mix(in srgb,#2f6fd6 12%,transparent);color:#2f6fd6}
+html.desk .dc1 .sec+.dtw{margin-top:6px}
+/* Daily reports table */
+html.desk .rpdn{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink)}
+html.desk .dt .rpjn{display:flex;align-items:center;gap:8px;white-space:nowrap;font-weight:750}
+html.desk .rpall .rpnav{max-width:520px}
+/* Pay rates as a page: people on the left, rules on the right */
+html.desk .rcols{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+html.desk .rtp>.sub{max-width:900px}
+html.desk .rtp>.btns{max-width:420px}
+/* Timesheets: person chips, week and arrows on one line */
+html.desk .tsw .tswk{display:flex;justify-content:flex-start;align-items:center;gap:8px;margin:8px 0 12px}
+html.desk .tsw .tswk b{order:0;font-size:24px;margin:0 8px;min-width:0;display:flex;align-items:baseline;gap:12px;white-space:nowrap}
+html.desk .tsw .tswk b br{display:none}
+html.desk .tsw .tswk b .mt,html.desk .tsw .tswk b .jt{font-size:14px;font-weight:600}
+html.desk .tsw .tswk button[data-act]{width:38px;height:38px;flex:none}
+html.desk .tsw .tsp{margin-bottom:6px}
+/* Pop-up forms on a computer are normal dialogs, not 95% of the screen */
+@media screen{
+html.desk .ov:not(.pg):has(.lpop){padding:4vh 24px}
+html.desk .ov:not(.pg) .sheet.lpop:not(.payw){width:min(920px,100%) !important;max-width:min(920px,100%) !important;height:auto;max-height:92vh;padding:22px 28px 26px;font-size:15px}
+html.desk .ov:not(.pg) .sheet.lpop:not(.payw) .sh h2{font-size:24px}
+}
+html.desk .tsw .tswk button[data-act=tsprev]{order:0}html.desk .tsw .tswk button[data-act=tsnext]{order:1}html.desk .tsw .tswk b{order:2}
+html.desk :is(#sheet,#pgkeep) .ov.pg .sheet>.ptabs{align-self:flex-start;display:inline-flex;width:auto;max-width:100%}
+html.desk :is(#sheet,#pgkeep) .ov.pg .sheet>.ptabs button{flex:none;padding:0 22px}
+
+/* ===== Computer layout pass 3 (2026-12-11): a light office layout of its own, like a desktop admin app.
+   White sidebar with Field and Sales headings, a white top bar, flatter cards, a dashboard on Today. Computer only. ===== */
+html.desk body{background:var(--bg)}
+html.desk{--dline:var(--line)}
+/* Sidebar */
+html.desk .tabbar{background:var(--card) !important;box-shadow:inset -1px 0 0 var(--line) !important;padding:20px 12px 14px !important;gap:2px}
+html.desk .tabbar .slg{color:var(--ink);padding:0 10px 18px}
+html.desk .tabbar .slg .logo{font-size:24px}
+html.desk .tabbar button{min-height:40px;padding:0 12px;gap:12px;font-size:14.5px;font-weight:600;color:var(--mute);border-radius:9px}
+html.desk .tabbar button svg{width:19px;height:19px}
+html.desk .tabbar button:hover{background:var(--soft);color:var(--ink)}
+html.desk .tabbar button[aria-current=page]{background:var(--tint);color:var(--green2);font-weight:750}
+html.desk .tabbar button[aria-current=page] svg{color:var(--green2)}
+html.desk .tabbar .sgl{font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);opacity:.8;padding:16px 12px 6px}
+html.desk .tabbar .sgl:first-of-type{padding-top:4px}
+html.desk.slim .tabbar .sgl{font-size:0;padding:8px 0 4px;border-top:1px solid var(--line);margin:6px 8px 0}
+html.desk.slim .tabbar .sgl:first-of-type{border-top:0}
+html.desk .tabbar .scol{color:var(--mute);top:calc(20px + var(--tbh,0px))}
+html.desk .tabbar .scol:hover{background:var(--soft);color:var(--ink)}
+html.desk .tabbar .sfoot{background:var(--soft);color:var(--ink);padding:10px;border-radius:10px}
+html.desk .sfoot small{color:var(--mute)}
+html.desk .fab{min-height:40px;bottom:82px;border-radius:10px;font-size:14.5px;box-shadow:none}
+/* Top bar: white, title left, tools right */
+html.desk .band.dlh{background:var(--card) !important;color:var(--ink);box-shadow:inset 0 -1px 0 var(--line);padding:10px 0 !important}
+html.desk .band.dlh .topo{display:none}
+html.desk .band.dlh .w{width:calc(100% - 56px) !important;max-width:none}
+html.desk .band.dlh .dtool{min-height:44px}
+html.desk .band.dlh .dmn h1{color:var(--ink);font-size:21px;font-weight:800}
+html.desk .band.dlh .dmn .mt{color:var(--mute);font-size:13.5px}
+html.desk .band.dlh .dmn .jt{color:var(--green2)}
+html.desk .band.dlh .icb{background:var(--card);border:1px solid var(--line);color:var(--ink);box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;width:36px;height:36px;border-radius:9px}
+html.desk .band.dlh .icb:hover{background:var(--soft)}
+html.desk .band.dlh .icb.on{color:var(--green2);border-color:var(--green2)}
+html.desk .band.dlh .dbtn{height:36px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px}
+html.desk .band.dlh .dbtn:hover{background:var(--soft)}
+html.desk .band.dlh .dbtn.pri{background:#2e8b41;border-color:#2e8b41;color:#fff}
+html.desk .band.dlh .dbtn.pri:hover{background:#287938}
+html.desk .band.dlh .search{background:var(--soft);border:1px solid var(--line);color:var(--ink);border-radius:9px;height:36px;min-height:36px}
+html.desk .band.dlh .search input{color:var(--ink);height:34px}
+html.desk .band.dlh .search input::placeholder{color:var(--mute)}
+html.desk .band.dlh .search svg{color:var(--mute)}
+html.desk .band.dlh .dcr{color:var(--mute)}html.desk .band.dlh .dcr:hover{color:var(--ink);background:var(--soft)}
+html.desk .band.dlh .dcs{color:var(--line)}
+html.desk .band.dlh .demo-pill{background:var(--amber);color:var(--amberink);box-shadow:inset 0 0 0 1px var(--amberline)}
+html.desk .band.dlh .seg2{background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
+html.desk .band.dlh .seg2 button{color:var(--mute)}
+html.desk .band.dlh .seg2 button[aria-pressed=true]{background:var(--card);color:var(--ink)}
+html.desk .band.dlh .upd,html.desk .band.dlh .upd *{color:var(--mute)}
+/* Content: full width, flatter cards, smaller type */
+html.desk main.w,html.desk .split,html.desk main.sales{width:calc(100% - 56px) !important;max-width:1680px}
+html.desk .card,html.desk .dpan,html.desk .dkpi,html.desk .dtw,html.desk .jl,html.desk .rbtn,html.desk .cal,html.desk .jlist{box-shadow:0 0 0 1px var(--line) !important;border-radius:12px}
+html.desk .card.hero{box-shadow:0 0 0 1px var(--line) !important}
+html.desk .sec{font-size:11.5px;letter-spacing:.08em}
+/* Page tabs: underlined, not pills */
+html.desk .ptabs{background:none !important;box-shadow:inset 0 -1px 0 var(--line) !important;border-radius:0 !important;padding:0 !important;gap:4px;min-height:0 !important}
+html.desk .ptabs::before{display:none !important}
+html.desk .ptabs .tbi,html.desk .ptabs i.pti{display:none}
+html.desk .ptabs button{background:none !important;box-shadow:none !important;border-radius:0 !important;min-height:42px;padding:0 14px !important;color:var(--mute);font-size:14px;font-weight:650;border-bottom:2px solid transparent !important}
+html.desk .ptabs button:hover{color:var(--ink)}
+html.desk .ptabs button[aria-selected=true]{color:var(--ink);border-bottom-color:#2e8b41 !important}
+html.desk main.sales>.ptabs,html.desk :is(#sheet,#pgkeep) .ov.pg .sheet>.ptabs{display:flex;width:100%}
+html.desk .dash .card.hero .jn,html.desk .dash .card .jn{font-size:22px}
+html.desk .dash .dgb .card,html.desk .dash .dgc .card{padding:16px}
+html.desk .dtodo .drow span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+html.desk .fab{background:#2e8b41 !important}
+html.desk .fab:hover{background:#287938 !important}
+html.desk .dkpi,html.desk .dpan{box-shadow:0 0 0 1px var(--line) !important;border:0 !important}
+
+/* ===== Pass 4: office-app shell (top bar across, white panels with tabs and tables inside) ===== */
+#dtop{display:none}
+html.desk{--dtop:58px}
+html.desk #dtop{display:flex;align-items:center;gap:16px;position:fixed;top:0;left:0;right:0;height:var(--dtop);z-index:12;background:var(--card);box-shadow:inset 0 -1px 0 var(--line);padding:0 20px 0 0}
+html.desk #dtop .dtl{width:var(--side);flex:none;padding-left:22px;transition:width .2s}
+html.desk #dtop .dtl .logo{font-size:21px;color:var(--ink)}html.desk #dtop .dtl .logo small{display:none}
+html.desk.slim #dtop .dtl .logo{font-size:15px}
+html.desk #dtop .dts{display:flex;align-items:center;gap:10px;width:min(420px,32vw);height:38px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--mute);font:inherit;font-size:14px;cursor:text}
+html.desk #dtop .dts:hover{border-color:color-mix(in srgb,var(--mute) 50%,transparent)}
+html.desk #dtop .dts svg{width:17px;height:17px}html.desk #dtop .dts span{flex:1;text-align:left}
+html.desk #dtop .dts kbd{font:inherit;font-size:11.5px;border:1px solid var(--line);border-radius:5px;padding:0 6px;color:var(--mute)}
+html.desk #dtop .dtr{margin-left:auto;display:flex;align-items:center;gap:6px}
+html.desk #dtop .dtr .demo-pill{margin:0 8px 0 0;background:var(--amber);color:var(--amberink);box-shadow:inset 0 0 0 1px var(--amberline)}
+html.desk #dtop .dtb{display:grid;place-items:center;width:38px;height:38px;border:0;border-radius:50%;background:none;color:var(--mute);cursor:pointer}
+html.desk #dtop .dtb:hover{background:var(--soft);color:var(--ink)}html.desk #dtop .dtb svg{width:20px;height:20px}
+html.desk #dtop .dtu{display:flex;align-items:center;gap:9px;padding:0 4px 0 12px;margin-left:6px;border-left:1px solid var(--line);font-size:14.5px}
+html.desk #dtop .dtu b{font-weight:600}
+html.desk #dtop .dtu .av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:13px;font-weight:700}
+html.desk body{padding-top:var(--dtop)}
+html.desk .tabbar{top:var(--dtop) !important;padding:12px 10px 12px !important}
+html.desk .tabbar .slg,html.desk .tabbar .sfoot{display:none !important}
+html.desk .tabbar .scol{position:absolute;top:auto;bottom:14px;right:auto;left:calc(var(--side) - 48px)}
+html.desk.slim .tabbar .scol{position:absolute;left:23px;margin:0}
+html.desk .fab{bottom:14px;width:calc(var(--side) - 76px);left:12px}
+html.desk.slim .fab{width:44px;left:17px;bottom:58px}
+html.desk :is(#sheet,#pgkeep) .ov.pg{top:var(--dtop)}
+html.desk #cbar{display:none !important}
+/* Sidebar: section names (icons stay as before) */
+html.desk .tabbar .sgl{text-transform:none;letter-spacing:0;font-size:13px;font-weight:500;opacity:1;padding:14px 10px 4px}
+html.desk .tabbar button[data-tab]{min-height:38px;font-size:14.5px;font-weight:500;color:var(--ink);gap:11px;padding:0 8px}
+html.desk .tabbar button[aria-current=page]{background:color-mix(in srgb,#2f7de1 9%,var(--card));color:var(--ink);font-weight:600}
+/* Page header = a white panel with the page icon and title */
+html.desk .band.dlh{margin:16px 20px 0;border-radius:14px;box-shadow:0 0 0 1px var(--line) !important;padding:14px 0 !important}
+html.desk .band.dlh .w{width:calc(100% - 36px) !important}
+html.desk .band.dlh .dmn h1{font-size:20px;font-weight:700;letter-spacing:0}
+html.desk .dhi{display:inline-grid;place-items:center;width:30px;height:30px;color:var(--ink);font-style:normal}
+html.desk .dhi svg{width:24px;height:24px}
+html.desk .dhd .dact>[data-act=settings],html.desk .dlh .dact>[data-act=settings]{display:none}
+html.desk :is(#sheet,#pgkeep) .ov.pg>.pgh.dhd{margin:16px 20px 0}
+/* Buttons: pills, outlined with green text; the main one filled */
+html.desk .band.dlh .dbtn{border-radius:999px;color:var(--green2);font-weight:600;padding:0 16px;height:38px}
+html.desk .band.dlh .dbtn svg{color:var(--green2)}
+html.desk .band.dlh .dbtn.pri{color:#fff;background:#2e8b41}html.desk .band.dlh .dbtn.pri svg{color:#fff}
+html.desk .band.dlh .icb{border-radius:50%}
+html.desk .band.dlh .search{border-radius:10px;height:38px}
+/* Content area lines up with the header panel */
+html.desk main.w,html.desk .split,html.desk main.sales{width:auto !important;max-width:none;margin:16px 20px 0 !important}
+html.desk .w.lift{margin-top:16px}
+/* Lists with tabs and a table sit in one white panel */
+html.desk main.sales{background:var(--card);border-radius:14px;box-shadow:0 0 0 1px var(--line);padding:4px 18px 18px !important;margin-bottom:24px !important}
+html.desk main.sales .dkpi.bkpi{box-shadow:none !important;border-radius:0;margin:6px -18px 0;border-bottom:1px solid var(--line) !important;background:none}
+html.desk main.sales>.ptabs{margin:0 -18px 14px !important;padding:0 10px !important}
+html.desk main.sales .dtw{box-shadow:none !important;border-radius:10px}
+html.desk :is(#sheet,#pgkeep) .ov.pg .sheet{padding:16px 20px 40px !important}
+html.desk :is(#sheet,#pgkeep) .ov.pg .sheet:is(.rpall,.bidp,.cop,.perp,.rtp,.tsw,.payw,.vhs){padding:16px 20px 40px !important}
+/* Tables: soft grey header row, sentence case, regular weight */
+html.desk .dt{font-size:14px}
+html.desk .dt th{text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:500;color:var(--ink);background:var(--soft);border-bottom:0;padding:12px 14px}
+html.desk .dt thead th:first-child{border-radius:10px 0 0 10px}html.desk .dt thead th:last-child{border-radius:0 10px 10px 0}
+html.desk .dt td{padding:11px 14px}
+html.desk .dt td b{font-weight:550}
+html.desk .ptabs button{font-weight:500 !important;font-size:14.5px}
+html.desk .ptabs button[aria-selected=true]{color:var(--green2) !important;font-weight:600 !important}
+/* Dashboard, like an office home page */
+html.desk main.dash{padding:0 0 32px;margin-top:16px !important}
+html.desk .dgrd{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+html.desk .dgl{display:flex;flex-direction:column;gap:16px;min-width:0}
+html.desk .dgl>*{margin:0 !important}
+html.desk .dgr{display:flex;flex-direction:column;gap:16px;min-width:0}
+html.desk .dgr>*{margin:0 !important}
+html.desk .dpan{border-radius:14px}
+html.desk .dpan>h2{font-size:17px;font-weight:700}
+html.desk .dquick .dqg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:4px 16px 16px}
+html.desk .dq{display:flex;align-items:center;justify-content:center;gap:9px;min-height:50px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:14.5px;font-weight:500;cursor:pointer}
+html.desk .dq:hover{background:var(--soft)}
+html.desk .dq svg{width:19px;height:19px;color:var(--green2);flex:none}
+html.desk .dkpi.dsk{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border-radius:14px}
+html.desk .dkpi.dsk .dk{border:0;border-left:1px solid var(--line);background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}
+html.desk .dkpi.dsk .dk:first-child{border-left:0}html.desk .dkpi.dsk .dk:hover{background:var(--soft)}
+html.desk .dkpi.dsk .dk b small{font-size:15px;color:var(--mute);font-weight:600}
+html.desk .dkpi.dsk .dk:nth-child(4){display:flex}
+html.desk .dg2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+html.desk .dg2 .sec:first-child{margin-top:0}
+html.desk .dg2 .card{margin-top:8px}
+html.desk .dtodo .drow{display:flex;align-items:center;gap:12px;width:100%;padding:12px 16px}
+html.desk .dtodo .drow>svg{width:30px;height:30px;padding:6px;border-radius:8px;background:var(--amber);color:#b7791f;flex:none}
+html.desk .dtodo .dtt{display:flex;flex-direction:column;min-width:0;flex:1;text-align:left}
+html.desk .dtodo .dtt b{font-size:14.5px;font-weight:600}html.desk .dtodo .dtt small{font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1180px){html.desk .dgrd{grid-template-columns:minmax(0,1fr)}html.desk .dgr{position:static;order:-1}html.desk .dg2{grid-template-columns:minmax(0,1fr)}}
+
+/* Computer layout pass 5: polish */
+html.desk .dtodo .dtt{align-items:flex-start;justify-content:center;gap:1px}
+html.desk .dtodo .dtt small{max-width:100%}
+
+html.desk main.dlab{padding-top:0}
+html.desk .tsp button{min-height:40px;font-size:14px;font-weight:550;background:var(--card);border:1px solid var(--line);padding:4px 14px 4px 5px}
+html.desk .tsp button:hover{border-color:color-mix(in srgb,var(--ink) 25%,transparent)}
+html.desk .tsp button[aria-selected=true]{background:color-mix(in srgb,#2f7de1 12%,var(--card));border-color:color-mix(in srgb,#2f7de1 45%,transparent);color:var(--ink)}
+/* Top-bar search: type in place, results drop down */
+html.desk #dtop .dtsw{position:relative}
+html.desk #dtop .dts input{flex:1;min-width:0;height:100%;border:0;outline:0;background:none;color:var(--ink);font:inherit;font-size:14px;padding:0}
+html.desk #dtop .dts input::placeholder{color:var(--mute)}
+html.desk #dtop .dts input::-webkit-search-cancel-button{cursor:pointer}
+html.desk #dtop .dts:focus-within{border-color:color-mix(in srgb,#2f7de1 55%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,#2f7de1 15%,transparent);color:var(--ink)}
+html.desk #dtop.dson .dts kbd{display:none}
+html.desk #dtop .dsdrop{position:absolute;top:calc(100% + 6px);left:0;width:max(100%,560px);max-height:min(560px,calc(100vh - 90px));overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.14);padding:6px 10px 10px;z-index:60}
+html.desk #dtop .dsdrop[hidden]{display:none}
+html.desk #dtop .dsdrop .sec{margin:10px 4px 6px}
+html.desk #dtop .dsdrop .card.sres{box-shadow:none;border:1px solid var(--line)}
+html.desk #dtop .dsdrop .shint{margin:12px 6px;color:var(--mute);font-size:14px}
+/* Movable boxes (Today, Jobs, Overview on computers) */
+html.desk .dgrd{display:grid;grid-template-columns:var(--dt);gap:0;align-items:stretch}
+html.desk.dedit .dgrd{min-height:calc(100vh - var(--dtop) - 120px)}
+html.desk .dcol{display:flex;flex-direction:column;gap:16px;min-width:0;min-height:60px;border-radius:16px;container-type:inline-size}
+html.desk .dw{position:relative;min-width:0}
+html.desk .dw[hidden]{display:none}
+html.desk .dw>:not(.dgrip){margin:0 !important}
+html.desk .dsplit{position:relative;align-self:stretch;outline:0}
+html.desk .dgrip{display:none}
+/* Framed boxes: every column's top box starts on the same line */
+html.desk .dw.dfr{background:var(--card);border-radius:14px;box-shadow:0 0 0 1px var(--line);padding:0 16px 16px}
+html.desk .dw.dfr .sec{margin:0 !important;padding:14px 0 10px;font-size:17px;font-weight:700;letter-spacing:0;text-transform:none;color:var(--ink)}
+html.desk .dw.dfr .sec *{letter-spacing:0}
+html.desk .dw.dfr .card{margin-top:0 !important}
+html.desk .dw.dfr .card+.card,html.desk .dw.dfr .card~*{margin-top:12px !important}
+html.desk .dw.dfr>.jhd,html.desk .dw.dfr>.dgb,html.desk .dw.dfr>.dgc{padding-top:16px}
+html.desk .dw.dfr>.dgb>.sec:first-child,html.desk .dw.dfr>.dgc>.sec:first-child{padding-top:0}
+/* Edit layout mode */
+html.desk.dedit .dw{cursor:grab}
+html.desk.dedit .dw>:not(.dgrip){pointer-events:none;user-select:none}
+html.desk.dedit .dw:not(.dragging)>:not(.dgrip){outline:2px dashed color-mix(in srgb,#2f7de1 40%,transparent);outline-offset:3px;border-radius:14px}
+html.desk.dedit .dw.dfr{outline:2px dashed color-mix(in srgb,#2f7de1 40%,transparent);outline-offset:3px}
+html.desk.dedit .dw.dfr>:not(.dgrip){outline:0}
+html.desk.dedit .dw:hover>:not(.dgrip),html.desk.dedit .dw.dfr:hover{outline-color:color-mix(in srgb,#2f7de1 80%,transparent)}
+html.desk.dedit .dgrip{position:absolute;z-index:3;top:-12px;left:50%;transform:translateX(-50%);display:grid;place-items:center;width:46px;height:24px;padding:0;border-radius:99px;border:1px solid color-mix(in srgb,#2f7de1 50%,transparent);background:var(--card);color:#2f7de1;cursor:grab;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+html.desk .dgrip svg{width:16px;height:16px;transform:rotate(90deg);fill:currentColor;stroke:none}
+html.desk.dedit .dw.dragging{opacity:.35}
+html.desk.dedit .dmoving .dcol{background:color-mix(in srgb,#2f7de1 5%,transparent)}
+html.desk.dedit .dcol:empty{outline:2px dashed color-mix(in srgb,#2f7de1 30%,transparent);min-height:160px}
+html.desk.dedit .dsplit{cursor:col-resize;touch-action:none}
+html.desk.dedit .dsplit::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:4px;margin-left:-2px;border-radius:4px;background:color-mix(in srgb,#2f7de1 45%,transparent);transition:background .15s}
+html.desk.dedit .dsplit:hover::after,html.desk.dedit .dsplit.on::after,html.desk.dedit .dsplit:focus-visible::after{background:#2f7de1}
+body.dresizing{cursor:col-resize;user-select:none}
+/* Boxes reshape to fit whichever column they're in */
+html.desk .dquick .dqg{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+html.desk .dkpi.dsk{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line)}
+html.desk .dkpi.dsk .dk{border-left:0 !important;background:var(--card)}
+html.desk .dkpi.dsk .dk:hover{background:color-mix(in srgb,var(--ink) 4%,var(--card))}
+html.desk .dw .dkpi:not(.dsk){grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line)}
+html.desk .dw .dkpi:not(.dsk) .dk{border:0 !important;background:var(--card)}
+html.desk .dw .dkpi:not(.dsk) .dk.big{grid-column:span 2}
+html.desk .dw .dkpi .dk:nth-child(5){display:flex}
+html.desk .dw .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+html.desk .dw>.jlist{position:static;max-height:calc(100vh - var(--dtop) - 140px)}
+html.desk .jgrid{width:auto !important;margin:16px 20px 40px}
+html.desk .dw .tscroll,html.desk .dw>.dpan{overflow-x:auto}
+@container (max-width:520px){
+  html.desk .dw .dkpi:not(.dsk) .dk.big{grid-column:1/-1}
+  html.desk .dkpi .dk{padding:12px 14px}
+  html.desk .dquick .dqg{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:2px 12px 14px}
+  html.desk .dquick .dq{padding:0 10px;font-size:13.5px;gap:7px;justify-content:flex-start}
+  html.desk .dtodo .drow{padding:10px 14px}
+}
+@container (max-width:720px){
+  html.desk .dw .jhd h1{font-size:30px;line-height:1.1}
+  html.desk .dw .jhd{flex-wrap:wrap;gap:12px}
+}
+@container (min-width:620px){
+  html.desk .dtodo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  html.desk .dtodo>h2{grid-column:1/-1}
+  html.desk .dtodo .drow:nth-of-type(even){border-left:1px solid var(--line)}
+}
+@media (max-width:1180px){html.desk .dgrd{grid-template-columns:minmax(0,1fr);gap:16px}html.desk .dsplit{display:none}}
+html.desk .dw .dkpi{display:flex !important;flex-wrap:wrap;gap:1px;background:var(--line)}
+html.desk .dw .dkpi .dk{flex:1 1 150px;grid-column:auto !important;border:0 !important;background:var(--card)}
+html.desk .dw .dkpi .dk.big{flex:2 1 300px}
+html.desk .dw .kpis{display:flex !important;flex-wrap:wrap;gap:12px}
+html.desk .dw .kpis>.kpi{flex:1 1 170px;margin:0}
+html.desk .dw .note+.kpis,html.desk .dw .jhd+.kpis{margin-top:12px}
 </style>
 </head>
 <body>
