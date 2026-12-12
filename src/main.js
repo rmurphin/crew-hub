@@ -238,7 +238,7 @@ async function load(manual) {
     if (d.sales) { Object.assign(d, (SQ.length || S.sBusy) && S.data?.bids ? { bids: S.data.bids, cos: S.data.cos, people: S.data.people, propCfg: S.data.propCfg } : d.sales); delete d.sales; }  // Sales side (office only)
     S.offline = false;
     if (!d.me) { S.bad = true; S.me = S.data = null; store.set('me', null); store.set('data', null); }
-    else { S.bad = false; S.me = d.me; fresh = trackChanges(S.data, d); S.data = d; store.set('me', d.me); store.set('data', d); }
+    else { S.bad = false; S.me = d.me; fresh = trackChanges(S.data, d); S.data = d; store.set('me', d.me); store.set('data', d); if (!DEMO && !__PREVIEW__) prefsIn(d.prefs); }
   } catch (e) { S.offline = true; }
   render(); loadWeather();
   if (DEMO && S.data && !S.demoHi) { S.demoHi = true; setTimeout(() => toast('Demo company. Tap around and try anything: nothing is saved.'), S.splashHold ? 3200 : 300); }
@@ -880,15 +880,22 @@ function hoursCheck(v, strict) {
   const r = String(v.rate).replace(/[$,\s]/g, ''); if (r !== '' && !(+r >= 0)) return 'Rate should be a number, like 29.50.'; v.rate = r;
   return '';
 }
+// Undo: every hours fix shows a toast with Undo for a few seconds. Undo puts the line back the way it was and saves that.
+const hSnap = e => Object.fromEntries(['who', 'job', 'sub', 'wt', 'st', 'date', 'in', 'out', 'lunch', 'type', 'rate', 'note', 'flag'].map(k => [k, e[k]]));
+const hRedraw = () => { if (S.ts && $('#sheet .tsw')) timesheet(); else { render(); if (S.lsheet && $('#sheet .lpop')) { const [k, v] = S.lsheet.split('|'); laborList(k, v); } } };
+function hUndoEdit(e, before, msg) { toast(msg, { label: 'Undo', fn: () => { if (e.gone) return; Object.assign(e, before, { src: '' }); hoursPut(e); hRedraw(); toast('Change undone.'); } }); }
+function hUndoAdd(line, msg) { toast(msg, { label: 'Undo', fn: () => { if (line.gone) return; hoursDel(line); hRedraw(); toast('Line removed.'); } }); }
+function hUndoDel(e, msg) { const copy = hSnap(e); toast(msg, { label: 'Undo', fn: () => { const line = { ...copy, row: 0, tmp: 'u' + Date.now() }; (S.data.hours ||= []).push(line); hoursPut(line); hRedraw(); toast('Line put back.'); } }); }
 function hoursSave(del) {
   const f = S.hf; f.err = del ? '' : hoursCheck(f.v, true); if (f.err) return drawHours();
   const it = { ...f.v, lunch: +f.v.lunch || 0, rate: +f.v.rate || 0, flag: '' };
   const e = f.row && (S.data.hours || []).find(x => x.row === f.row);
-  if (del) { if (e) hoursDel(e); }
-  else if (e) { e.sv ||= { who: e.who, date: e.date }; Object.assign(e, it, { src: '' }); hoursPut(e); }
-  else { const line = { ...it, row: 0, tmp: 'n' + Date.now() }; (S.data.hours ||= []).push(line); hoursPut(line); }
+  let undo;
+  if (del) { if (e) { hoursDel(e); undo = () => hUndoDel(e, 'Deleted.'); } }
+  else if (e) { const before = hSnap(e); e.sv ||= { who: e.who, date: e.date }; Object.assign(e, it, { src: '' }); hoursPut(e); undo = () => hUndoEdit(e, before, 'Hours saved.'); }
+  else { const line = { ...it, row: 0, tmp: 'n' + Date.now() }; (S.data.hours ||= []).push(line); hoursPut(line); undo = () => hUndoAdd(line, 'Hours saved.'); }
   S.hf = null; render(); backTo(f.back);
-  buzz(); toast(del ? 'Deleted.' : 'Hours saved.');
+  buzz(); if (undo) undo(); else toast(del ? 'Deleted.' : 'Hours saved.');
 }
 function previewHours(b) {
   const list = S.data.hours ||= [], i = list.findIndex(e => e.row === b.row);
@@ -1326,11 +1333,12 @@ function tlSave(key, field, val) {
   if (same) return;  // nothing changed (the time list and the box both report the same pick)
   const flag = field === 'out' || field === 'in' ? '' : (e.flag || '');
   let line = e;
+  const what = `${first(v.who)} · ${fmtDay(v.date, { weekday: 'short', month: 'short', day: 'numeric' })}`;
   if (d) {  // a new line becomes a real one right away; the sheet gives it a row number when it saves
     T.drafts = T.drafts.filter(x => x !== d);
     line = { ...v, lunch: +v.lunch || 0, rate: +v.rate || 0, flag, row: 0, tmp: d.key };
-    (S.data.hours ||= []).push(line);
-  } else { if (!e.sv) e.sv = { who: e.who, date: e.date }; Object.assign(e, { ...v, lunch: +v.lunch || 0, rate: +v.rate || 0, flag, src: '' }); }
+    (S.data.hours ||= []).push(line); hUndoAdd(line, `${what}: line added.`);
+  } else { const before = hSnap(e); if (!e.sv) e.sv = { who: e.who, date: e.date }; Object.assign(e, { ...v, lunch: +v.lunch || 0, rate: +v.rate || 0, flag, src: '' }); hUndoEdit(e, before, `${what}: changed.`); }
   hoursPut(line);
   setTimeout(timesheet);  // after the tap or Tab lands, so the next field keeps focus
 }
@@ -1338,8 +1346,7 @@ function tlDelete(key) {
   const T = S.ts; if (T.del !== key) { T.del = key; clearTimeout(T.dt); T.dt = setTimeout(() => { if (T.del === key) { T.del = null; timesheet(); } }, 3000); return timesheet(); }
   T.del = null;
   if (String(key).startsWith('d')) { T.drafts = T.drafts.filter(x => x.key !== key); return timesheet(); }
-  const e = findLine(key); if (e) hoursDel(e);
-  toast('Line deleted.'); timesheet();
+  const e = findLine(key); if (e) { hoursDel(e); hUndoDel(e, 'Line deleted.'); } else toast('Line deleted.'); timesheet();
 }
 function tlAdd(date) {
   const T = S.ts, r = rules(), same = (S.data.hours || []).filter(e => e.who === T.who).sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -1540,13 +1547,14 @@ const JF = [['all', 'All'], ['on', 'Active'], ['up', 'Upcoming'], ['done', 'Done
 function deskList() {
   const q = S.q.trim().toLowerCase(), f = S.jf || 'all';
   const all = (S.data?.jobs || []).filter(j => !q || (j.name + ' ' + j.gc + ' ' + j.address + ' ' + j.id).toLowerCase().includes(q));
-  const grp = { on: all.filter(j => j.status === 'In Progress'), up: all.filter(j => j.status !== 'In Progress' && j.status !== 'Complete').sort((a, b) => (a.start || '9999').localeCompare(b.start || '9999')),
-    done: all.filter(j => j.status === 'Complete') };
+  const pins = f === 'all' ? jPins().map(id => all.find(j => j.id === id)).filter(Boolean) : [], pinned = new Set(pins.map(j => j.id)), rest = all.filter(j => !pinned.has(j.id));
+  const grp = { pin: pins, on: rest.filter(j => j.status === 'In Progress'), up: rest.filter(j => j.status !== 'In Progress' && j.status !== 'Complete').sort((a, b) => (a.start || '9999').localeCompare(b.start || '9999')),
+    done: rest.filter(j => j.status === 'Complete') };
   const row = j => { const meta = [j.gc, city(j.address)].filter(Boolean).join(' · '), soon = j.start && j.status !== 'In Progress' && j.start >= today() ? fmtDay(j.start, { month: 'short', day: 'numeric' }) : '';
-    return `<button class="jrow${j.id === S.job ? ' sel' : ''}" data-job="${j.id}"><span class="jn1">${jdot(j.id)}<b>${esc(j.name)}</b><span class="jid">${esc(j.id)}</span>${pwPill(j)}</span>
+    return `<button class="jrow${j.id === S.job ? ' sel' : ''}" data-job="${j.id}"><span class="jn1">${jdot(j.id)}<b>${esc(j.name)}</b><span class="jid">${esc(j.id)}</span>${pwPill(j)}${jPinBtn(j.id)}</span>
       <span class="jn2"><span>${esc(meta)}</span>${canEdit() && jobTotal(j.id) ? `<em>${money(jobTotal(j.id))}</em>` : soon ? `<em>Starts ${soon}</em>` : ''}</span></button>`; };
   const sect = (k, label) => grp[k].length && (f === 'all' || f === k) ? `<div class="jgh">${label}<span>${grp[k].length}</span></div>${grp[k].map(row).join('')}` : '';
-  const body = sect('on', 'In progress') + sect('up', 'Coming up') + sect('done', 'Complete');
+  const body = (grp.pin.length ? `<div class="jgh"><b class="jghp">${STAR_I}Pinned</b><span>${grp.pin.length}</span></div>${grp.pin.map(row).join('')}` : '') + sect('on', 'In progress') + sect('up', 'Coming up') + sect('done', 'Complete');
   return `${rpAllBtn()}<div class="jfil" role="group" aria-label="Show">${JF.map(([k, l]) => `<button data-jf="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>
     <div class="jrows">${body || '<p class="empty" style="padding:24px 16px">No jobs match.</p>'}</div>`;
 }
@@ -1852,6 +1860,7 @@ async function formSave(del) {
   f.busy = true; drawForm();
   const item = Object.fromEntries(Object.entries(f.v).map(([k, x]) => [k, typeof x === 'string' ? x.trim() : x]));
   const body = { u: S.key, action: f.kind, op: del ? 'delete' : f.row ? 'update' : 'add', row: f.row, expect: f.expect, job: f.job, item };
+  const was = del && f.kind === 'rcpt' ? (S.data.receipts || []).find(r => r.row === f.row) : null;  // who entered it, for Undo
   try {
     const res = (__PREVIEW__ || DEMO) ? (f.kind === 'rcpt' ? previewRcpt(body) : f.kind === 'veh' || f.kind === 'svc' ? previewVeh(body) : previewForm(body)) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
     if (!res.ok) throw new Error(res.error || 'Could not save.');
@@ -1861,8 +1870,20 @@ async function formSave(del) {
     if (__PREVIEW__ || DEMO) render(); else await load();
     if (f.kind === 'veh' || f.kind === 'svc') { const back = f.kind === 'veh' ? (del ? null : item.name) : S.vw || item.vehicle; if (back && vehBy(back)) vehDetail(back); else vehSheet(); }
     if (f.kind === 'job' && !f.row && S.nlAfter) { const nm = S.nlAfter; S.nlAfter = null; nlMatch(nm, item.id); return; }
-    buzz(); toast(del ? 'Deleted.' : f.kind === 'rcpt' ? 'Receipt saved.' : f.kind === 'svc' ? 'Service logged.' : 'Saved to the sheet.');
+    const back = { rcpt: 1, svc: 1, scope: 1, veh: 1 }[f.kind] && del;  // Undo re-adds what was deleted
+    buzz(); toast(del ? (f.kind === 'rcpt' ? 'Receipt deleted.' : 'Deleted.') : f.kind === 'rcpt' ? 'Receipt saved.' : f.kind === 'svc' ? 'Service logged.' : 'Saved to the sheet.',
+      back ? { label: 'Undo', fn: () => formRestore(f.kind, f.job, was?.by ? { ...item, by: was.by } : item) } : null);
   } catch (err) { f.busy = false; f.err = !navigator.onLine ? 'No signal. Nothing was saved, try again when you have service.' : err.message; drawForm(); }
+}
+async function formRestore(kind, job, item) {
+  const body = { u: S.key, action: kind, op: 'add', job, item, restore: 1 };
+  try {
+    const res = (__PREVIEW__ || DEMO) ? (kind === 'rcpt' ? previewRcpt(body) : kind === 'veh' || kind === 'svc' ? previewVeh(body) : previewForm(body)) : await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
+    if (!res.ok) throw new Error(res.error || 'Could not put it back.');
+    if (__PREVIEW__ || DEMO) render(); else await load();
+    if (S.vw && (kind === 'svc' || kind === 'veh') && $('#sheet .ov')) vehBy(S.vw) ? vehDetail(S.vw) : vehSheet();
+    toast(kind === 'rcpt' ? 'Receipt put back.' : 'Put back.');
+  } catch (err) { toast(err.message || 'Could not put it back. Check your signal.'); }
 }
 function previewForm(b) {  // preview only: apply the change to the sample data the way the sheet script would
   const jobs = S.data.jobs, it = b.item;
@@ -2495,6 +2516,37 @@ const DWF = new Set(['myday', 'next', 'head']);  // boxes that get a white frame
 const GRIP = I('<circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/>', 16);
 const LAYOUT_I = I('<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>', 18);
 const dKey = (k, pg) => `${k}_${pg}_${S.me || ''}`;
+// Pinned jobs: star a job to keep it at the top of the job list. Pins and page layouts follow the person to every computer.
+const STAR_I = I('<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>', 15);
+const jPins = () => store.get(dKey('jpins', 'all')) || [];
+const jPinBtn = id => { const on = jPins().includes(id); return `<span class="jpin${on ? ' on' : ''}" role="button" tabindex="0" data-jpin="${esc(id)}" aria-pressed="${on}" aria-label="${on ? 'Unpin' : 'Pin to top'}" title="${on ? 'Unpin' : 'Pin to the top'}">${STAR_I}</span>`; };
+function jPinToggle(id) {
+  const p = jPins(), on = p.includes(id), next = on ? p.filter(x => x !== id) : [id, ...p];
+  store.set(dKey('jpins', 'all'), next); prefsChanged(); buzz();
+  if ($('.jlist')) $('.jlist').innerHTML = deskList(); else render();
+  toast(on ? 'Unpinned.' : 'Pinned to the top of the job list.', { label: 'Undo', fn: () => { store.set(dKey('jpins', 'all'), p); prefsChanged(); if ($('.jlist')) $('.jlist').innerHTML = deskList(); else render(); } });
+}
+document.addEventListener('click', e => { const s = e.target.closest?.('[data-jpin]'); if (!s || S.dEdit) return; e.preventDefault(); e.stopPropagation(); jPinToggle(s.dataset.jpin); }, true);
+document.addEventListener('keydown', e => { const s = e.target.closest?.('[data-jpin]'); if (!s || (e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); e.stopPropagation(); jPinToggle(s.dataset.jpin); }, true);
+const PREF_PG = ['home', 'jobs', 'ov'];
+function prefsOut() {
+  const lay = {}, fr = {}; PREF_PG.forEach(pg => { const l = store.get(dKey('dlay', pg)), f = store.get(dKey('dfr', pg)); if (l) lay[pg] = l; if (f) fr[pg] = f; });
+  return { t: store.get(dKey('prefsT', 'all')) || 0, lay, fr, pins: jPins() };
+}
+// From the server on every refresh: a newer copy (saved on another computer) replaces this one; an older one means this computer has unsent changes.
+function prefsIn(p) {
+  const mine = store.get(dKey('prefsT', 'all')) || 0;
+  if (!p || !(p.t > mine)) { if (mine && (!p || p.t < mine)) prefsSend(); return false; }
+  PREF_PG.forEach(pg => { store.set(dKey('dlay', pg), p.lay?.[pg] || null); store.set(dKey('dfr', pg), p.fr?.[pg] || null); });
+  store.set(dKey('jpins', 'all'), p.pins || []); store.set(dKey('prefsT', 'all'), p.t); return true;
+}
+let prefsTm = 0;
+function prefsSend(ms = 1200) {
+  clearTimeout(prefsTm); if (DEMO || __PREVIEW__ || !S.key) return;
+  prefsTm = setTimeout(() => fetch(DATA_URL, { method: 'POST', body: JSON.stringify({ u: S.key, action: 'prefs', prefs: prefsOut() }) }).then(r => r.json())
+    .then(r => { if (r.prefs && prefsIn(r.prefs)) render(); }).catch(() => {}), ms);
+}
+function prefsChanged() { store.set(dKey('prefsT', 'all'), Date.now()); prefsSend(); }
 function dLay(pg, def) {
   const s = store.get(dKey('dlay', pg)), out = def.map(() => []), seen = new Set(), known = new Set(def.flat());
   if (Array.isArray(s)) s.forEach((ids, c) => c < out.length && (ids || []).forEach(id => { if (known.has(id) && !seen.has(id)) { seen.add(id); out[c].push(id); } }));
@@ -2512,7 +2564,7 @@ function dGrid(pg, W, def, fr0) {
 }
 const dEditBtns = pg => `${S.dEdit ? `<button class="dbtn" data-act="dlreset" data-pg="${pg}" title="Put this page's boxes back where they started">Reset</button>` : ''}<button class="dbtn${S.dEdit ? ' pri' : ''}" data-act="dedit" aria-pressed="${!!S.dEdit}" title="${S.dEdit ? 'Lock the layout' : 'Move and resize the boxes on this page'}">${S.dEdit ? CHECK_I + 'Done' : LAYOUT_I + 'Edit layout'}</button>`;
 function dSave(g = $('#app .dgrd')) {
-  if (!g) return; store.set(dKey('dlay', g.dataset.pg), [...g.querySelectorAll(':scope>.dcol')].map(c => [...c.querySelectorAll(':scope>.dw')].map(w => w.dataset.dw)));
+  if (!g) return; store.set(dKey('dlay', g.dataset.pg), [...g.querySelectorAll(':scope>.dcol')].map(c => [...c.querySelectorAll(':scope>.dw')].map(w => w.dataset.dw))); prefsChanged();
 }
 let dDrag = null;
 document.addEventListener('dragstart', e => {
@@ -2568,10 +2620,10 @@ function dResize(g, i, px) {
 document.addEventListener('pointerdown', e => { const h = e.target.closest?.('.dsplit'); if (!h || !S.dEdit) return; e.preventDefault(); h.setPointerCapture(e.pointerId);
   dRs = { h, g: h.parentElement, i: +h.dataset.i, fr: null }; h.classList.add('on'); document.body.classList.add('dresizing'); });
 document.addEventListener('pointermove', e => { if (!dRs) return; const c = dRs.g.querySelectorAll(':scope>.dcol')[dRs.i]; dRs.fr = dResize(dRs.g, dRs.i, e.clientX - c.getBoundingClientRect().left - 8); });
-document.addEventListener('pointerup', () => { if (!dRs) return; const { h, g, fr } = dRs; dRs = null; h.classList.remove('on'); document.body.classList.remove('dresizing'); if (fr) store.set(dKey('dfr', g.dataset.pg), fr); });
-document.addEventListener('dblclick', e => { const h = e.target.closest?.('.dsplit'); if (!h || !S.dEdit) return; store.set(dKey('dfr', h.parentElement.dataset.pg), null); render(); });
+document.addEventListener('pointerup', () => { if (!dRs) return; const { h, g, fr } = dRs; dRs = null; h.classList.remove('on'); document.body.classList.remove('dresizing'); if (fr) { store.set(dKey('dfr', g.dataset.pg), fr); prefsChanged(); } });
+document.addEventListener('dblclick', e => { const h = e.target.closest?.('.dsplit'); if (!h || !S.dEdit) return; store.set(dKey('dfr', h.parentElement.dataset.pg), null); prefsChanged(); render(); });
 document.addEventListener('keydown', e => { const h = e.target.closest?.('.dsplit'); if (!h || !S.dEdit || !/^Arrow(Left|Right)$/.test(e.key)) return; e.preventDefault();
-  const g = h.parentElement, i = +h.dataset.i, c = g.querySelectorAll(':scope>.dcol')[i]; store.set(dKey('dfr', g.dataset.pg), dResize(g, i, c.getBoundingClientRect().width + (e.key === 'ArrowLeft' ? -24 : 24))); });
+  const g = h.parentElement, i = +h.dataset.i, c = g.querySelectorAll(':scope>.dcol')[i]; store.set(dKey('dfr', g.dataset.pg), dResize(g, i, c.getBoundingClientRect().width + (e.key === 'ArrowLeft' ? -24 : 24))); prefsChanged(); });
 /* ---------- motion: the header map drifts slower than the page, and cards rise into place as they scroll into view ---------- */
 const motionOK = matchMedia('(prefers-reduced-motion: no-preference)');
 /* Pop-up sheets slide up when they open and down when they close. Redrawing an open sheet (typing, toggles) doesn't replay it. */
@@ -2811,34 +2863,83 @@ document.addEventListener('dragend', () => { S.drag = null; dropClear(); documen
 // Right-click menus on jobs and schedule rows
 function ctxClose() { $('#ctx')?.remove(); S.ctx = null; }
 document.addEventListener('contextmenu', e => {
-  if (!desk() || !S.data) return;
-  const el = e.target.closest('[data-edrow], .card[data-vt], .jl[data-job], .jrow[data-job], .lg[data-job], .as[data-job], [data-cj], .jhd');
+  if (!desk() || !S.data || S.dEdit) return;
+  if (ctxOther(e)) return;  // people, bids, GCs and contacts have their own menus
+  const el = e.target.closest('[data-edrow], .card[data-vt], .jl[data-job], .jrow[data-job], .lg[data-job], .as[data-job], [data-cj], .jhd, tr[data-lsheet^="job|"]');
   if (!el) return ctxClose();
   let job = null, r = null;
   if (el.dataset.edrow) { r = JSON.parse(el.dataset.edrow); job = r.job; }
   else if (el.dataset.cj) { job = el.dataset.cj; const d = el.closest('[data-day]')?.dataset.day; r = d ? rowsOn(d).find(x => x.job === job) : null; }
   else if (el.classList.contains('jhd')) job = S.job;
+  else if (el.dataset.lsheet) job = el.dataset.lsheet.split('|')[1];
   else { job = el.dataset.vt || el.dataset.job; const d = el.dataset.date || el.closest('[data-date]')?.dataset.date; r = d ? rowsOn(d).find(x => x.job === job) : null; }
   const j = jobById(job); if (!j && !r) return ctxClose();
   e.preventDefault(); ctxClose(); S.ctx = { job, r };
   const it = (act, icon, label) => `<button role="menuitem" data-ctx="${act}">${icon}${label}</button>`;
   const items = [j && it('open', INFO, 'Open job'), canEdit() && r && it('edrow', PENCIL, 'Edit schedule'), canEdit() && j && it('edjob', PENCIL, 'Edit job info'),
     j?.address && '<hr>', j?.address && it('nav', NAV, 'Navigate'), j?.address && it('copy', PIN, 'Copy address'),
-    canEdit() && r?.job && '<hr>', canEdit() && r?.job && it('dup', PLUS, `Copy to the next workday`)].filter(Boolean).join('');
+    canEdit() && r?.job && '<hr>', canEdit() && r?.job && it('dup', PLUS, `Copy to the next workday`),
+    j && '<hr>', j && it('rcpt', RCPT, 'Add a receipt'), j && canEdit() && it('hours', CLOCK, 'Add hours'), j && it('pin', STAR_I, jPins().includes(job) ? 'Unpin' : 'Pin to top')].filter(Boolean).join('');
   document.body.insertAdjacentHTML('beforeend', `<div id="ctx" class="ctx" role="menu">${j ? `<div class="ctt">${jdot(job)}${esc(j.name)}</div>` : ''}${items}</div>`);
   const m = $('#ctx'), w = m.offsetWidth, h = m.offsetHeight;
   m.style.left = Math.min(e.clientX, innerWidth - w - 8) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - h - 8) + 'px';
 });
 document.addEventListener('click', e => {
   const b = e.target.closest('#ctx [data-ctx]'); if (!b) { if (!e.target.closest('#ctx')) ctxClose(); return; }
-  e.stopPropagation(); const { job, r } = S.ctx || {}, j = jobById(job), a = b.dataset.ctx; ctxClose();
+  e.stopPropagation(); const { job, r, run } = S.ctx || {}, j = jobById(job), a = b.dataset.ctx; ctxClose();
   if (a === 'open') openJob(job);
   else if (a === 'edrow') editor(r);
   else if (a === 'edjob') jobForm(j);
   else if (a === 'nav') open(mapsUrl(j.address), '_blank', 'noopener');
   else if (a === 'copy') navigator.clipboard?.writeText(cleanAddr(j.address)).then(() => toast('Address copied.'), () => toast('Could not copy.'));
   else if (a === 'dup') dupRow(r, r.date);
+  else if (a === 'rcpt') rcptForm({ job });
+  else if (a === 'hours') { S.lsheet = 'job|' + job; hoursForm(); S.hf.back = null; S.lsheet = null; }
+  else if (a === 'pin') jPinToggle(job);
+  else if (run) run(a);
 }, true);
+// Right-click on a person, a bid, a GC or a contact: the few things you'd do next, without opening it first.
+function ctxShow(e, title, items, run) {
+  e.preventDefault(); ctxClose(); S.ctx = { run };
+  const it = ([act, icon, label]) => act === '-' ? '<hr>' : `<button role="menuitem" data-ctx="${act}">${icon}${label}</button>`;
+  document.body.insertAdjacentHTML('beforeend', `<div id="ctx" class="ctx" role="menu"><div class="ctt">${title}</div>${items.filter(Boolean).map(it).join('')}</div>`);
+  const m = $('#ctx'), w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.min(e.clientX, innerWidth - w - 8) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - h - 8) + 'px';
+}
+function sxRun(x, id, extra = {}) {  // run a Sales button's action from a menu, as if it were clicked
+  const b = document.createElement('button'); b.hidden = true; b.dataset.sx = x; if (id) b.dataset.id = id; Object.assign(b.dataset, extra);
+  document.body.append(b); b.click(); b.remove();
+}
+function ctxOther(e) {
+  const el = e.target.closest('[data-tsp], [data-tsfix], [data-sx="bid"][data-id], [data-sx="person"][data-id], [data-sx="co"][data-id]'); if (!el) return false;
+  const d = el.dataset;
+  if (d.tsp || d.tsfix) {
+    const who = d.tsp || d.tsfix.split('|')[0], p = (S.data.crew || []).find(c => c.name === who); if (!p || !canEdit()) return false;
+    ctxShow(e, `<i class="av" style="background:${avColor(who)}">${esc(who[0])}</i>${esc(who)}`, [['ts', PENCIL, 'Timesheet'], ['hours', CLOCK, `Add hours for ${esc(first(who))}`]],
+      a => { if (a === 'ts') { S.ts = null; timesheet(who, mondayOf(today())); } else { S.lsheet = 'who|' + who; hoursForm(); S.hf.back = null; S.lsheet = null; } });
+    return true;
+  }
+  if (d.sx === 'bid') {
+    const b = bidBy(d.id); if (!b) return false; const st = b.stage === 'new' ? 'new' : bStat(b), dup = st === 'new' && sameProject(b);
+    ctxShow(e, esc(b.name), [['open', INFO, 'Open bid'],
+      st === 'new' && ['-'], st === 'new' && (dup ? ['merge', CHECK_I, 'Add to that bid'] : ['bidit', CHECK_I, 'Bid it']), st === 'new' && ['pass', X_I, 'Pass'],
+      st === 'bid' && ['-'], st === 'bid' && ['sent', MAIL_I, 'Mark sent'],
+      st === 'won' && !b.job && ['-'], st === 'won' && !b.job && ['mkjob', PLUS, 'Make it a job'], b.job && ['openjob', INFO, 'Open the job']],
+      a => { if (a === 'open') sxRun('bid', b.id); else if (a === 'openjob') sxRun('openjob', b.job); else if (a === 'sent' || a === 'mkjob') { SAV.bid = b.id; sxRun(a === 'sent' ? 'sendall' : 'mkjob'); } else sxRun(a, b.id); });
+    return true;
+  }
+  if (d.sx === 'person') {
+    const p = pBy(d.id); if (!p) return false;
+    ctxShow(e, esc(p.name), [['open', INFO, 'Open'], p.phone && ['-'], p.phone && ['call', CALL_I, `Call ${esc(p.phone)}`], p.email && ['mail', MAIL_I, 'Email'], (p.phone || p.email) && ['copy', PIN, 'Copy phone and email']],
+      a => { if (a === 'open') sxRun('person', p.id); else if (a === 'call') location.href = 'tel:' + p.phone.replace(/[^\d+]/g, ''); else if (a === 'mail') location.href = 'mailto:' + p.email;
+        else navigator.clipboard?.writeText([p.name, p.phone, p.email].filter(Boolean).join('\n')).then(() => toast('Copied.'), () => toast('Could not copy.')); });
+    return true;
+  }
+  const c = coBy(d.id); if (!c) return false;
+  ctxShow(e, esc(c.name), [['open', INFO, 'Open'], ['badd', PLUS, `New bid to ${esc(c.name)}`], ['padd', PLUS, 'Add a contact']],
+    a => { if (a === 'open') sxRun('co', c.id); else if (a === 'badd') sxRun('badd', null, { co: c.id }); else { SAV.co = c.id; sxRun('padd', null, { co: c.id }); } });
+  return true;
+}
 addEventListener('scroll', () => { ctxClose(); hovHide(); }, { passive: true }); addEventListener('resize', ctxClose); addEventListener('blur', ctxClose);
 
 // Calendar: hover a day to see who's where without clicking
@@ -3083,7 +3184,7 @@ document.addEventListener('click', e => {
   else if (act === 'settings') settings();
   else if (act === 'crumb') { S.rf = null; leavePages(); render(); }
   else if (act === 'search') desk() ? dsFocus() : searchOpen();
-  else if (act === 'dlreset') { store.set(dKey('dlay', b.dataset.pg), null); store.set(dKey('dfr', b.dataset.pg), null); render(); }
+  else if (act === 'dlreset') { store.set(dKey('dlay', b.dataset.pg), null); store.set(dKey('dfr', b.dataset.pg), null); prefsChanged(); render(); }
   else if (act === 'dedit') { S.dEdit = !S.dEdit; render(); }
   else if (act === 'close') { if (S.rpBack && $('#sheet .sheet.rp')) return reportsAll(); S.rpBack = false; closeSheet(); }
   else if (act === 'rpall') { S.rpOpen = S.rpOpenBy = S.rpW = S.rpM = null; reportsAll(); }
@@ -3565,7 +3666,7 @@ document.addEventListener('click', e => {
   if (x === 'close') { SAV.from = null; return closeSheet(); }
   if (x === 'back') { if (SAV.from === 'p' && SAV.p && $('#sheet .bidp')) { SAV.from = SAV.co ? 'co' : null; return personPage(SAV.p); } return SAV.co ? coPage(SAV.co) : closeSheet(); }
   if (x === 'bidit' || x === 'pass' || x === 'merge') { const nb = bidBy(d.id); buzz();
-    if (x === 'bidit') { nb.stage = null; sSave('bid', nb); toast('Moved to To price.'); }
+    if (x === 'bidit') { nb.stage = null; sSave('bid', nb); toast('Moved to To price.', { label: 'Undo', fn: () => { nb.stage = 'new'; sSave('bid', nb); render(); } }); }
     else if (x === 'pass') { nb.stage = 'pass'; nb.decided = today(); sSave('bid', nb); toast('Passed.', { label: 'Undo', fn: () => { nb.stage = 'new'; sSave('bid', nb); render(); } }); }
     else { const into = sameProject(nb); nb.to.forEach(t => { if (!into.to.some(o => o.co === t.co)) into.to.push({ ...t, st: bStat(into) === 'sent' ? 'bid' : t.st }); }); S.data.bids.splice(S.data.bids.indexOf(nb), 1); sSave('bid', into); sSave('bid', { id: nb.id }, 'del'); toast(`Added to ${into.name}.`); render(); return $('#sheet .bidp') ? bidPage(into.id) : undefined; }
     render(); return $('#sheet .bidp') ? (x === 'pass' ? closeSheet() : bidPage(nb.id)) : undefined; }

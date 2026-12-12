@@ -1929,6 +1929,15 @@ html.desk .dw .dkpi .dk.big{flex:2 1 300px}
 html.desk .dw .kpis{display:flex !important;flex-wrap:wrap;gap:12px}
 html.desk .dw .kpis>.kpi{flex:1 1 170px;margin:0}
 html.desk .dw .note+.kpis,html.desk .dw .jhd+.kpis{margin-top:12px}
+/* Pinned jobs */
+html.desk .jpin{display:none;flex:none;place-items:center;width:22px;height:22px;margin-left:2px;border-radius:6px;color:var(--mute);cursor:pointer}
+html.desk .jpin svg{width:15px;height:15px}
+html.desk .jrow:hover .jpin,html.desk .jpin:focus-visible{display:inline-grid}
+html.desk .jpin:hover{background:var(--soft);color:#c9921b}
+html.desk .jpin.on{display:inline-grid;color:#d9a21e}
+html.desk .jpin.on svg{fill:currentColor}
+html.desk .jghp{font:inherit;display:flex;align-items:center}html.desk .jgh svg{width:13px;height:13px;margin-right:5px;vertical-align:-2px;color:#d9a21e;fill:currentColor}
+html.desk .ctx .ctt .av{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;margin-right:7px;color:#fff;font-style:normal;font-size:11px;font-weight:800}
 </style>
 </head>
 <body>

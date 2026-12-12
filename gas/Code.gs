@@ -65,6 +65,7 @@ function doGet(e) {
       out.vehicles = data.editors[me] ? (data.vehicles || []) : (data.vehicles || []).filter(function (v) { return v.active; }).map(function (v) { return { name: v.name, last: v.last, lastDate: v.lastDate, active: true }; });
       if (data.editors[me]) out.service = data.service || [];
       if (data.editors[me]) out.sales = sales_(true);  // Sales side: bids, GCs, people, proposal lines (office only)
+      out.prefs = prefs_(me);  // this person's layout and pinned jobs (same on every computer)
       out.pushPub = PropertiesService.getScriptProperties().getProperty('pushPub') || '';  // sign-out reminder: the sender's public push key
       // Hours and pay: everything for editors, only their own last three weeks for everyone else. Nobody else's pay rate.
       if (data.editors[me]) { out.hours = data.hours; out.pay = data.pay; out.reviews = reviews_(); out.pto = data.pto;
@@ -93,7 +94,7 @@ function doPost(e) {
 
 // Sign-ins and labor edits only need people, pay and jobs, so they skip the full rebuild (map lookups, scope,
 // receipts, reports). That keeps a sign-in or a timesheet change to about a second.
-var LABOR_ACTIONS = { clock: 1, hours: 1, review: 1, weekrate: 1, pto: 1, push: 1, pushdue: 1, punch: 1, sales: 1, invite: 1 };
+var LABOR_ACTIONS = { prefs: 1, clock: 1, hours: 1, review: 1, weekrate: 1, pto: 1, push: 1, pushdue: 1, punch: 1, sales: 1, invite: 1 };
 function laborData_(ss) {
   var codes = {}, editors = {}, crew = [], pay = {}, jobs = [];
   rows_(ss, 'Crew').forEach(function (r) {
@@ -120,6 +121,7 @@ function save_(b) {
   if (b.action === 'pto') return savePto_(b, data, me);  // anyone asks for their own time off; editors approve
   if (b.action === 'push') return savePush_(b, me);  // anyone turns the sign-out reminder on or off on their phone
   if (b.action === 'punch') return punchGot_(b, me);  // Punchlist app saved these reminders; mark them picked up
+  if (b.action === 'prefs') return savePrefs_(b, me);  // anyone: their own computer layout and pinned jobs, so every computer matches
   if (!data.editors[me]) return { ok: false, error: 'Only people with Can edit on the Crew tab can make this change.' };
   if (b.action === 'pushdue') return pushDue_(b);  // the 5 PM reminder sender asks who is still signed in
   if (b.action === 'sales') return saveSales_(b, me);  // Sales side: bids, GCs, people, proposal lines
@@ -313,7 +315,7 @@ function saveReceipt_(b, data, me) {
     put('where', clip(it.vendor, 120)); put('note', clip(it.notes, 300));
     if (veh) { put('vehicle', veh.name); put('odometer', mi); put('gallons', gal); }
     else if (cat !== 'Fuel') { put('vehicle', ''); put('odometer', ''); put('gallons', ''); }  // changed away from Fuel: no miles
-    if (op === 'add') { put('entered by', me); put('entered at', new Date()); row = firstEmpty_(sh, ['date', 'job', 'amount']); }
+    if (op === 'add') { put('entered by', editor && b.restore && it.by ? clip(it.by, 80) : me); put('entered at', new Date()); row = firstEmpty_(sh, ['date', 'job', 'amount']); }  // Undo after a delete keeps who entered it
     else if (cur[col('entered by')] !== me) sh.getRange(row, col('date') + 1).setNote('Changed in the app by ' + me.split(' ')[0] + ', ' + Utilities.formatDate(new Date(), tz, 'M/d h:mm a'));
     sh.getRange(row, 1, 1, head.length).setValues([vals]);
     // Keep miles and gallons showing as numbers (a new column can pick up the date format next to it).
@@ -1526,4 +1528,16 @@ function saveInvite_(b, me) {
     putBid_(ss, bid, cosById);
     return { ok: true, added: true };
   } finally { lock.releaseLock(); }
+}
+
+// Each person's own app settings that should follow them between computers: page layouts (box order, column widths)
+// and pinned jobs. Kept as one small JSON value per person in the script's properties, never in the sheet.
+function prefs_(me) { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('prefs|' + me) || 'null'); } catch (e) { return null; } }
+function savePrefs_(b, me) {
+  var p = b.prefs; if (!p || typeof p !== 'object') return { ok: false, error: 'Nothing to save.' };
+  var json = JSON.stringify({ t: Number(p.t) || Date.now(), lay: p.lay || {}, fr: p.fr || {}, pins: (p.pins || []).slice(0, 40) });
+  if (json.length > 8000) return { ok: false, error: 'Too big to save.' };
+  var cur = prefs_(me); if (cur && cur.t > (Number(p.t) || 0)) return { ok: true, prefs: cur };  // a newer copy from another computer wins
+  PropertiesService.getScriptProperties().setProperty('prefs|' + me, json);
+  return { ok: true };
 }
