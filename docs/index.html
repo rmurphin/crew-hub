@@ -1929,6 +1929,60 @@ html.desk .dw .dkpi .dk.big{flex:2 1 300px}
 html.desk .dw .kpis{display:flex !important;flex-wrap:wrap;gap:12px}
 html.desk .dw .kpis>.kpi{flex:1 1 170px;margin:0}
 html.desk .dw .note+.kpis,html.desk .dw .jhd+.kpis{margin-top:12px}
+/* Pinned jobs */
+html.desk .jpin{display:none;flex:none;place-items:center;width:22px;height:22px;margin-left:2px;border-radius:6px;color:var(--mute);cursor:pointer}
+html.desk .jpin svg{width:15px;height:15px}
+html.desk .jrow:hover .jpin,html.desk .jpin:focus-visible{display:inline-grid}
+html.desk .jpin:hover{background:var(--soft);color:#c9921b}
+html.desk .jpin.on{display:inline-grid;color:#d9a21e}
+html.desk .jpin.on svg{fill:currentColor}
+html.desk .jghp{font:inherit;display:flex;align-items:center}html.desk .jgh svg{width:13px;height:13px;margin-right:5px;vertical-align:-2px;color:#d9a21e;fill:currentColor}
+html.desk .ctx .ctt .av{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;margin-right:7px;color:#fff;font-style:normal;font-size:11px;font-weight:800}
+html.desk .jrow:hover .jid{display:none}
+
+/* Feel, round 2 (computer unless noted) */
+html.desk{--side:var(--sidew,236px)}
+html.desk.slim{--side:78px}
+html.desk .dtw{overflow:clip}
+html.desk .dt th{top:var(--dtop,58px)}
+html.desk :is(#sheet,#pgkeep) .ov.pg .dt th{top:0}
+html.desk :is(#sheet,#pgkeep) .ov.pg .sheet:has(>.ptabs) .dt th{top:var(--pth,42px)}
+html.desk main .ptabs{top:var(--dtop,58px);background:var(--card) !important;z-index:4}
+html.desk main .ptp .dt th{top:calc(var(--dtop,58px) + var(--pth,42px))}
+.sgrab{display:none}
+html.desk .sgrab{display:block;position:absolute;top:0;bottom:0;right:0;width:7px;cursor:col-resize;z-index:5;touch-action:none}
+html.desk .sgrab::after{content:"";position:absolute;top:0;bottom:0;right:0;width:2px;background:transparent;transition:background .15s}
+html.desk .sgrab:hover::after,html.desk .sgrab.on::after{background:var(--green2)}
+body.dresizing,body.dresizing *{cursor:col-resize !important;user-select:none}
+body.dresizing .tabbar,body.dresizing #dtop .dtl{transition:none !important}
+html.desk:not(.dedit) .dsplit{cursor:col-resize;touch-action:none}
+html.desk:not(.dedit) .dsplit::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;border-radius:2px;background:transparent;transition:background .15s .1s}
+html.desk:not(.dedit) .dsplit:hover::after,html.desk:not(.dedit) .dsplit.on::after,html.desk:not(.dedit) .dsplit:focus-visible::after{background:color-mix(in srgb,var(--green2) 60%,transparent)}
+html.desk .dnone{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:28px 20px;color:var(--mute);font-size:14.5px;line-height:1.45}
+html.desk .dnone p{margin:0;max-width:380px}
+html.desk .dnone .dnb{min-height:38px;padding:0 16px;font-size:14px;width:auto;flex:none}
+html.desk .dnone.dnl{padding:28px 14px}
+html.desk .dnone.dncal{padding:18px 10px 6px;flex-direction:row;justify-content:center}
+html.desk main.sales .dnone{background:var(--card);border-radius:12px;box-shadow:0 0 0 1px var(--line)}
+html.desk .dtx{position:relative;display:flex;align-items:center}
+html.desk .dtx .dtxi{flex:1;min-width:0;padding-right:40px !important}
+html.desk .dtx .dtpk{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:30px;height:30px;border:0;border-radius:8px;background:none;color:var(--mute);cursor:pointer;padding:0;margin:0;min-height:0}
+html.desk .dtx .dtpk:hover{background:var(--soft);color:var(--ink)}
+html.desk .dtx .dnat{position:absolute !important;left:0;bottom:0;width:1px !important;height:1px !important;min-height:0 !important;padding:0 !important;border:0 !important;opacity:0;pointer-events:none}
+html.desk .dtx.bad .dtxi{box-shadow:inset 0 0 0 2px #d1453b !important}
+html.desk .jrow.jpinned[draggable=true]{cursor:grab}
+html.desk .dq[draggable=true]{cursor:grab}
+html.desk .rdrag{opacity:.35}
+html.desk .cal .cn i[draggable=true]{cursor:grab}
+html.desk .cal .cd.dropok{box-shadow:inset 0 0 0 2px var(--green2) !important;background:color-mix(in srgb,var(--green2) 8%,var(--card)) !important}
+.ctx.lpm{min-width:240px;animation:lpIn .16s cubic-bezier(.2,.8,.2,1) both}
+.ctx.lpm button{padding:12px 12px;font-size:15.5px}
+@keyframes lpIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
+html:not(.desk) :is(.jl[data-job],.as[data-job],.card[data-vt],[data-tsp],[data-sx="bid"],[data-sx="person"],[data-sx="co"]){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+@media (prefers-reduced-motion:no-preference){
+  html.desk .dfade{animation:dFade .22s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes dFade{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+}
 </style>
 </head>
 <body>
