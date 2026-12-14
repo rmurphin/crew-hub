@@ -2950,9 +2950,9 @@ function ctxOther(e) {
     const b = bidBy(d.id); if (!b) return false; const st = b.stage === 'new' ? 'new' : bStat(b), dup = st === 'new' && sameProject(b);
     ctxShow(e, esc(b.name), [['open', INFO, 'Open bid'],
       st === 'new' && ['-'], st === 'new' && (dup ? ['merge', CHECK_I, 'Add to that bid'] : ['bidit', CHECK_I, 'Bid it']), st === 'new' && ['pass', X_I, 'Pass'],
-      st === 'bid' && ['-'], st === 'bid' && ['sent', MAIL_I, 'Mark sent'],
+      st === 'bid' && ['-'], st === 'bid' && ['sent', MAIL_I, 'Mark sent'], st === 'bid' && ['nb_gc', X_I, "GC isn't bidding it"], st === 'bid' && ['nb_we', X_I, "We're not bidding it"], st === 'bid' && ['nb_del', TRASH, 'Delete it'],
       st === 'won' && !b.job && ['-'], st === 'won' && !b.job && ['mkjob', PLUS, 'Make it a job'], b.job && ['openjob', INFO, 'Open the job']],
-      a => { if (a === 'open') sxRun('bid', b.id); else if (a === 'openjob') sxRun('openjob', b.job); else if (a === 'sent' || a === 'mkjob') { SAV.bid = b.id; sxRun(a === 'sent' ? 'sendall' : 'mkjob'); } else sxRun(a, b.id); });
+      a => { if (a === 'open') sxRun('bid', b.id); else if (a === 'openjob') sxRun('openjob', b.job); else if (a === 'sent' || a === 'mkjob' || a.startsWith('nb_')) { SAV.bid = b.id; sxRun(a === 'sent' ? 'sendall' : a); } else sxRun(a, b.id); });
     return true;
   }
   if (d.sx === 'person') {
@@ -3484,7 +3484,7 @@ const CHECK_I = I('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 18);
 const DOC_I = I('<path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20z"/><path d="M14 3.5V8h4M9.5 12h5M9.5 15.5h5"/>', 18);
 const X_I = I('<path d="M6 6l12 12M18 6 6 18"/>', 16);
 const LOST_WHY = ['Price too high', 'GC went with another sub', 'Our GCs didn\'t win it', 'Project on hold'];
-const PASS_WHY = ['Not our scope', 'Too far', 'Too busy', 'Too small'];
+const PASS_WHY = ['GC not bidding', 'Not our scope', 'Too far', 'Too busy', 'Too small'];
 const STAT_L = { new: 'New invite', bid: 'To price', sent: 'Sent', won: 'Won', lost: 'Lost', pass: 'Passed' };
 const SAV = {};  // Sales page state: open bid / company / person, form
 const coBy = id => (S.data.cos || []).find(c => c.id === id), pBy = id => (S.data.people || []).find(p => p.id === id), bidBy = id => (S.data.bids || []).find(b => b.id === id);
@@ -3600,8 +3600,8 @@ function bidPage(id) {
     ['Plans', b.plans ? `<a href="${esc(b.plans)}" target="_blank" rel="noopener">Open plans</a>` : ''], ['Invite', b.gotBy && b.gotBy !== S.me ? `In ${esc(b.gotBy.split(' ')[0])}'s email · ${shortD(b.got)}` : b.mail ? `<a href="${esc(b.mail)}" target="_blank" rel="noopener">Open the email</a> · ${shortD(b.got)}` : '']].filter(x => x[1]);
   // Status band: what this bid needs next.
   let band = '';
-  if (s === 'new') band = `<div class="bsb"><span><b>New invite</b><small>Came in by email ${agoTxt(b.got)}</small></span><span class="bsbb"><button class="fbt" data-sx="pass" data-id="${id}">Pass</button><button class="fbt ok" data-sx="${sameProject(b) ? 'merge' : 'bidit'}" data-id="${id}">${CHECK_I}${sameProject(b) ? 'Add to bid' : 'Bid it'}</button></span></div>`;
-  else if (s === 'bid') band = `<div class="bsb"><span><b>To price</b><small>Due ${dueTxt(b.due, b.dueTime)}</small></span><span class="bsbb"><button class="fbt ok${left.length ? ' dim' : ''}" data-sx="sendall">Mark sent</button></span></div>`;
+  if (s === 'new') band = `<div class="bsb"><span><b>New invite</b><small>Came in by email ${agoTxt(b.got)}</small></span><span class="bsbb"><button class="fbt" data-sx="nobid">Not bidding</button><button class="fbt ok" data-sx="${sameProject(b) ? 'merge' : 'bidit'}" data-id="${id}">${CHECK_I}${sameProject(b) ? 'Add to bid' : 'Bid it'}</button></span></div>`;
+  else if (s === 'bid') band = `<div class="bsb"><span><b>To price</b><small>Due ${dueTxt(b.due, b.dueTime)}</small></span><span class="bsbb"><button class="fbt" data-sx="nobid">Not bidding</button><button class="fbt ok${left.length ? ' dim' : ''}" data-sx="sendall">Mark sent</button></span></div>`;
   else if (s === 'sent') band = `<div class="bsb"><span><b>Sent ${shortD(sentOn(b))}</b><small>${dDiff(sentOn(b), today()) >= 7 ? `${dDiff(sentOn(b), today())} days, no answer` : 'Waiting on the GC'}</small></span><span class="bsbb"><button class="fbt" data-sx="lostall">We lost it</button></span></div>`;
   else if (s === 'won') band = `<div class="bsb won"><span><b>Won with ${esc(coBy(w.co)?.name || '')}</b><small>${shortD(b.decided)}</small></span></div>${b.job && jobById(b.job) ? `<button class="btn bjob" data-sx="openjob" data-id="${esc(b.job)}">${BRIEF}Open job ${esc(b.job)}</button>`
     : `<div class="card bmk"><b>Make it a job?</b><p>Adds ${esc(b.name)} to Jobs with ${esc(coBy(w.co)?.name || 'the GC')}, the address, wage and site contact filled in. It shows under Coming up until you schedule it.</p><button class="btn go" data-sx="mkjob">${BRIEF}Make it a job</button></div>`}`;
@@ -3889,6 +3889,19 @@ document.addEventListener('click', e => {
   if (x === 'addp' || x === 'addm') { b.addenda = Math.max(0, (b.addenda || 0) + (x === 'addp' ? 1 : -1)); if (x === 'addp' && b.chk) b.chk.addenda = false; return redraw(); }
   if (x === 'gcwon') { const t = b.to[+d.i]; buzz(); b.to.forEach(o => { o.st = o === t ? 'won' : 'lost'; }); b.decided = today(); toast(`Won with ${coBy(t.co)?.name}. Mark which alternates they took.`); return redraw(); }
   if (x === 'gcdel') { b.to.splice(+d.i, 1); return redraw(); }
+  // Not bidding: the GC dropped it, we're passing, or it shouldn't be here at all.
+  if (x === 'nobid') { const r = el.getBoundingClientRect();
+    ctxShow({ preventDefault() {}, clientX: r.left, clientY: r.bottom + 6 }, esc(b.name), [['nb_gc', X_I, "GC isn't bidding it"], ['nb_we', X_I, "We're not bidding it"], ['-'], ['nb_del', TRASH, 'Delete it']], a => sxRun(a));
+    return; }
+  if (x === 'nb_gc' || x === 'nb_we') { buzz(); const was = { stage: b.stage, decided: b.decided, lostWhy: b.lostWhy };
+    b.stage = 'pass'; b.decided = today(); b.lostWhy = x === 'nb_gc' ? 'GC not bidding' : '';
+    sSave('bid', b); render(); if ($('#sheet .bidp')) bidPage(b.id);
+    toast(x === 'nb_gc' ? "Marked: GC isn't bidding it." : 'Marked as not bidding. Pick a reason if you like.', { label: 'Undo', fn: () => { Object.assign(b, was); sSave('bid', b); render(); if ($('#sheet .bidp')) bidPage(b.id); } });
+    return; }
+  if (x === 'nb_del') { buzz(); const i = S.data.bids.indexOf(b); if (i < 0) return;
+    S.data.bids.splice(i, 1); sSave('bid', { id: b.id }, 'del'); if ($('#sheet .bidp')) closeSheet(); render();
+    toast('Bid deleted.', { label: 'Undo', fn: () => { S.data.bids.splice(i, 0, b); sSave('bid', b); render(); } });
+    return; }
   if (x === 'lostall') { buzz(); b.to.forEach(o => { o.st = 'lost'; }); b.decided = today(); return redraw(); }
   if (x === 'reopen') { b.stage = null; b.lostWhy = ''; b.to.forEach(o => { o.st = o.sent ? 'sent' : 'bid'; }); b.decided = ''; return redraw(); }
   if (x === 'lwhy') { b.lostWhy = b.lostWhy === d.v ? '' : d.v; return redraw(); }
