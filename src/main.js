@@ -780,7 +780,7 @@ function laborScreen() {
       <div class="ctot"><b>${money(Ct)}</b><span>${hrsL(H)}${ot ? ` · ${hrs(ot)} OT` : ''}</span></div>
       ${H ? `<div class="cbar"><i style="flex:${t.Reg.c || .001};background:${C_REG}"></i><i style="flex:${t.PW.c || .001};background:${C_PW}"></i></div>` : ''}
       <div class="lsp"><div><i style="background:${C_REG}"></i><span>Regular</span><b>${money0(t.Reg.c)}</b><small>${hrsL(t.Reg.h)}</small></div><div><i style="background:${C_PW}"></i><span>Prevailing wage</span><b>${money0(t.PW.c)}</b><small>${hrsL(t.PW.h)}</small></div></div>
-      ${rules().burden ? `<p class="lnote">Includes a ${rules().burden}% markup for payroll taxes and insurance.</p>` : ''}</div>
+      ${rules().burden ? `<p class="lnote">Includes a ${rules().burden}% markup for payroll taxes and insurance.</p>` : ''}${salesOn() ? `<button class="lnk cgo" data-cx="costs">All costs, not just labor ›</button>` : ''}</div>
     ${(() => { const todoN = notListed().length + fix.length + (near.length ? 1 : 0), ptoN = ptoGroups(ptoPending()).length;
       const todo = `    ${nlLabor()}
     ${fix.length ? `<div class="sec">Needs a look</div><div class="card lfix">${fix.map(e => `<button class="lr warn" data-tsfix="${esc(e.who)}|${e.date}"><span class="ln">${WARN}<span>${esc(first(e.who))} · ${fmtDay(e.date, { weekday: 'short', month: 'short', day: 'numeric' })}<small>${e.flag === 'auto' ? `Forgot to sign out. Closed at ${time12(e.out)}.` : 'Still signed in from an earlier day.'} ${esc(jobById(e.job)?.name || e.job)}</small></span></span><em>Fix</em></button>`).join('')}</div>` : ''}
@@ -811,7 +811,7 @@ function laborDesk({ R, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, 
       <div class="dmn"><button class="icb" data-act="lprev" aria-label="Previous ${R.unit}">${L}</button><button class="icb" data-act="lnext" aria-label="Next ${R.unit}"${thisMonth ? ' disabled' : ''}>${RIGHT}</button>
         <h1>${R.title}</h1>${thisMonth ? `<span class="mt">${R.sub}</span>` : `<button class="jt" data-act="lnow">Back to this ${R.unit}</button>`}</div>
       <div class="dact">${lperSeg()}<button class="dbtn" data-act="rpall">${CLIP}Reports</button><button class="dbtn" data-act="lrates">${DOLLAR}Pay rates</button><button class="dbtn" data-act="hadd">${PLUS}Add hours</button><button class="dbtn${S.dEdit ? '' : ' pri'}" data-act="tsopen">${PENCIL}Timesheets</button>${dEditBtns('ov')}<button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></div></div></div></header>
-  <main class="w dlab">${dGrid('ov', { okpi: `<section class="dkpi"><div class="dk big"><span>Labor cost · ${mName}${thisMonth ? ' so far' : ''}</span><b>${money(Ct)}</b>${H ? `<div class="cbar"><i style="flex:${t.Reg.c || .001};background:${C_REG}"></i><i style="flex:${t.PW.c || .001};background:${C_PW}"></i></div>` : ''}</div>
+  <main class="w dlab">${dGrid('ov', { okpi: `<section class="dkpi"><div class="dk big"><span>Labor cost · ${mName}${thisMonth ? ' so far' : ''}</span><b>${money(Ct)}</b>${salesOn() ? `<button class="lnk cgo" data-cx="costs">All costs, not just labor ›</button>` : ''}${H ? `<div class="cbar"><i style="flex:${t.Reg.c || .001};background:${C_REG}"></i><i style="flex:${t.PW.c || .001};background:${C_PW}"></i></div>` : ''}</div>
       ${kpi('Regular', money0(t.Reg.c), hrsL(t.Reg.h), C_REG)}${kpi('Prevailing wage', money0(t.PW.c), hrsL(t.PW.h), C_PW)}${kpi('Hours', hrs(H), Object.keys(ppl).length + ' people')}${kpi('Overtime', hrs(ot), ot ? 'over 40 hrs a week' : 'none yet')}</section>`,
     nl: nlLabor(true),
     fix: `${fix.length ? `<section class="dpan warn"><h2>${WARN}Needs a look <span>${fix.length}</span></h2>${fix.map(e => `<button class="drow" data-tsfix="${esc(e.who)}|${e.date}"><b>${esc(first(e.who))}</b><span>${fmtDay(e.date, { weekday: 'short', month: 'short', day: 'numeric' })} · ${e.flag === 'auto' ? `forgot to sign out, closed ${time12(e.out)}` : 'still signed in'}</span><em>Fix</em></button>`).join('')}</section>` : ''}`,
@@ -1968,18 +1968,7 @@ function rcptRow(r, who) {
 function rcptSection(j) {
   const list = recsFor(j.id), add = `<button class="addl" data-act="radd">+ Add receipt</button>`;
   if (!canEdit()) return `<div class="sech"><div class="sec">Your receipts</div>${add}</div><div class="card rcl">${list.length ? list.map(r => rcptRow(r, false)).join('') : '<div class="empty">Got a gas or supply receipt for this job? Add it here.</div>'}</div>`;
-  const lab = jobLabor(j.id), bills = (S.data.costs || []).filter(c => c.job === j.id), total = list.reduce((t, r) => t + (+r.amount || 0), 0) + bills.reduce((t, c) => t + (+c.amount || 0), 0) + lab.c, by = { Labor: lab.c };
-  list.forEach(r => { by[r.cat] = (by[r.cat] || 0) + (+r.amount || 0); }); bills.forEach(c => { by[c.cat] = (by[c.cat] || 0) + (+c.amount || 0); });
-  const cats = [...new Set(['Labor', ...CATS, ...COST_CATS])].filter(c => by[c]), shown = S.allRcpt === j.id ? list : list.slice(0, 6), ct = contractOf(j.id);
-  const billRow = bills.length ? `<button class="rc cbr" data-cx="job" data-id="${esc(j.id)}"><span class="rcd">${DOC_I}</span><span class="rcm"><b>Office bills and invoices</b><small>${bills.length} from Admin › Costs</small></span><span class="rca">${money(bills.reduce((t, c) => t + (+c.amount || 0), 0))}</span></button>` : '';
-  const ppl = Object.entries(lab.ppl).sort((a, b) => b[1].c - a[1].c);
-  const labRows = lab.h ? `<div class="jlab"><div class="jlh"><b>Labor</b><span>${hrsL(lab.h)} · ${money(lab.c)}</span></div>${ppl.map(([n, p]) => `<div class="jlp"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(first(n))}</span><small>${hrsL(p.h)}</small><b>${money0(p.c)}</b></div>`).join('')}</div>` : '';
-  return `<div class="sech"><div class="sec">Costs <span class="only">only you and editors see this</span></div>${add}</div>
-  <div class="card rcl">${list.length || lab.h || bills.length ? `<div class="ctot"><b>${money(total)}</b><span>${ct ? `${Math.round(total / ct * 100)}% of ${money0(ct)} contract` : [lab.h ? 'labor' : '', list.length ? `${list.length} receipt${list.length > 1 ? 's' : ''}` : '', bills.length ? 'bills' : ''].filter(Boolean).join(' + ')}</span></div>
-    <div class="cbar">${cats.map(c => `<i style="flex:${by[c]};background:${CAT_COLOR[c]}"></i>`).join('')}</div>
-    <div class="clg">${cats.map(c => `<span><i style="background:${CAT_COLOR[c]}"></i>${c} <b>${money(by[c])}</b></span>`).join('')}</div>
-    ${labRows}${billRow}${shown.map(r => rcptRow(r, true)).join('')}${list.length > shown.length ? `<button class="lnk more" data-act="rall">Show all ${list.length}</button>` : ''}`
-    : dNone('No costs yet. Receipts and labor for this job add up here.', ['data-act="radd"', 'Add a receipt'], 'dnr') || '<div class="empty">No receipts yet.</div>'}</div>`;
+  return jobCostView(j);
 }
 function previewRcpt(b) {  // preview only: same as the sheet script would do
   const key = canEdit() ? 'receipts' : 'myReceipts', list = S.data[key] = S.data[key] || [], i = list.findIndex(r => r.row === b.row);
@@ -3950,7 +3939,9 @@ const jobNm = j => !j || j === 'P-00' ? 'Company overhead' : j === 'SHOP' ? 'Sho
 const costJobs = () => [...(S.data.jobs || []), ...(S.data.doneJobs || [])].filter(j => j.type !== 'Overhead' && j.id !== 'P-00');
 const rcLines = () => (S.data.receipts || []).map(r => ({ src: 'rcpt', key: 'r' + r.row, row: r.row, date: r.date, job: r.job, cat: rcCat(r.cat), amount: +r.amount || 0, vendor: r.vendor || r.cat, note: r.notes || '', by: r.by || '', kind: 'Receipt', ref: '' }));
 const cLines = () => (S.data.costs || []).map(c => ({ src: 'cost', key: c.id, ...c, amount: +c.amount || 0 }));
-const allCost = () => [...rcLines(), ...cLines()];
+// Vehicle service logged under Overview › Vehicles (oil, tires, brakes) counts too, as company overhead.
+const svLines = () => (S.data.service || []).filter(v => +v.cost).map(v => ({ src: 'svc', key: 's' + v.row, row: v.row, date: v.date, job: '', cat: 'Vehicles', amount: +v.cost, vendor: v.shop || v.type, note: [v.vehicle, v.type].filter(Boolean).join(' · '), by: v.by || '', kind: 'Service', ref: '' }));
+const allCost = () => [...rcLines(), ...cLines(), ...svLines()];
 const wonFor = id => (S.data.bids || []).filter(b => b.job === id && bStat(b) === 'won');
 const contractOf = id => wonFor(id).reduce((t, b) => t + bidValue(b), 0) || +(S.data.costCt || {})[id] || 0;
 function laborIn(a, b) {
@@ -4037,14 +4028,14 @@ function costByJob() {
   const grp = (t, l) => l.length ? `<div class="sec">${t}</div><div class="card cjl">${l.map(r => `<button class="cjr" data-cx="job" data-id="${esc(r.j.id)}"><span class="cjn"><b>${esc(r.j.name)}</b><small>${money0(r.sp.t)} spent${r.ct ? ` of ${money0(r.ct)}` : ''}</small></span><span class="cjv ${r.flag}">${lft(r)}</span>${r.ct ? bar(r) : ''}</button>`).join('')}</div>` : '';
   return `${top}${grp('Going', rows.filter(r => !r.done && r.j.status !== 'Not Started'))}${grp('Coming up', rows.filter(r => r.j.status === 'Not Started'))}${grp('Done', rows.filter(r => r.done))}`;
 }
-const CFL = [['all', 'All'], ['job', 'Job costs'], ['oh', 'Overhead'], ['bill', 'Invoices and bills'], ['rcpt', 'Crew receipts']];
-function costRow(l) {
+const CFL = [['all', 'All'], ['job', 'Job costs'], ['oh', 'Overhead'], ['bill', 'Invoices and bills'], ['rcpt', 'Crew receipts'], ['svc', 'Vehicle service']];
+function costRow(l, noJob) {
   return `<button class="rc" data-cx="line" data-k="${esc(l.key)}"><span class="rcd"><small>${fmtDay(l.date, { month: 'short' })}</small>${+String(l.date).slice(8, 10) || ''}</span>
-    <span class="rcm"><b>${esc(l.vendor || l.cat)}</b><small>${esc([jobNm(l.job), l.cat, l.src === 'rcpt' ? (l.by ? first(l.by) + "'s receipt" : 'Receipt') : l.kind + (l.ref ? ' ' + l.ref : '')].filter(Boolean).join(' · '))}</small></span><span class="rca">${money(l.amount)}</span></button>`;
+    <span class="rcm"><b>${esc(l.vendor || l.cat)}</b><small>${esc([noJob ? '' : jobNm(l.job), l.cat, l.src === 'rcpt' ? (l.by ? first(l.by) + "'s receipt" : 'Receipt') : l.src === 'svc' ? l.note + ' service' : l.kind + (l.ref ? ' ' + l.ref : '')].filter(Boolean).join(' · '))}</small></span><span class="rca">${money(l.amount)}</span></button>`;
 }
 function costAll(R, T, s) {
   const f = store.get('cfl') || 'all';
-  let l = T.lines.filter(x => f === 'all' || (f === 'job' ? !ohJob(x.job) : f === 'oh' ? ohJob(x.job) : f === 'bill' ? x.src === 'cost' : x.src === 'rcpt'));
+  let l = T.lines.filter(x => f === 'all' || (f === 'job' ? !ohJob(x.job) : f === 'oh' ? ohJob(x.job) : f === 'bill' ? x.src === 'cost' : x.src === f));
   if (s) l = l.filter(x => sq(s, x.vendor, x.note, x.ref, x.cat, jobNm(x.job), x.job, x.by));
   l.sort((a, b) => b.date.localeCompare(a.date) || b.amount - a.amount);
   const sum = l.reduce((t, x) => t + x.amount, 0);
@@ -4052,31 +4043,39 @@ function costAll(R, T, s) {
   const tot = `<div class="cst"><span>${l.length} line${l.length === 1 ? '' : 's'}${s ? ` matching “${esc(S.q.trim())}”` : ''}</span><b>${money(sum)}</b></div>`;
   const note = '<p class="cnote">Crew labor isn\'t listed line by line here. It\'s in Company and on each job.</p>';
   if (desk()) return `${chips}${tot}${dTable('call', [['date', 'Date', 'nw'], ['vendor', 'Vendor'], ['job', 'Job'], ['cat', 'Category', 'nw'], ['kind', 'Type', 'nw'], ['amt', 'Amount', 'n']], l.map(x => ({ a: `data-cx="line" data-k="${esc(x.key)}"`,
-    c: { date: shortD(x.date), vendor: `<b>${esc(x.vendor || x.cat)}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}`, job: ohJob(x.job) ? '<span class="mu">Overhead</span>' : esc(jobNm(x.job)), cat: `<span class="ccd"><i style="background:${CAT_COLOR[x.cat]}"></i>${esc(x.cat)}</span>`, kind: x.src === 'rcpt' ? `Receipt${x.by ? `<small>${esc(first(x.by))}</small>` : ''}` : `${esc(x.kind)}${x.ref ? `<small>${esc(x.ref)}</small>` : ''}`, amt: money(x.amount) },
+    c: { date: shortD(x.date), vendor: `<b>${esc(x.vendor || x.cat)}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}`, job: ohJob(x.job) ? '<span class="mu">Overhead</span>' : esc(jobNm(x.job)), cat: `<span class="ccd"><i style="background:${CAT_COLOR[x.cat]}"></i>${esc(x.cat)}</span>`, kind: x.src === 'rcpt' ? `Receipt${x.by ? `<small>${esc(first(x.by))}</small>` : ''}` : x.src === 'svc' ? `Vehicle service<small>${esc(x.note)}</small>` : `${esc(x.kind)}${x.ref ? `<small>${esc(x.ref)}</small>` : ''}`, amt: money(x.amount) },
     v: { date: x.date, vendor: (x.vendor || '').toLowerCase(), job: jobNm(x.job), cat: x.cat, kind: x.kind, amt: x.amount } })), ['date', 'desc'], ['Nothing in these dates.', ['data-cx="drop"', 'Drop in files']])}${note}`;
   return `${chips}${tot}<div class="card rcl">${l.length ? l.map(costRow).join('') : '<div class="empty">Nothing in these dates.</div>'}</div>${note}`;
 }
 
-/* The cost page for one job: contract, spent, left, where it went, every line. */
-function costJobPage(id) {
-  const j = jobById(id); if (!j) return; S.cjob = id;
-  const r = jobCostRow(j), sp = r.sp, won = wonFor(id), ppl = Object.entries(sp.lab.ppl).sort((a, b) => b[1].c - a[1].c);
-  const lines = sp.lines.slice().sort((a, b) => b.date.localeCompare(a.date));
+/* One job's costs: contract, spent, left, where it went, crew labor and every bill and receipt.
+   The same view shows on the job page (Field › Costs tab) and as a page from Admin › Costs › By job, so they always match. */
+function jobCostView(j, inPage) {
+  const id = j.id, r = jobCostRow(j), sp = r.sp, won = wonFor(id), ppl = Object.entries(sp.lab.ppl).sort((a, b) => b[1].c - a[1].c);
+  const lines = sp.lines.slice().sort((a, b) => b.date.localeCompare(a.date) || b.amount - a.amount), shown = S.allRcpt === id ? lines : lines.slice(0, 8);
+  const adds = `<span class="cjad"><button class="addl" data-cx="radd" data-job="${esc(id)}">+ Receipt</button>${salesOn() ? `<button class="addl" data-cx="add" data-job="${esc(id)}">+ Bill</button>` : ''}</span>`;
+  const head = inPage ? '' : `<div class="sech"><div class="sec">Costs <span class="only">only you and editors see this</span></div>${lines.length ? '' : adds}</div>`;
+  if (!sp.t && !r.ct) return `${head}<div class="card rcl">${dNone('No costs yet. Crew labor, receipts and bills for this job add up here.', ['data-cx="radd" data-job="' + esc(id) + '"', 'Add a receipt'], 'dnr') || '<div class="empty">No costs yet.</div>'}</div>`;
   const ctTxt = won.length ? `from the won bid${won.length > 1 ? 's' : ''}` : r.ct ? 'typed in' : 'no contract yet';
   const kpi = `<div class="card cjk"><div class="cjk3"><div><small>Contract</small><b>${r.ct ? money0(r.ct) : '–'}</b><em>${ctTxt}</em></div><div><small>Spent</small><b>${money0(sp.t)}</b><em>${r.ct ? Math.round(r.pct) + '% of contract' : 'so far'}</em></div>
     <div><small>${r.done ? 'Profit' : 'Left'}</small><b class="${r.left < 0 ? 'cov' : ''}">${r.ct ? (r.left < 0 ? '−' : '') + money0(Math.abs(r.left)) : '–'}</b><em>${r.ct ? (r.left < 0 ? 'over the contract' : r.done ? Math.round(r.left / r.ct * 100) + '% margin' : 'before it eats into profit') : ''}</em></div></div>
     ${r.ct ? `<span class="cjb big ${r.flag}"><i style="width:${Math.min(100, r.pct)}%"></i></span>` : ''}
-    <div class="cjba">${won.length ? won.map(b => `<button class="lnk" data-sx="bid" data-id="${b.id}">${BID_I}Open the won bid${won.length > 1 ? ' to ' + esc(coBy(wonTo(b)?.co)?.name || '') : ''} · ${money0(bidValue(b))}</button>`).join('') : `<button class="lnk" data-cx="ct">${PENCIL}${r.ct ? 'Change contract' : 'Type the contract amount'}</button>`}</div></div>`;
+    <div class="cjba">${won.length ? won.map(b => `<button class="lnk" data-sx="bid" data-id="${b.id}">${BID_I}Open the won bid${won.length > 1 ? ' to ' + esc(coBy(wonTo(b)?.co)?.name || '') : ''} · ${money0(bidValue(b))}</button>`).join('') : `<button class="lnk" data-cx="ct" data-id="${esc(id)}">${PENCIL}${r.ct ? 'Change contract' : 'Type the contract amount'}</button>`}</div></div>`;
   const where = sp.t ? `<div class="card cpan">${catBar(sp.by)}<div class="ccl">${catRows(sp.by, sp.t)}</div></div>` : '';
   const labor = sp.lab.h ? `<div class="sec">Crew labor · ${hrsL(sp.lab.h)}</div><div class="card jlab">${ppl.map(([n, p]) => `<div class="jlp"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(first(n))}</span><small>${hrsL(p.h)}</small><b>${money0(p.c)}</b></div>`).join('')}</div>` : '';
-  const list = `<div class="sech"><div class="sec">Bills and receipts · ${lines.length}</div><button class="addl" data-cx="add" data-job="${esc(id)}">+ Add a cost</button></div><div class="card rcl">${lines.length ? lines.map(costRow).join('') : '<div class="empty">No bills or receipts on this job yet.</div>'}</div>`;
-  const body = desk() ? `<div class="dcols"><div class="dmain">${kpi}${list}</div><aside class="dside"><div class="sec">Where it went</div>${where || '<div class="card"><div class="empty">Nothing yet.</div></div>'}${labor}</aside></div>` : `${kpi}${where ? `<div class="sec">Where it went</div>${where}` : ''}${labor}${list}`;
+  const list = `<div class="sech"><div class="sec">Bills and receipts · ${lines.length}</div>${adds}</div><div class="card rcl">${lines.length ? shown.map(l => costRow(l, true)).join('') + (lines.length > shown.length ? `<button class="lnk more" data-cx="rall" data-job="${esc(id)}">Show all ${lines.length}</button>` : '') : '<div class="empty">No bills or receipts on this job yet.</div>'}</div>`;
+  if (desk() && inPage) return `<div class="dcols"><div class="dmain">${kpi}${list}</div><aside class="dside"><div class="sec">Where it went</div>${where || '<div class="card"><div class="empty">Nothing yet.</div></div>'}${labor}</aside></div>`;
+  return `${head}${kpi}${where ? `<div class="sec">Where it went</div>${where}` : ''}${labor}${list}`;
+}
+function costJobPage(id) {
+  const j = jobById(id); if (!j) return; S.cjob = id;
   showSheet(`<div class="ov" data-act="sclose"><div class="sheet pg ed cjp" role="dialog" aria-modal="true" aria-labelledby="cjH">
     <div class="sh"><h2 id="cjH">${esc(j.name)}</h2><button class="done" data-act="sclose">Done</button></div>
-    <p class="sub">${esc([j.id, j.gc, j.status === 'Complete' ? 'Done' : j.status].filter(Boolean).join(' · '))}</p>${body}
+    <p class="sub">${esc([j.id, j.gc, j.status === 'Complete' ? 'Done' : j.status].filter(Boolean).join(' · '))}</p>${jobCostView(j, true)}
     <div class="btns one"><button class="btn" data-cx="openjob" data-id="${esc(id)}">${BRIEF}Open the job</button></div></div></div>`);
 }
-
+// After a change, redraw wherever the job's costs are showing: the Admin page, or the job page underneath.
+const costRedraw = () => { if (S.cjob && $('#sheet .cjp, #pgkeep .cjp')) costJobPage(S.cjob); else render(); };
 // The contract on a job that has no won bid in the hub (older jobs, T&M, work that came in without a bid).
 function ctForm(j) {
   const cur = (S.data.costCt || {})[j] || '';
@@ -4240,7 +4239,7 @@ function dupMark() {
     const a = +l.amount || 0, vk = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5), sameV = o => !vk(l.vendor) || !vk(o.vendor) || vk(o.vendor) === vk(l.vendor);
     const near = o => a && Math.abs((+o.amount || 0) - a) < .01 && l.date && o.date && Math.abs(dDiff(o.date, l.date)) <= 3 && sameV(o);
     const d = have.find(o => near(o) || (l.ref && o.ref && o.ref === l.ref && (o.vendor || '') === (l.vendor || ''))) || seen.find(near);
-    const was = !!l.dup; l.dup = d ? `${d.vendor || d.cat} ${money(d.amount)} on ${shortD(d.date)}${d.src === 'rcpt' ? ` (${first(d.by)}'s receipt)` : d.file && !d.src ? ' (in this batch)' : ''}` : '';
+    const was = !!l.dup; l.dup = d ? `${d.vendor || d.cat} ${money(d.amount)} on ${shortD(d.date)}${d.src === 'rcpt' ? ` (${first(d.by)}'s receipt)` : d.src === 'svc' ? ' (vehicle service log)' : d.file && !d.src ? ' (in this batch)' : ''}` : '';
     if (l.dup && !was && !l.touched) l.on = false; seen.push(l);
   }
 }
@@ -4274,16 +4273,19 @@ document.addEventListener('click', e => {
   if (d.cfl) { buzz(); store.set('cfl', d.cfl); return render(); }
   const x = d.cx;
   if (x === 'close') { S.cjob = null; return closeSheet(); }
+  if (x === 'costs') { buzz(); PTAB.cst = 'co'; store.set('tab_sales', 'cost'); if (side() !== 'sales') setSide('sales'); S.tab = 'cost'; S.q = ''; scrollTo(0, 0); return render('tab'); }
+  if (x === 'radd') return rcptForm({ job: d.job || '' });
+  if (x === 'rall') { S.allRcpt = d.job; return S.job === d.job && !$('#sheet .cjp') ? render() : costJobPage(d.job); }
   if (x === 'drop') { PTAB.cst = 'drop'; if (S.tab !== 'cost') { S.tab = 'cost'; } closeSheet(); return render(); }
   if (x === 'add') return costForm({ job: d.job || '' });
   if (x === 'job') { buzz(); return costJobPage(d.id); }
   if (x === 'vend') { S.q = d.v; PTAB.cst = 'all'; return render(); }
   if (x === 'openjob') { S.cjob = null; return openFromSales(d.id); }
-  if (x === 'ct') return ctForm(S.cjob);
-  if (x === 'ctsave') { const j = S.cjob, v = amt($('#ctv')?.value); (S.data.costCt ||= {})[j] = v; sSave('costct', { id: j, amount: v }); buzz(); closeSheet(); toast(v ? `Contract set to ${money0(v)}.` : 'Contract cleared.'); return costJobPage(j); }
-  if (x === 'line') { const l = allCost().find(o => o.key === d.k); if (!l) return; if (l.src === 'rcpt') return rcptForm((S.data.receipts || []).find(r => r.row === l.row)); return costForm(l); }
+  if (x === 'ct') { S.ctJob = d.id || S.cjob; return ctForm(S.ctJob); }
+  if (x === 'ctsave') { const j = S.ctJob, v = amt($('#ctv')?.value); (S.data.costCt ||= {})[j] = v; sSave('costct', { id: j, amount: v }); buzz(); closeSheet(); toast(v ? `Contract set to ${money0(v)}.` : 'Contract cleared.'); return costRedraw(); }
+  if (x === 'line') { const l = allCost().find(o => o.key === d.k); if (!l) return; if (l.src === 'rcpt') return rcptForm((S.data.receipts || []).find(r => r.row === l.row)); if (l.src === 'svc') return svcForm((S.data.service || []).find(v => v.row === l.row) || {}); return costForm(l); }
   if (x === 'fsave') return cfSave();
-  if (x === 'fdel') { if (!CF.del) { CF.del = true; return drawCF(); } const list = S.data.costs, i = list.findIndex(o => o.id === CF.id), gone = list[i]; list.splice(i, 1); sSave('cost', { id: gone.id }, 'del'); CF = null; closeSheet(); render(); if (S.cjob && $('#pgkeep .cjp')) costJobPage(S.cjob);
+  if (x === 'fdel') { if (!CF.del) { CF.del = true; return drawCF(); } const list = S.data.costs, i = list.findIndex(o => o.id === CF.id), gone = list[i]; list.splice(i, 1); sSave('cost', { id: gone.id }, 'del'); const back = S.cjob && $('#pgkeep .cjp'); CF = null; closeSheet(); render(); if (back) costJobPage(S.cjob);
     return toast('Cost deleted.', { label: 'Undo', fn: () => { list.push(gone); sSave('cost', gone); render(); } }); }
   if (x === 'dsave') return dropSave();
   if (x === 'dclear') { CDROP.lines = []; CDROP.files = []; return drawDrop(); }
@@ -4316,7 +4318,6 @@ function demoCosts(d) {
     add(k(12), 'Clark Public Utilities', 140 + Math.round(rnd() * 90), '', 'Rent & utilities', 'Bill');
     add(k(15), 'Ford Credit', 812.4, '', 'Vehicles', 'Bill', '', 'F-250 payment');
     add(k(20), 'Bookkeeping & payroll service', 325, '', 'Office & phone', 'Bill');
-    if (i % 3 === 1) add(k(22), 'Les Schwab', 180 + Math.round(rnd() * 420), '', 'Vehicles', 'Receipt', '', 'Tires and alignment');
   }
   const sw = (n, job, amt, note) => add(D(n), 'Sherwin-Williams', amt, job, 'Materials', 'Invoice', 'SW' + (4400 + out.length), note);
   sw(-58, 'D-098', 3480.22, 'Duration exterior, 40 gal'); sw(-44, 'D-098', 1215.6); sw(-38, 'D-101', 2860.4, 'ProMar 200, 55 gal'); sw(-24, 'D-101', 1974.15); sw(-9, 'D-101', 842.3);
