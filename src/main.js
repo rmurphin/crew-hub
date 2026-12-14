@@ -236,7 +236,7 @@ async function load(manual) {
     if (DEMO) { d.me = d.demoUser; d.canEdit = !/[?&]crew\b/.test(location.search); if (!d.canEdit) { d.myHours = (d.hours || []).filter(h => h.who === d.me).map(({ rate, ...h }) => h); d.myPto = (d.pto || []).filter(p => p.who === d.me); delete d.hours; delete d.pay; delete d.pto; } }
     else if (__PREVIEW__) { d.me = (d.mockKeys || {})[S.key] || null; d.canEdit = (d.mockEditors || []).includes(d.me); if (!d.canEdit) { d.myReceipts = (d.receipts || []).filter(r => r.by === d.me); delete d.receipts; } } // preview only: sample data carries test codes
     if (!d.canEdit && d.jobs) d.jobs = d.jobs.filter(j => !isOH(j));
-    if (d.sales) { Object.assign(d, (SQ.length || S.sBusy) && S.data?.bids ? { bids: S.data.bids, cos: S.data.cos, people: S.data.people, propCfg: S.data.propCfg } : d.sales); delete d.sales; }  // Sales side (office only)
+    if (d.sales) { Object.assign(d, (SQ.length || S.sBusy) && S.data?.bids ? { bids: S.data.bids, cos: S.data.cos, people: S.data.people, propCfg: S.data.propCfg, costs: S.data.costs, costCt: S.data.costCt } : d.sales); delete d.sales; }  // Sales side (office only)
     if (d.bids) d.bids = d.bids.filter(b => b && b.id).map(bidFill);  // bids typed in the sheet or imported may leave fields out
     S.offline = false;
     if (!d.me) { S.bad = true; S.me = S.data = null; store.set('me', null); store.set('data', null); }
@@ -3932,6 +3932,9 @@ function openFromSales(id) { SAV.from = null; closeSheet(true); store.set('tab_s
 const COST_CATS = ['Labor', 'Materials', 'Subs', 'Equipment', 'Fuel', 'Vehicles', 'Meals & travel', 'Insurance', 'Office & phone', 'Rent & utilities', 'Other'];
 Object.assign(CAT_COLOR, { Subs: '#b4532a', Vehicles: '#6366f1', 'Meals & travel': '#eba312', Insurance: '#d63d82', 'Office & phone': '#5aa02c', 'Rent & utilities': '#8b5cf6' });
 const COST_KINDS = ['Invoice', 'Bill', 'Receipt'];
+// Saving bills needs the sheet script from 2026-12-14 (it sends costs). Until it's pasted, Costs still adds up labor, receipts and vehicle service.
+const costsReady = () => DEMO || __PREVIEW__ || Array.isArray(S.data?.costs);
+const costsWait = () => { toast('Saving bills needs the new sheet script. Paste it, then try again.'); return true; };
 const rcCat = c => ({ Food: 'Meals & travel', Lodging: 'Meals & travel' })[c] || (COST_CATS.includes(c) ? c : 'Other');
 // Company overhead: no job, the hidden Overhead job, shop and drive time.
 const ohJob = j => !j || j === 'P-00' || j === 'SHOP' || j === 'DRIVE' || jobById(j)?.type === 'Overhead';
@@ -4108,6 +4111,7 @@ function drawCF() {
     <div class="btns ${CF.id ? '' : 'one'}"><button class="btn go" data-cx="fsave">Save</button>${CF.id ? `<button class="btn del" data-cx="fdel">${CF.del ? 'Tap again to delete' : 'Delete'}</button>` : ''}</div></div></div>`);
 }
 function cfSave() {
+  if (!costsReady()) return costsWait();
   const v = CF.v, a = amt(v.amount);
   if (!a) { CF.err = 'Type the amount, like 412.80.'; return drawCF(); }
   if (!v.date) { CF.err = 'Pick the date on the bill.'; return drawCF(); }
@@ -4262,6 +4266,7 @@ function costDrop() {
 }
 function drawDrop() { const p = document.querySelector('[data-ptp="cst|drop"]'); if (!p || S.tab !== 'cost') return; const y = scrollY; p.innerHTML = costDrop(); document.querySelectorAll('[data-ptab="cst|drop"] .ptn').forEach(x => { x.textContent = CDROP.lines.length || ''; }); scrollTo(0, y); }
 function dropSave() {
+  if (!costsReady()) return costsWait();
   const on = CDROP.lines.filter(l => l.on && +l.amount && l.date), list = S.data.costs ||= [];
   on.forEach((l, i) => { const o = { id: 'c' + Date.now().toString(36) + i, date: l.date, vendor: (l.vendor || '').trim(), amount: +(+l.amount).toFixed(2), job: l.job, cat: l.cat, kind: l.kind, ref: l.ref || '', note: l.note || '', file: l.file, by: S.me, added: today() }; list.push(o); sSave('cost', o); });
   const n = on.length, tot = on.reduce((t, l) => t + +l.amount, 0); CDROP.lines = []; CDROP.files = []; buzz();
@@ -4282,10 +4287,10 @@ document.addEventListener('click', e => {
   if (x === 'vend') { S.q = d.v; PTAB.cst = 'all'; return render(); }
   if (x === 'openjob') { S.cjob = null; return openFromSales(d.id); }
   if (x === 'ct') { S.ctJob = d.id || S.cjob; return ctForm(S.ctJob); }
-  if (x === 'ctsave') { const j = S.ctJob, v = amt($('#ctv')?.value); (S.data.costCt ||= {})[j] = v; sSave('costct', { id: j, amount: v }); buzz(); closeSheet(); toast(v ? `Contract set to ${money0(v)}.` : 'Contract cleared.'); return costRedraw(); }
+  if (x === 'ctsave') { if (!costsReady()) return costsWait(); const j = S.ctJob, v = amt($('#ctv')?.value); (S.data.costCt ||= {})[j] = v; sSave('costct', { id: j, amount: v }); buzz(); closeSheet(); toast(v ? `Contract set to ${money0(v)}.` : 'Contract cleared.'); return costRedraw(); }
   if (x === 'line') { const l = allCost().find(o => o.key === d.k); if (!l) return; if (l.src === 'rcpt') return rcptForm((S.data.receipts || []).find(r => r.row === l.row)); if (l.src === 'svc') return svcForm((S.data.service || []).find(v => v.row === l.row) || {}); return costForm(l); }
   if (x === 'fsave') return cfSave();
-  if (x === 'fdel') { if (!CF.del) { CF.del = true; return drawCF(); } const list = S.data.costs, i = list.findIndex(o => o.id === CF.id), gone = list[i]; list.splice(i, 1); sSave('cost', { id: gone.id }, 'del'); const back = S.cjob && $('#pgkeep .cjp'); CF = null; closeSheet(); render(); if (back) costJobPage(S.cjob);
+  if (x === 'fdel') { if (!costsReady()) return costsWait(); if (!CF.del) { CF.del = true; return drawCF(); } const list = S.data.costs, i = list.findIndex(o => o.id === CF.id), gone = list[i]; list.splice(i, 1); sSave('cost', { id: gone.id }, 'del'); const back = S.cjob && $('#pgkeep .cjp'); CF = null; closeSheet(); render(); if (back) costJobPage(S.cjob);
     return toast('Cost deleted.', { label: 'Undo', fn: () => { list.push(gone); sSave('cost', gone); render(); } }); }
   if (x === 'dsave') return dropSave();
   if (x === 'dclear') { CDROP.lines = []; CDROP.files = []; return drawDrop(); }
