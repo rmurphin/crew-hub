@@ -712,7 +712,7 @@ function hours_(ss) {
   return hours;
 }
 var HOURS_HEAD = ['Date', 'Job', 'Person', 'In', 'Out', 'Lunch (min)', 'Hours', 'Type', 'Rate', 'Cost', 'Note', 'Flag', 'Changed by', 'Changed at', 'Sub-job', 'Work type', 'State'];
-var LABOR_RULES = { ot: true, lunch: 30, lunchOver: 5, close: '19:00', burden: 0, shopSubs: ['Shop work', 'Office work', 'Social media'], ptoCarry: 40 };
+var LABOR_RULES = { ot: true, lunch: 30, lunchOver: 5, close: '19:00', burden: 0, shopSubs: ['Shop work', 'Office work', 'Social media'], ptoCarry: 40, salary: ['Paul Murphin'] };
 function laborRules_() {
   var saved = PropertiesService.getScriptProperties().getProperty('laborRules'), r = {};
   for (var k in LABOR_RULES) r[k] = LABOR_RULES[k];
@@ -935,6 +935,7 @@ function saveRates_(b, data, me) {
       r.ot = !!x.ot; r.lunch = Math.max(0, Math.min(120, Number(x.lunch) || 0)); r.lunchOver = Number(x.lunchOver) || 5;
       r.close = /^\d{2}:\d{2}$/.test(x.close || '') ? x.close : r.close; r.burden = Math.max(0, Math.min(200, Number(x.burden) || 0));
       if (x.ptoCarry !== undefined) r.ptoCarry = Math.max(0, Math.min(999, Number(x.ptoCarry) || 0));
+      if (Array.isArray(x.salary)) r.salary = x.salary.map(function (v) { return String(v).trim().slice(0, 60); }).filter(String).slice(0, 40);
       if (Array.isArray(x.shopSubs)) r.shopSubs = x.shopSubs.map(function (v) { return String(v).trim().slice(0, 40); }).filter(String).slice(0, 12);
       PropertiesService.getScriptProperties().setProperty('laborRules', JSON.stringify(r));
     }

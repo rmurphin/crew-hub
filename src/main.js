@@ -528,8 +528,10 @@ function pushSection() {
   return head + `<p class="empty" style="margin:0 0 4px;font-size:14px">${on ? "On. If you're still signed in at 5 PM, this phone gets a nudge." : blocked ? (isIOS ? 'Notifications are off for MPNW Crew. Turn them on in iPhone Settings, Notifications, MPNW Crew, then come back here.' : 'Notifications are blocked for the hub in this browser. Allow them, then come back here.') : "Get a nudge at 5 PM if you're still signed in. Nothing comes if you've already signed out."}</p>
     <button class="btn${on ? '' : ' go'}" data-act="${on ? 'pushoff' : 'pushon'}"${S.pushBusy ? ' disabled' : ''}>${S.pushBusy ? 'One moment…' : on ? 'Turn off' : 'Turn on the reminder'}</button>`;
 }
-const RULES0 = { ot: true, lunch: 30, lunchOver: 5, close: '19:00', burden: 0, shopSubs: ['Shop work', 'Office work', 'Social media'], ptoCarry: 40 };
+const RULES0 = { ot: true, lunch: 30, lunchOver: 5, close: '19:00', burden: 0, shopSubs: ['Shop work', 'Office work', 'Social media'], ptoCarry: 40, salary: ['Paul Murphin'] };
 const rules = () => ({ ...RULES0, ...(S.data?.laborRules || {}) });
+// Salaried people still sign in (hours kept for records) but are left off the payroll report.
+const onSalary = n => (rules().salary || []).includes(n);
 const hoursAll = () => canEdit() ? (S.data?.hours || []) : (S.data?.myHours || []);
 const mins = t => { const [h, m] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 const nowHM = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
@@ -911,7 +913,7 @@ function previewHours(b) {
 function ratesForm() {
   const r = rules(), pay = S.data.pay || {};
   S.rf = S.rf || { pay: Object.fromEntries((S.data.crew || []).map(c => [c.name, pay[c.name] ? (+pay[c.name]).toFixed(2) : ''])),
-    ...Object.fromEntries(Object.entries(r).map(([k, x]) => [k, Array.isArray(x) ? x.join(', ') : String(x)])), err: '', busy: false };
+    ...Object.fromEntries(Object.entries(r).map(([k, x]) => [k, Array.isArray(x) ? x.join(', ') : String(x)])), salary: [...(r.salary || [])], err: '', busy: false };
   const f = S.rf, opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
   const money_in = (k, key, v) => `<span class="amt sm"><i>$</i><input data-rf="${k}|${esc(key)}" inputmode="decimal" value="${esc(v)}" placeholder="—" autocomplete="off"><i class="u">/hr</i></span>`;
   showSheet(`<div class="ov" data-act="rclose"><div class="sheet ${desk() ? 'pg ed rtp' : 'ed lpop'}" role="dialog" aria-modal="true" aria-labelledby="rH">
@@ -927,6 +929,7 @@ function ratesForm() {
       <div class="rr"><span>Overtime<small>${f.ot === 'true' ? 'Over 40 hrs in a week (Mon–Sun) is paid at 1.5×' : 'Off: nobody can go past 40 hrs a week. Crews get a heads-up near 40 and are signed out at 40.'}</small></span><div class="seg2 mini" role="group" aria-label="Overtime"><button data-rfot="1" aria-pressed="${f.ot === 'true'}">On</button><button data-rfot="0" aria-pressed="${f.ot !== 'true'}">Off</button></div></div>
       <label class="rr"><span>Unpaid lunch<small>Taken out at sign-out on shifts over ${esc(f.lunchOver)} hrs</small></span><select data-rf="lunch|">${[0, 15, 30, 45, 60].map(m => opt(String(m), m ? m + ' min' : 'None', String(m) === f.lunch)).join('')}</select></label>
       <label class="rr"><span>Auto sign-out<small>Closes forgotten clocks and flags them for you</small></span><input type="time" data-rf="close|" value="${esc(f.close)}"></label>
+      <div class="rr rsal"><span>On salary<small>Hours are still tracked for records, but they're left off the payroll report</small></span><div class="pick">${(S.data.crew || []).map(c => `<button data-rfsal="${esc(c.name)}" aria-pressed="${f.salary.includes(c.name)}">${esc(first(c.name))}</button>`).join('')}</div></div>
       <label class="rr"><span>Shop sign-in options<small>Separate with commas. Crew pick one when they sign in to Shop.</small></span><input class="rsub" data-rf="shopSubs|" value="${esc(f.shopSubs)}" autocomplete="off"></label>
       <label class="rr"><span>PTO carry-over<small>Unused PTO that carries into the new year. Washington requires at least 40</small></span><span class="amt sm"><input data-rf="ptoCarry|" inputmode="decimal" value="${esc(f.ptoCarry)}" autocomplete="off"><i class="u">hrs</i></span></label>
       <label class="rr"><span>Cost markup<small>Payroll taxes, workers comp. 0 = wages only</small></span><span class="amt sm"><input data-rf="burden|" inputmode="decimal" value="${esc(f.burden)}" autocomplete="off"><i class="u">%</i></span></label>
@@ -940,7 +943,7 @@ async function ratesSave() {
   const f = S.rf, num = x => String(x || '').replace(/[$,%\s]/g, '');
   for (const [k, x] of [...Object.entries(f.pay), ['burden', f.burden]]) if (num(x) !== '' && !(+num(x) >= 0)) { f.err = 'Rates should be numbers, like 29.50.'; return ratesForm(); }
   const item = { pay: Object.fromEntries(Object.entries(f.pay).map(([k, x]) => [k, +num(x) || 0])),
-    rules: { ot: f.ot === 'true', lunch: +f.lunch || 0, lunchOver: +f.lunchOver || 5, close: f.close || '19:00', burden: +num(f.burden) || 0, shopSubs: String(f.shopSubs || '').split(/\s*,\s*/).filter(Boolean), ptoCarry: Math.max(0, +num(f.ptoCarry) || 0) } };
+    rules: { ot: f.ot === 'true', lunch: +f.lunch || 0, lunchOver: +f.lunchOver || 5, close: f.close || '19:00', burden: +num(f.burden) || 0, shopSubs: String(f.shopSubs || '').split(/\s*,\s*/).filter(Boolean), ptoCarry: Math.max(0, +num(f.ptoCarry) || 0), salary: f.salary.slice() } };
   f.busy = true; ratesForm();
   try {
     const body = { u: S.key, action: 'rates', item };
@@ -966,9 +969,9 @@ function payReport(w) {
     P.work += spanM(e) / 60; P.brk += (+e.lunch || 0) / 60; P.reg += s.reg; P.ot += s.ot; if (e.type === 'PW') P.pw += s.reg + s.ot;
     P.gross += (s.reg + s.ot * 1.5) * (+e.rate || 0); P.rows.push(e);
   }
-  const names = Object.keys(ppl).sort();
+  const sal = Object.keys(ppl).filter(onSalary).sort(), names = Object.keys(ppl).filter(n => !onSalary(n)).sort();
   const range = `${fmtDay(w, { month: 'short', day: 'numeric' })} – ${fmtDay(end, { month: 'short', day: 'numeric', year: 'numeric' })}`;
-  const open = all.filter(e => e.date >= w && e.date <= end && needsLook(e)).length, miss = list.filter(noWT).length;
+  const open = all.filter(e => e.date >= w && e.date <= end && needsLook(e) && !onSalary(e.who)).length, miss = list.filter(e => noWT(e) && !onSalary(e.who)).length;
   S.payTitle = `MPNW Payroll ${fmtDay(w, { month: 'short', day: 'numeric' })} - ${fmtDay(end, { month: 'short', day: 'numeric', year: 'numeric' }).replace(',', '')}`;
   const person = n => { const p = ppl[n], paid = p.reg + p.ot;
     const stat = [[hm(p.work), 'Work hours'], [hm(p.pto), 'PTO (paid)'], [hm(paid + p.pto), 'Total paid hours'], [hm(p.reg), 'Regular'], [hm(p.ot), 'Overtime'], [hm(p.brk), 'Unpaid breaks'], [hm(p.pw), 'Prevailing wage']];
@@ -989,6 +992,7 @@ function payReport(w) {
     <div class="sh"><h2 id="pH">${S.fromTs ? `<button class="shb" data-act="tsback" aria-label="Back to timesheets">${L}</button>` : ''}Payroll report</h2><button class="done" data-act="${S.fromTs ? 'tsclose' : 'close'}">Done</button></div>
     ${(() => { const left = names.filter(x => !reviewed(w, x)); return left.length ? `<p class="hint warnh">${WARN}<span>Not reviewed yet: ${left.map(x => esc(first(x))).join(', ')}. <button class="sgnw" data-act="${S.fromTs ? 'tsback' : 'tsopen'}">Review in timesheets</button></span></p>` : `<p class="hint okh">${CHECK}<span>Everyone is reviewed. Save the PDF and send it.</span></p>`; })()}
     ${open ? `<p class="hint warnh">${WARN}<span>${open} entr${open > 1 ? 'ies need' : 'y needs'} a look this week before you send it. Fix ${open > 1 ? 'them' : 'it'} in timesheets.</span></p>` : ''}
+    ${sal.length ? `<p class="hint salh">${sal.map(n => esc(first(n))).join(' and ')} ${sal.length > 1 ? 'are' : 'is'} on salary, so their hours are left off this report. Change it in Pay rates and rules.</p>` : ''}
     ${miss ? `<p class="hint warnh">${WARN}<span>${miss} line${miss > 1 ? "s don't" : " doesn't"} say Interior or Exterior. Pick ${miss > 1 ? 'them' : 'it'} in timesheets so the accountant has it.</span></p>` : ''}
     <div class="payrep">
       <section class="prp"><div class="prh"><div><b>MP Northwest</b><span>Payroll summary</span></div><div class="prr"><b>${range}</b><span>${names.length} employee${names.length === 1 ? '' : 's'}</span></div></div>
@@ -3275,6 +3279,7 @@ document.addEventListener('click', e => {
   if (d.hwt && S.hf) { S.hf.v.wt = d.hwt; S.hf.err = ''; return drawHours(); }
   if (d.htype && S.hf) { S.hf.v.type = d.htype; const j = jobById(S.hf.v.job); S.hf.v.rate = String(d.htype === 'PW' ? (j?.pw?.rate ?? S.hf.v.rate) : ((S.data.pay || {})[S.hf.v.who] ?? S.hf.v.rate)); return drawHours(); }
   if (d.rfot && S.rf) { S.rf.ot = d.rfot === '1' ? 'true' : 'false'; return ratesForm(); }
+  if (d.rfsal && S.rf) { const a = S.rf.salary, i = a.indexOf(d.rfsal); i < 0 ? a.push(d.rfsal) : a.splice(i, 1); return ratesForm(); }
   if (d.hadd) { S.hdate = d.hadd; const r = hoursForm(null); S.hdate = null; return r; }
   if (d.act === 'tsclose') { S.lsheet = null; S.ts = null; return closeSheet(); }
   if (d.act === 'tsrev') return setReview(S.ts.w, S.ts.who, !reviewed(S.ts.w, S.ts.who));

@@ -880,6 +880,7 @@ html.desk .sheet.payw{max-width:1000px !important;width:min(1000px,calc(100vw - 
 .rr>span:not(.amt){flex:1;min-width:0;font-weight:750;font-size:15px;color:var(--ink)}.rr>span small{display:block;font-weight:550;font-size:12.5px;color:var(--mute);margin-top:1px}
 .rr select,.rr input[type=time]{flex:none;width:132px;min-height:42px;font:inherit;font-size:15px;font-weight:600;color:var(--ink);background:var(--soft);border:0;box-shadow:inset 0 0 0 1px var(--line);border-radius:calc(12px*var(--sq));corner-shape:superellipse(1.5);padding:0 10px}
 .seg2.mini{flex:none;width:132px}.seg2.mini button{min-height:36px;font-size:14px}
+.rr.rsal{flex-wrap:wrap;padding:12px 0}.rr.rsal>span{flex:1 1 100%}.rr.rsal .pick{flex:1 1 100%;gap:6px}.rr.rsal .pick button{min-height:38px;padding:0 14px;font-size:14px}
 .payw .payrep{flex:none;background:#fff;color:#1b1f1c;border-radius:calc(14px*var(--sq));corner-shape:superellipse(1.5);padding:14px 10px;box-shadow:inset 0 0 0 1px var(--line);font-size:12.5px;overflow:visible}
 .prh{display:flex;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:2px solid #1b1f1c}
 .prh b{display:block;font-size:15px;font-weight:850}.prh span{display:block;color:#59615b;font-size:12px;margin-top:2px}.prr{text-align:right}
@@ -1037,7 +1038,7 @@ html.desk.slim .nbd{position:absolute;top:6px;left:auto;right:6px;margin:0}
 .hint.okh{display:flex;gap:10px;align-items:flex-start;background:var(--tint);border-color:var(--tintline);color:var(--tintink)}.okh svg{flex:none;margin-top:1px}
 .warnh .sgnw{display:inline;margin-left:4px;border:0;background:none;color:inherit;font:inherit;font-weight:800;text-decoration:underline;cursor:pointer;padding:0}
 .shb{display:inline-grid;place-items:center;width:36px;height:36px;margin:-4px 6px -4px -6px;border:0;border-radius:calc(10px*var(--sq));corner-shape:superellipse(1.5);background:var(--soft);color:var(--ink);cursor:pointer;vertical-align:middle}
-@media print{.pqb,.shb,.okh,.warnh{display:none !important}}
+@media print{.pqb,.shb,.okh,.warnh,.salh{display:none !important}}
 /* Timesheets live in the app, so they follow its theme (the printed report stays white paper). */
 .payw .payrep.tsr{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);border-radius:calc(18px*var(--sq));corner-shape:superellipse(1.5)}
 .tsr .prh{border-bottom-color:var(--ink)}.tsr .prh span,.tsr .prt th,.tsr .prt td small,.tsr .prst span,.tsr .prk,.tmh span{color:var(--mute)}
