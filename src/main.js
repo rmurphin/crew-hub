@@ -232,11 +232,11 @@ async function load(manual) {
     if (!r.ok) throw new Error('http');
     let d = await r.json();
     if (!DEMO && CQ().length) { S.offline = false; setTimeout(() => load(), 50); return render(); }  // tapped again while this was loading: send that first, then refresh
-    if (DEMO) { d = demoDates(d); demoLabor(d); demoVehicles(d); demoSales(d); }
+    if (DEMO) { d = demoDates(d); demoLabor(d); demoVehicles(d); demoSales(d); demoCosts(d); }
     if (DEMO) { d.me = d.demoUser; d.canEdit = !/[?&]crew\b/.test(location.search); if (!d.canEdit) { d.myHours = (d.hours || []).filter(h => h.who === d.me).map(({ rate, ...h }) => h); d.myPto = (d.pto || []).filter(p => p.who === d.me); delete d.hours; delete d.pay; delete d.pto; } }
     else if (__PREVIEW__) { d.me = (d.mockKeys || {})[S.key] || null; d.canEdit = (d.mockEditors || []).includes(d.me); if (!d.canEdit) { d.myReceipts = (d.receipts || []).filter(r => r.by === d.me); delete d.receipts; } } // preview only: sample data carries test codes
     if (!d.canEdit && d.jobs) d.jobs = d.jobs.filter(j => !isOH(j));
-    if (d.sales) { Object.assign(d, (SQ.length || S.sBusy) && S.data?.bids ? { bids: S.data.bids, cos: S.data.cos, people: S.data.people, propCfg: S.data.propCfg } : d.sales); delete d.sales; }  // Sales side (office only)
+    if (d.sales) { Object.assign(d, (SQ.length || S.sBusy) && S.data?.bids ? { bids: S.data.bids, cos: S.data.cos, people: S.data.people, propCfg: S.data.propCfg, costs: S.data.costs, costCt: S.data.costCt } : d.sales); delete d.sales; }  // Sales side (office only)
     if (d.bids) d.bids = d.bids.filter(b => b && b.id).map(bidFill);  // bids typed in the sheet or imported may leave fields out
     S.offline = false;
     if (!d.me) { S.bad = true; S.me = S.data = null; store.set('me', null); store.set('data', null); }
@@ -780,7 +780,7 @@ function laborScreen() {
       <div class="ctot"><b>${money(Ct)}</b><span>${hrsL(H)}${ot ? ` · ${hrs(ot)} OT` : ''}</span></div>
       ${H ? `<div class="cbar"><i style="flex:${t.Reg.c || .001};background:${C_REG}"></i><i style="flex:${t.PW.c || .001};background:${C_PW}"></i></div>` : ''}
       <div class="lsp"><div><i style="background:${C_REG}"></i><span>Regular</span><b>${money0(t.Reg.c)}</b><small>${hrsL(t.Reg.h)}</small></div><div><i style="background:${C_PW}"></i><span>Prevailing wage</span><b>${money0(t.PW.c)}</b><small>${hrsL(t.PW.h)}</small></div></div>
-      ${rules().burden ? `<p class="lnote">Includes a ${rules().burden}% markup for payroll taxes and insurance.</p>` : ''}</div>
+      ${rules().burden ? `<p class="lnote">Includes a ${rules().burden}% markup for payroll taxes and insurance.</p>` : ''}${salesOn() ? `<button class="lnk cgo" data-cx="costs">All costs, not just labor ›</button>` : ''}</div>
     ${(() => { const todoN = notListed().length + fix.length + (near.length ? 1 : 0), ptoN = ptoGroups(ptoPending()).length;
       const todo = `    ${nlLabor()}
     ${fix.length ? `<div class="sec">Needs a look</div><div class="card lfix">${fix.map(e => `<button class="lr warn" data-tsfix="${esc(e.who)}|${e.date}"><span class="ln">${WARN}<span>${esc(first(e.who))} · ${fmtDay(e.date, { weekday: 'short', month: 'short', day: 'numeric' })}<small>${e.flag === 'auto' ? `Forgot to sign out. Closed at ${time12(e.out)}.` : 'Still signed in from an earlier day.'} ${esc(jobById(e.job)?.name || e.job)}</small></span></span><em>Fix</em></button>`).join('')}</div>` : ''}
@@ -811,7 +811,7 @@ function laborDesk({ R, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, 
       <div class="dmn"><button class="icb" data-act="lprev" aria-label="Previous ${R.unit}">${L}</button><button class="icb" data-act="lnext" aria-label="Next ${R.unit}"${thisMonth ? ' disabled' : ''}>${RIGHT}</button>
         <h1>${R.title}</h1>${thisMonth ? `<span class="mt">${R.sub}</span>` : `<button class="jt" data-act="lnow">Back to this ${R.unit}</button>`}</div>
       <div class="dact">${lperSeg()}<button class="dbtn" data-act="rpall">${CLIP}Reports</button><button class="dbtn" data-act="lrates">${DOLLAR}Pay rates</button><button class="dbtn" data-act="hadd">${PLUS}Add hours</button><button class="dbtn${S.dEdit ? '' : ' pri'}" data-act="tsopen">${PENCIL}Timesheets</button>${dEditBtns('ov')}<button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></div></div></div></header>
-  <main class="w dlab">${dGrid('ov', { okpi: `<section class="dkpi"><div class="dk big"><span>Labor cost · ${mName}${thisMonth ? ' so far' : ''}</span><b>${money(Ct)}</b>${H ? `<div class="cbar"><i style="flex:${t.Reg.c || .001};background:${C_REG}"></i><i style="flex:${t.PW.c || .001};background:${C_PW}"></i></div>` : ''}</div>
+  <main class="w dlab">${dGrid('ov', { okpi: `<section class="dkpi"><div class="dk big"><span>Labor cost · ${mName}${thisMonth ? ' so far' : ''}</span><b>${money(Ct)}</b>${salesOn() ? `<button class="lnk cgo" data-cx="costs">All costs, not just labor ›</button>` : ''}${H ? `<div class="cbar"><i style="flex:${t.Reg.c || .001};background:${C_REG}"></i><i style="flex:${t.PW.c || .001};background:${C_PW}"></i></div>` : ''}</div>
       ${kpi('Regular', money0(t.Reg.c), hrsL(t.Reg.h), C_REG)}${kpi('Prevailing wage', money0(t.PW.c), hrsL(t.PW.h), C_PW)}${kpi('Hours', hrs(H), Object.keys(ppl).length + ' people')}${kpi('Overtime', hrs(ot), ot ? 'over 40 hrs a week' : 'none yet')}</section>`,
     nl: nlLabor(true),
     fix: `${fix.length ? `<section class="dpan warn"><h2>${WARN}Needs a look <span>${fix.length}</span></h2>${fix.map(e => `<button class="drow" data-tsfix="${esc(e.who)}|${e.date}"><b>${esc(first(e.who))}</b><span>${fmtDay(e.date, { weekday: 'short', month: 'short', day: 'numeric' })} · ${e.flag === 'auto' ? `forgot to sign out, closed ${time12(e.out)}` : 'still signed in'}</span><em>Fix</em></button>`).join('')}</section>` : ''}`,
@@ -1968,17 +1968,7 @@ function rcptRow(r, who) {
 function rcptSection(j) {
   const list = recsFor(j.id), add = `<button class="addl" data-act="radd">+ Add receipt</button>`;
   if (!canEdit()) return `<div class="sech"><div class="sec">Your receipts</div>${add}</div><div class="card rcl">${list.length ? list.map(r => rcptRow(r, false)).join('') : '<div class="empty">Got a gas or supply receipt for this job? Add it here.</div>'}</div>`;
-  const lab = jobLabor(j.id), total = list.reduce((t, r) => t + (+r.amount || 0), 0) + lab.c, by = { Labor: lab.c };
-  list.forEach(r => { by[r.cat] = (by[r.cat] || 0) + (+r.amount || 0); });
-  const cats = ['Labor', ...CATS].filter(c => by[c]), shown = S.allRcpt === j.id ? list : list.slice(0, 6);
-  const ppl = Object.entries(lab.ppl).sort((a, b) => b[1].c - a[1].c);
-  const labRows = lab.h ? `<div class="jlab"><div class="jlh"><b>Labor</b><span>${hrsL(lab.h)} · ${money(lab.c)}</span></div>${ppl.map(([n, p]) => `<div class="jlp"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(first(n))}</span><small>${hrsL(p.h)}</small><b>${money0(p.c)}</b></div>`).join('')}</div>` : '';
-  return `<div class="sech"><div class="sec">Costs <span class="only">only you and editors see this</span></div>${add}</div>
-  <div class="card rcl">${list.length || lab.h ? `<div class="ctot"><b>${money(total)}</b><span>${[lab.h ? 'labor' : '', list.length ? `${list.length} receipt${list.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(' + ')}</span></div>
-    <div class="cbar">${cats.map(c => `<i style="flex:${by[c]};background:${CAT_COLOR[c]}"></i>`).join('')}</div>
-    <div class="clg">${cats.map(c => `<span><i style="background:${CAT_COLOR[c]}"></i>${c} <b>${money(by[c])}</b></span>`).join('')}</div>
-    ${labRows}${shown.map(r => rcptRow(r, true)).join('')}${list.length > shown.length ? `<button class="lnk more" data-act="rall">Show all ${list.length}</button>` : ''}`
-    : dNone('No costs yet. Receipts and labor for this job add up here.', ['data-act="radd"', 'Add a receipt'], 'dnr') || '<div class="empty">No receipts yet.</div>'}</div>`;
+  return jobCostView(j);
 }
 function previewRcpt(b) {  // preview only: same as the sheet script would do
   const key = canEdit() ? 'receipts' : 'myReceipts', list = S.data[key] = S.data[key] || [], i = list.findIndex(r => r.row === b.row);
@@ -3472,10 +3462,12 @@ document.addEventListener('touchend', async () => {
    2026-12-11: real. Saved to the sheet (Bids, GCs, People tabs; proposal lines in a script property) for people with
    Can edit. New invites come from each office person's own Invite reader script (gas/InviteReader.gs), once a day.
    The demo company still uses made-up data from demoSales and saves nothing. */
-const SALES_TABS = ['bids', 'ppl'], isSalesTab = t => SALES_TABS.includes(t);
+const SALES_TABS = ['bids', 'ppl', 'cost'], isSalesTab = t => SALES_TABS.includes(t);
 const salesOn = () => canEdit() && !!S.data?.bids;
 const side = () => salesOn() && store.get('side') === 'sales' ? 'sales' : 'field';
 const BID_I = I('<path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20z"/><path d="M14 3.5V8h4"/><path d="M12.5 11v6.5M14.3 12.3c-.4-.6-1-.9-1.8-.9-1 0-1.8.6-1.8 1.4 0 1.9 3.7 1 3.7 3 0 .8-.8 1.4-1.9 1.4-.8 0-1.5-.3-1.9-1"/>', 24);
+const COST_I = I('<path d="M4 19.5h16"/><path d="M6.5 16V11M11 16V6.5M15.5 16v-6M20 16V8.5" />', 24);
+const UP_I = I('<path d="M12 15.5V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4.5 14.5v4a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-4"/>', 18);
 const PPL_I = I('<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16.2 14.6c2.3-.2 4 1.2 4.4 4.4"/>', 24);
 const CALL_I = I('<path d="M5 4.5h3l1.5 4-2 1.3a10 10 0 0 0 4.7 4.7l1.3-2 4 1.5v3a1.5 1.5 0 0 1-1.6 1.5A15 15 0 0 1 3.5 6.1 1.5 1.5 0 0 1 5 4.5z"/>', 18);
 const TEXT_I = I('<path d="M4.5 5.5h15v10h-9l-4 3.5v-3.5h-2z"/>', 18);
@@ -3513,16 +3505,16 @@ const sameProject = b => { const n = x => String(x || '').toLowerCase().replace(
 const backlog = () => S.data.bids.filter(b => bStat(b) === 'won' && !b.done && (!b.job || !jobById(b.job) || jobById(b.job).status === 'Not Started'));
 
 // The switch, top of the page on phones and in the sidebar on computers.
-const sideSw = () => `<div class="sidesw" role="group" aria-label="Field or Sales">${[['field', 'Field'], ['sales', 'Sales']].map(([v, l]) => `<button data-side="${v}" aria-pressed="${side() === v}">${l}</button>`).join('')}</div>`;
+const sideSw = () => `<div class="sidesw" role="group" aria-label="Field or Admin">${[['field', 'Field'], ['sales', 'Admin']].map(([v, l]) => `<button data-side="${v}" aria-pressed="${side() === v}">${l}</button>`).join('')}</div>`;
 function salesChrome() {
   if (!salesOn()) { document.querySelectorAll('.sidesw').forEach(x => x.remove()); return; }
   const nav = $('#tabs');
-  if (!nav.querySelector('[data-tab=bids]')) nav.querySelector('[data-tab=labor]')?.insertAdjacentHTML('afterend', `<button data-tab="bids">${BID_I}Bids</button><button data-tab="ppl">${PPL_I}GCs</button>`);
+  if (!nav.querySelector('[data-tab=bids]')) nav.querySelector('[data-tab=labor]')?.insertAdjacentHTML('afterend', `<button data-tab="bids">${BID_I}Bids</button><button data-tab="ppl">${PPL_I}GCs</button><button data-tab="cost">${COST_I}Costs</button>`);
   const sales = side() === 'sales';
   nav.querySelectorAll('button[data-tab]').forEach(b => { b.hidden = !desk() && isSalesTab(b.dataset.tab) !== sales; });
   // Computer: Field and Sales sit in one sidebar under two headings, no switch.
   nav.querySelectorAll('.sgl').forEach(x => x.remove());
-  if (desk()) { nav.querySelector('[data-tab=today]')?.insertAdjacentHTML('beforebegin', '<div class="sgl">Field</div>'); nav.querySelector('[data-tab=bids]')?.insertAdjacentHTML('beforebegin', '<div class="sgl">Sales</div>'); }
+  if (desk()) { nav.querySelector('[data-tab=today]')?.insertAdjacentHTML('beforebegin', '<div class="sgl">Field</div>'); nav.querySelector('[data-tab=bids]')?.insertAdjacentHTML('beforebegin', '<div class="sgl">Admin</div>'); }
   const nb = nav.querySelector('[data-tab=bids] .nbd'), n = S.data.bids.filter(b => b.stage === 'new').length;
   if (n && !nb) nav.querySelector('[data-tab=bids]').insertAdjacentHTML('beforeend', `<i class="nbd">${n}</i>`); else if (nb) { if (n) nb.textContent = n; else nb.remove(); }
   nav.querySelector('.sidesw')?.remove();
@@ -3536,8 +3528,8 @@ function setSide(v) {
   const back = store.get('tab_' + v); S.tab = v === 'sales' ? (isSalesTab(back) ? back : 'bids') : (back && !isSalesTab(back) ? back : 'today');
   S.job = null; S.q = ''; scrollTo(0, 0); render('tab');
 }
-function salesScreen() { if (S.tab === 'ppl') return pplScreen(); return bidsScreen(); }
-const sHead = ph => desk() ? dBar(S.tab === 'ppl' ? 'GCs and people' : 'Bids', { search: ['sq2', ph], acts: `<button class="dbtn pri" data-act="addpick" data-pick="${S.tab === 'ppl' ? 'person' : 'bid'}">${PLUS}${S.tab === 'ppl' ? 'New contact' : 'New bid'}</button>` }) : `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
+function salesScreen() { if (S.tab === 'ppl') return pplScreen(); if (S.tab === 'cost') return costsScreen(); return bidsScreen(); }
+const sHead = ph => desk() ? dBar(S.tab === 'ppl' ? 'GCs and people' : S.tab === 'cost' ? 'Costs' : 'Bids', { search: ['sq2', ph], acts: `<button class="dbtn pri" data-act="addpick" data-pick="${S.tab === 'ppl' ? 'person' : 'bid'}">${PLUS}${S.tab === 'ppl' ? 'New contact' : 'New bid'}</button>` }) : `<header class="band">${TOPO('bar')}<div class="w"><div class="top">${LOGO}<span class="tbtns"><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
   <label class="search">${SEARCH}<input id="sq2" type="search" placeholder="${ph}" value="${esc(S.q)}" autocomplete="off"></label></div></header>`;
 
 /* Bids */
@@ -3799,7 +3791,7 @@ async function sPump() {
   try {
     while (SQ.length) { const q = SQ[0];
       try { const r = await postT({ u: S.key, action: 'sales', kind: q.kind, op: q.op, item: q.item }, 20000); if (!r.ok) toast(r.error || 'That change didn\'t save. Try again.'); }
-      catch (e) { SQ.length = 0; toast('No signal, so your last Sales change didn\'t save. Pull down to refresh and try again when you have service.'); break; }
+      catch (e) { SQ.length = 0; toast('No signal, so your last Admin change didn\'t save. Pull down to refresh and try again when you have service.'); break; }
       SQ.shift(); }
   } finally { S.sBusy = false; }
 }
@@ -3863,8 +3855,8 @@ function sFormSave() {
   if (f.kind === 'person') { const o = v.id ? pBy(v.id) : { id: 'p' + nid() }; Object.assign(o, { name: v.name.trim(), role: v.role || '', co: coFind(v.coName), phone: v.phone || '', email: v.email || '', notes: v.notes || '' }); if (!v.id) S.data.people.push(o); sSave('person', o); SAV.form = null; toast('Contact saved.'); render(); return personPage(o.id); }
   const c = coBy(v.id); Object.assign(c, { name: v.name.trim(), kind: v.kind || '', city: v.city || '', notes: v.notes || '', terms: { ...(c.terms || {}), pay: v.pay || '', ret: v.ret === '' ? '' : amt(v.ret), coi: v.coi || '', msa: v.msa || '' } }); sSave('co', c); SAV.form = null; render(); return coPage(v.id);
 }
-function salesAdd(k) { SAV.from = null; SAV.back = null; if (k === 'bid') return sForm('bid', { due: addDays(today(), 7) }); return sForm('person', {}); }
-const SALES_ADD = [['bid', BID_I, 'Bid', 'A bid invite or ITB to price'], ['person', PPL_I, 'GC contact', 'A PM, super, estimator or customer']];
+function salesAdd(k) { SAV.from = null; SAV.back = null; if (k === 'cost') return costForm({}); if (k === 'drop') { PTAB.cst = 'drop'; if (S.tab !== 'cost') S.tab = 'cost'; closeSheet(); return render(); } if (k === 'bid') return sForm('bid', { due: addDays(today(), 7) }); return sForm('person', {}); }
+const SALES_ADD = [['bid', BID_I, 'Bid', 'A bid invite or ITB to price'], ['person', PPL_I, 'GC contact', 'A PM, super, estimator or customer'], ['cost', COST_I, 'Cost', 'An invoice, bill or receipt'], ['drop', UP_I, 'Drop in files', 'PDF bills, bank or card exports, photos']];
 
 document.addEventListener('click', e => {
   const sd = e.target.closest('[data-side]'); if (sd) return setSide(sd.dataset.side);
@@ -3933,6 +3925,416 @@ document.addEventListener('change', e => { const el = e.target.closest('select[d
 function openFromSales(id) { SAV.from = null; closeSheet(true); store.set('tab_sales', S.tab); store.set('side', 'field'); S.tab = 'jobs'; S.job = null; render('tab'); openJob(id); }
 
 // Demo company: made-up bids, GCs and people, dated around today.
+/* ---------- Admin > Costs (2026-12-14): Crew Hub is the one place for job and company-wide cost (Riley).
+   Crew receipts and hours already flow in. The office adds what it downloads: supplier invoices, sub bills,
+   insurance, phone, rent, bank or card exports (PDF, CSV, Excel, photos). Nothing connects to QuickBooks.
+   Contract on a job = the won bid(s) linked to it, or a number typed on the job's cost page. ---------- */
+const COST_CATS = ['Labor', 'Materials', 'Subs', 'Equipment', 'Fuel', 'Vehicles', 'Meals & travel', 'Insurance', 'Office & phone', 'Rent & utilities', 'Other'];
+Object.assign(CAT_COLOR, { Subs: '#b4532a', Vehicles: '#6366f1', 'Meals & travel': '#eba312', Insurance: '#d63d82', 'Office & phone': '#5aa02c', 'Rent & utilities': '#8b5cf6' });
+const COST_KINDS = ['Invoice', 'Bill', 'Receipt'];
+// Saving bills needs the sheet script from 2026-12-14 (it sends costs). Until it's pasted, Costs still adds up labor, receipts and vehicle service.
+const costsReady = () => DEMO || __PREVIEW__ || Array.isArray(S.data?.costs);
+const costsWait = () => { toast('Saving bills needs the new sheet script. Paste it, then try again.'); return true; };
+const rcCat = c => ({ Food: 'Meals & travel', Lodging: 'Meals & travel' })[c] || (COST_CATS.includes(c) ? c : 'Other');
+// Company overhead: no job, the hidden Overhead job, shop and drive time.
+const ohJob = j => !j || j === 'P-00' || j === 'SHOP' || j === 'DRIVE' || jobById(j)?.type === 'Overhead';
+const jobNm = j => !j || j === 'P-00' ? 'Company overhead' : j === 'SHOP' ? 'Shop' : j === 'DRIVE' ? 'Drive time' : jobById(j)?.name || j;
+const costJobs = () => [...(S.data.jobs || []), ...(S.data.doneJobs || [])].filter(j => j.type !== 'Overhead' && j.id !== 'P-00');
+const rcLines = () => (S.data.receipts || []).map(r => ({ src: 'rcpt', key: 'r' + r.row, row: r.row, date: r.date, job: r.job, cat: rcCat(r.cat), amount: +r.amount || 0, vendor: r.vendor || r.cat, note: r.notes || '', by: r.by || '', kind: 'Receipt', ref: '' }));
+const cLines = () => (S.data.costs || []).map(c => ({ src: 'cost', key: c.id, ...c, amount: +c.amount || 0 }));
+// Vehicle service logged under Overview › Vehicles (oil, tires, brakes) counts too, as company overhead.
+const svLines = () => (S.data.service || []).filter(v => +v.cost).map(v => ({ src: 'svc', key: 's' + v.row, row: v.row, date: v.date, job: '', cat: 'Vehicles', amount: +v.cost, vendor: v.shop || v.type, note: [v.vehicle, v.type].filter(Boolean).join(' · '), by: v.by || '', kind: 'Service', ref: '' }));
+const allCost = () => [...rcLines(), ...cLines(), ...svLines()];
+const wonFor = id => (S.data.bids || []).filter(b => b.job === id && bStat(b) === 'won');
+const contractOf = id => wonFor(id).reduce((t, b) => t + bidValue(b), 0) || +(S.data.costCt || {})[id] || 0;
+function laborIn(a, b) {
+  const all = S.data.hours || [], split = otSplit(all), by = {}; let t = 0;
+  for (const e of all) { if (e.date < a || e.date > b) continue; const s = split.get(e); if (!s) continue; const c = costOf(e, s); by[e.job] = (by[e.job] || 0) + c; t += c; }
+  return { t, by };
+}
+function jobSpend(id) {
+  const lab = jobLabor(id), lines = allCost().filter(l => l.job === id), by = lab.c ? { Labor: lab.c } : {};
+  lines.forEach(l => { by[l.cat] = (by[l.cat] || 0) + l.amount; });
+  return { t: lab.c + lines.reduce((s, l) => s + l.amount, 0), by, lines, lab };
+}
+// Period for the Costs pages: this month, last month, this year, last 12 months. Kept per computer or phone.
+const CPER = [['mo', 'This month'], ['lm', 'Last month'], ['ytd', 'This year'], ['12m', '12 months']];
+function cRange(p = store.get('cper') || 'mo') {
+  const t = today(), m0 = t.slice(0, 8) + '01', f = fromKey(m0), mo = n => keyOf(new Date(f.getFullYear(), f.getMonth() + n, 1)), mName = k => fromKey(k).toLocaleDateString('en-US', { month: 'long' });
+  if (p === 'lm') return { p, a: mo(-1), b: addDays(m0, -1), name: mName(mo(-1)), prev: { a: mo(-2), b: addDays(mo(-1), -1), name: mName(mo(-2)) } };
+  if (p === 'ytd') { const a = t.slice(0, 4) + '-01-01', ly = +t.slice(0, 4) - 1; return { p, a, b: t, name: 'this year', prev: { a: ly + '-01-01', b: ly + t.slice(4), name: 'same time last year' } }; }
+  if (p === '12m') return { p, a: addDays(t, -364), b: t, name: 'the last 12 months' };
+  const day = +t.slice(8), lmEnd = addDays(m0, -1);
+  return { p: 'mo', a: m0, b: t, name: mName(m0), prev: { a: mo(-1), b: day <= +lmEnd.slice(8) ? mo(-1).slice(0, 8) + pad(day) : lmEnd, name: `${mName(mo(-1))} 1–${Math.min(day, +lmEnd.slice(8))}` } };
+}
+function cTotals(R) {
+  const lab = laborIn(R.a, R.b), lines = allCost().filter(l => l.date >= R.a && l.date <= R.b), by = {}, oh = {}, jobs = {};
+  let job = 0, ovh = 0;
+  const add = (j, cat, v) => { by[cat] = (by[cat] || 0) + v; if (ohJob(j)) { ovh += v; oh[cat] = (oh[cat] || 0) + v; } else { job += v; jobs[j] = (jobs[j] || 0) + v; } };
+  for (const [j, v] of Object.entries(lab.by)) add(j, 'Labor', v);
+  lines.forEach(l => add(l.job, l.cat, l.amount));
+  return { t: job + ovh, job, ovh, by, oh, jobs, lines, lab: lab.t };
+}
+const pctTxt = (n, o) => !o ? '' : `${n >= o ? '▲' : '▼'} ${Math.abs(Math.round((n - o) / o * 100))}%`;
+const cperSeg = () => `<div class="seg2 cper" role="group" aria-label="Which dates">${CPER.map(([v, l]) => `<button data-cper="${v}" aria-pressed="${(store.get('cper') || 'mo') === v}">${l}</button>`).join('')}</div>`;
+const catBar = (by, cats = COST_CATS) => { const cs = cats.filter(c => by[c] > 0); return `<div class="cbar">${cs.map(c => `<i style="flex:${by[c]};background:${CAT_COLOR[c]}"></i>`).join('')}</div>`; };
+const catRows = (by, tot) => COST_CATS.filter(c => by[c] > 0).sort((a, b) => by[b] - by[a]).map(c => `<div class="ccr"><i style="background:${CAT_COLOR[c]}"></i><span>${c}</span><small>${tot ? Math.round(by[c] / tot * 100) : 0}%</small><b>${money0(by[c])}</b></div>`).join('');
+
+function costsScreen() {
+  const R = cRange(), s = S.q.trim().toLowerCase(), T = cTotals(R), P = R.prev && cTotals(R.prev), ph = 'Search vendors, jobs, notes';
+  const head = desk() ? dBar('Costs', { search: ['sq2', ph],
+    acts: `${cperSeg()}<button class="dbtn" data-cx="drop">${UP_I}Drop files</button><button class="dbtn pri" data-cx="add">${PLUS}Add a cost</button>` }) : sHead(ph);
+  $('#app').innerHTML = `${head}<main class="w sales costs">${desk() ? '' : cperSeg()}
+    ${ptabs('cst', [['co', 'Company', costCo(R, T, P)], ['job', 'By job', costByJob()], ['all', 'All costs', costAll(R, T, s), T.lines.length], ['drop', 'Drop files', costDrop(), CDROP.lines.length]])}</main>`;
+  if (s && PTAB.cst !== 'all') { PTAB.cst = 'all'; return costsScreen(); }
+}
+function costCo(R, T, P) {
+  const chg = P ? pctTxt(T.t, P.t) : '', sub = P ? `${chg ? chg + ' vs ' : 'vs '}${esc(R.prev.name)} (${money0(P.t)})` : `${money0(T.t / 12)} a month on average`;
+  const dk = (l, v, sb, cls = '') => `<div class="dk${cls}"><span>${l}</span><b>${v}</b><small>${sb}</small></div>`;
+  const kpi = desk() ? `<section class="dkpi ckpi">${dk('Spent', money0(T.t), sub, ' big')}${dk('On jobs', money0(T.job), `${T.t ? Math.round(T.job / T.t * 100) : 0}% of spending`)}${dk('Overhead', money0(T.ovh), 'not tied to a job')}${dk('Crew labor', money0(T.lab), 'from hours, with burden')}${dk('Bills and receipts', money0(T.t - T.lab), `${T.lines.length} line${T.lines.length === 1 ? '' : 's'}`)}</section>`
+    : `<div class="card ltot bsum"><div class="bsum2"><div><div class="kick">Spent ${R.p === 'mo' ? 'this month' : esc(R.name)}</div><b>${money0(T.t)}</b><small>${sub}</small></div>
+      <div><div class="kick">Overhead</div><b>${money0(T.ovh)}</b><small>not tied to a job</small></div></div>
+      <div class="bst"><div><b>${money0(T.job)}</b><small>on jobs</small></div><div><b>${money0(T.lab)}</b><small>crew labor</small></div><div><b>${T.lines.length}</b><small>bills and receipts</small></div></div></div>`;
+  // Six months side by side: job cost under overhead, so a heavy month stands out.
+  const m0 = fromKey(today().slice(0, 8) + '01'), months = [];
+  for (let i = 5; i >= 0; i--) { const a = keyOf(new Date(m0.getFullYear(), m0.getMonth() - i, 1)), b = keyOf(new Date(m0.getFullYear(), m0.getMonth() - i + 1, 0)), x = cTotals({ a, b: b > today() ? today() : b }); months.push({ a, ...x }); }
+  const top = Math.max(...months.map(m => m.t), 1);
+  const trend = `<div class="cmo">${months.map(m => `<div class="cmb" title="${fmtDay(m.a, { month: 'long' })}: ${money0(m.t)} (${money0(m.job)} jobs, ${money0(m.ovh)} overhead)"><b>${m.t >= 1000 ? '$' + (m.t / 1000).toFixed(m.t >= 1e5 ? 0 : 1) + 'k' : money0(m.t)}</b><div class="cmc"><i class="oh" style="height:${m.ovh / top * 100}%"></i><i style="height:${m.job / top * 100}%"></i></div><small>${fmtDay(m.a, { month: 'short' })}</small></div>`).join('')}</div>
+    <div class="clg"><span><i style="background:var(--green)"></i>Jobs</span><span><i style="background:#9aa39c"></i>Overhead</span></div>`;
+  const where = T.t ? `${catBar(T.by)}<div class="ccl">${catRows(T.by, T.t)}</div>` : dNone('Nothing spent in these dates yet.', ['data-cx="drop"', 'Drop in files']) || '<div class="empty">Nothing spent in these dates yet.</div>';
+  // Overhead: the monthly average over the last year, so the fixed costs of running the company are easy to see.
+  const Y = cTotals(cRange('12m')), oh = Object.entries(Y.oh).sort((a, b) => b[1] - a[1]);
+  const ohList = oh.length ? `${oh.map(([c, v]) => `<div class="ccr"><i style="background:${CAT_COLOR[c]}"></i><span>${c}</span><small>${money0(v)} a year</small><b>${money0(v / 12)}<em>/mo</em></b></div>`).join('')}<div class="ccr tot"><span>Overhead a month</span><b>${money0(Y.ovh / 12)}</b></div>` : '<div class="empty">No overhead yet.</div>';
+  const vend = {}; T.lines.forEach(l => { const k = l.vendor || 'Unknown'; vend[k] = (vend[k] || 0) + l.amount; });
+  const vtop = Object.entries(vend).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const vList = vtop.length ? vtop.map(([v, n]) => `<button class="ccr ccv" data-cx="vend" data-v="${esc(v)}"><span>${esc(v)}</span><b>${money0(n)}</b></button>`).join('') : '<div class="empty">No bills or receipts in these dates.</div>';
+  const pan = (t, h, x = '') => desk() ? `<section class="dpan cpan${x}"><h2>${t}</h2><div class="cpi">${h}</div></section>` : `<div class="sec">${t}</div><div class="card cpan${x}">${h}</div>`;
+  return `${kpi}<div class="${desk() ? 'cgrid' : ''}">${pan(`Where it went · ${esc(R.name)}`, where)}${pan('Last 6 months', trend)}${pan('Overhead <span>monthly average, last 12 months</span>', ohList)}${pan(`Top vendors · ${esc(R.name)}`, vList)}</div>`;
+}
+function jobCostRow(j) {
+  const sp = jobSpend(j.id), ct = contractOf(j.id), pct = ct ? sp.t / ct * 100 : 0, done = j.status === 'Complete';
+  const flag = !ct ? '' : pct > 100 ? 'over' : !done && pct > 85 ? 'watch' : '';
+  return { j, sp, ct, pct, done, flag, left: ct - sp.t };
+}
+function costByJob() {
+  const rows = costJobs().map(jobCostRow).filter(r => r.ct || r.sp.t || r.j.status !== 'Complete');
+  if (!rows.length) return '<p class="empty sempty">No jobs yet.</p>';
+  const bar = r => `<span class="cjb ${r.flag}"><i style="width:${Math.min(100, r.pct)}%"></i></span>`;
+  const lft = r => !r.ct ? '<span class="mu">No contract</span>' : r.left < 0 ? `<span class="cov">${money0(-r.left)} over</span>` : `${money0(r.left)}${r.done ? '<small>profit</small>' : '<small>left</small>'}`;
+  const st = r => r.done ? 'Done' : r.j.status === 'Not Started' ? 'Coming up' : 'Going';
+  const sumC = rows.reduce((t, r) => t + r.ct, 0), sumS = rows.filter(r => r.ct).reduce((t, r) => t + r.sp.t, 0);
+  const top = `<p class="cnote">Whole job, start to finish: crew labor (with burden) plus every receipt, invoice and bill on it. Contract is the won bid, or the number you type on the job.</p>`;
+  if (desk()) return `${top}${dTable('cjobs', [['job', 'Job'], ['st', 'Status', 'nw'], ['ct', 'Contract', 'n'], ['sp', 'Spent', 'n'], ['bar', 'Used', 'nw'], ['left', 'Left', 'n']], rows.map(r => ({ a: `data-cx="job" data-id="${esc(r.j.id)}"`,
+    c: { job: `<b>${esc(r.j.name)}</b><small>${esc(r.j.id)}${r.j.gc ? ' · ' + esc(r.j.gc) : ''}</small>`, st: st(r), ct: r.ct ? money0(r.ct) : '<span class="mu">–</span>', sp: money0(r.sp.t), bar: r.ct ? `${bar(r)}<small>${Math.round(r.pct)}%</small>` : '', left: lft(r) },
+    v: { job: r.j.name, st: st(r), ct: r.ct, sp: r.sp.t, bar: r.ct ? r.pct : -1, left: r.ct ? r.left : null } })), ['bar', 'desc'])}
+    <p class="cfoot">Jobs with a contract: ${money0(sumC)} contracted, ${money0(sumS)} spent so far.</p>`;
+  const grp = (t, l) => l.length ? `<div class="sec">${t}</div><div class="card cjl">${l.map(r => `<button class="cjr" data-cx="job" data-id="${esc(r.j.id)}"><span class="cjn"><b>${esc(r.j.name)}</b><small>${money0(r.sp.t)} spent${r.ct ? ` of ${money0(r.ct)}` : ''}</small></span><span class="cjv ${r.flag}">${lft(r)}</span>${r.ct ? bar(r) : ''}</button>`).join('')}</div>` : '';
+  return `${top}${grp('Going', rows.filter(r => !r.done && r.j.status !== 'Not Started'))}${grp('Coming up', rows.filter(r => r.j.status === 'Not Started'))}${grp('Done', rows.filter(r => r.done))}`;
+}
+const CFL = [['all', 'All'], ['job', 'Job costs'], ['oh', 'Overhead'], ['bill', 'Invoices and bills'], ['rcpt', 'Crew receipts'], ['svc', 'Vehicle service']];
+function costRow(l, noJob) {
+  return `<button class="rc" data-cx="line" data-k="${esc(l.key)}"><span class="rcd"><small>${fmtDay(l.date, { month: 'short' })}</small>${+String(l.date).slice(8, 10) || ''}</span>
+    <span class="rcm"><b>${esc(l.vendor || l.cat)}</b><small>${esc([noJob ? '' : jobNm(l.job), l.cat, l.src === 'rcpt' ? (l.by ? first(l.by) + "'s receipt" : 'Receipt') : l.src === 'svc' ? l.note + ' service' : l.kind + (l.ref ? ' ' + l.ref : '')].filter(Boolean).join(' · '))}</small></span><span class="rca">${money(l.amount)}</span></button>`;
+}
+function costAll(R, T, s) {
+  const f = store.get('cfl') || 'all';
+  let l = T.lines.filter(x => f === 'all' || (f === 'job' ? !ohJob(x.job) : f === 'oh' ? ohJob(x.job) : f === 'bill' ? x.src === 'cost' : x.src === f));
+  if (s) l = l.filter(x => sq(s, x.vendor, x.note, x.ref, x.cat, jobNm(x.job), x.job, x.by));
+  l.sort((a, b) => b.date.localeCompare(a.date) || b.amount - a.amount);
+  const sum = l.reduce((t, x) => t + x.amount, 0);
+  const chips = `<div class="chips cfl">${CFL.map(([v, t]) => `<button class="chip${f === v ? ' on' : ''}" data-cfl="${v}">${t}</button>`).join('')}</div>`;
+  const tot = `<div class="cst"><span>${l.length} line${l.length === 1 ? '' : 's'}${s ? ` matching “${esc(S.q.trim())}”` : ''}</span><b>${money(sum)}</b></div>`;
+  const note = '<p class="cnote">Crew labor isn\'t listed line by line here. It\'s in Company and on each job.</p>';
+  if (desk()) return `${chips}${tot}${dTable('call', [['date', 'Date', 'nw'], ['vendor', 'Vendor'], ['job', 'Job'], ['cat', 'Category', 'nw'], ['kind', 'Type', 'nw'], ['amt', 'Amount', 'n']], l.map(x => ({ a: `data-cx="line" data-k="${esc(x.key)}"`,
+    c: { date: shortD(x.date), vendor: `<b>${esc(x.vendor || x.cat)}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}`, job: ohJob(x.job) ? '<span class="mu">Overhead</span>' : esc(jobNm(x.job)), cat: `<span class="ccd"><i style="background:${CAT_COLOR[x.cat]}"></i>${esc(x.cat)}</span>`, kind: x.src === 'rcpt' ? `Receipt${x.by ? `<small>${esc(first(x.by))}</small>` : ''}` : x.src === 'svc' ? `Vehicle service<small>${esc(x.note)}</small>` : `${esc(x.kind)}${x.ref ? `<small>${esc(x.ref)}</small>` : ''}`, amt: money(x.amount) },
+    v: { date: x.date, vendor: (x.vendor || '').toLowerCase(), job: jobNm(x.job), cat: x.cat, kind: x.kind, amt: x.amount } })), ['date', 'desc'], ['Nothing in these dates.', ['data-cx="drop"', 'Drop in files']])}${note}`;
+  return `${chips}${tot}<div class="card rcl">${l.length ? l.map(costRow).join('') : '<div class="empty">Nothing in these dates.</div>'}</div>${note}`;
+}
+
+/* One job's costs: contract, spent, left, where it went, crew labor and every bill and receipt.
+   The same view shows on the job page (Field › Costs tab) and as a page from Admin › Costs › By job, so they always match. */
+function jobCostView(j, inPage) {
+  const id = j.id, r = jobCostRow(j), sp = r.sp, won = wonFor(id), ppl = Object.entries(sp.lab.ppl).sort((a, b) => b[1].c - a[1].c);
+  const lines = sp.lines.slice().sort((a, b) => b.date.localeCompare(a.date) || b.amount - a.amount), shown = S.allRcpt === id ? lines : lines.slice(0, 8);
+  const adds = `<span class="cjad"><button class="addl" data-cx="radd" data-job="${esc(id)}">+ Receipt</button>${salesOn() ? `<button class="addl" data-cx="add" data-job="${esc(id)}">+ Bill</button>` : ''}</span>`;
+  const head = inPage ? '' : `<div class="sech"><div class="sec">Costs <span class="only">only you and editors see this</span></div>${lines.length ? '' : adds}</div>`;
+  if (!sp.t && !r.ct) return `${head}<div class="card rcl">${dNone('No costs yet. Crew labor, receipts and bills for this job add up here.', ['data-cx="radd" data-job="' + esc(id) + '"', 'Add a receipt'], 'dnr') || '<div class="empty">No costs yet.</div>'}</div>`;
+  const ctTxt = won.length ? `from the won bid${won.length > 1 ? 's' : ''}` : r.ct ? 'typed in' : 'no contract yet';
+  const kpi = `<div class="card cjk"><div class="cjk3"><div><small>Contract</small><b>${r.ct ? money0(r.ct) : '–'}</b><em>${ctTxt}</em></div><div><small>Spent</small><b>${money0(sp.t)}</b><em>${r.ct ? Math.round(r.pct) + '% of contract' : 'so far'}</em></div>
+    <div><small>${r.done ? 'Profit' : 'Left'}</small><b class="${r.left < 0 ? 'cov' : ''}">${r.ct ? (r.left < 0 ? '−' : '') + money0(Math.abs(r.left)) : '–'}</b><em>${r.ct ? (r.left < 0 ? 'over the contract' : r.done ? Math.round(r.left / r.ct * 100) + '% margin' : 'before it eats into profit') : ''}</em></div></div>
+    ${r.ct ? `<span class="cjb big ${r.flag}"><i style="width:${Math.min(100, r.pct)}%"></i></span>` : ''}
+    <div class="cjba">${won.length ? won.map(b => `<button class="lnk" data-sx="bid" data-id="${b.id}">${BID_I}Open the won bid${won.length > 1 ? ' to ' + esc(coBy(wonTo(b)?.co)?.name || '') : ''} · ${money0(bidValue(b))}</button>`).join('') : `<button class="lnk" data-cx="ct" data-id="${esc(id)}">${PENCIL}${r.ct ? 'Change contract' : 'Type the contract amount'}</button>`}</div></div>`;
+  const where = sp.t ? `<div class="card cpan">${catBar(sp.by)}<div class="ccl">${catRows(sp.by, sp.t)}</div></div>` : '';
+  const labor = sp.lab.h ? `<div class="sec">Crew labor · ${hrsL(sp.lab.h)}</div><div class="card jlab">${ppl.map(([n, p]) => `<div class="jlp"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(first(n))}</span><small>${hrsL(p.h)}</small><b>${money0(p.c)}</b></div>`).join('')}</div>` : '';
+  const list = `<div class="sech"><div class="sec">Bills and receipts · ${lines.length}</div>${adds}</div><div class="card rcl">${lines.length ? shown.map(l => costRow(l, true)).join('') + (lines.length > shown.length ? `<button class="lnk more" data-cx="rall" data-job="${esc(id)}">Show all ${lines.length}</button>` : '') : '<div class="empty">No bills or receipts on this job yet.</div>'}</div>`;
+  if (desk() && inPage) return `<div class="dcols"><div class="dmain">${kpi}${list}</div><aside class="dside"><div class="sec">Where it went</div>${where || '<div class="card"><div class="empty">Nothing yet.</div></div>'}${labor}</aside></div>`;
+  return `${head}${kpi}${where ? `<div class="sec">Where it went</div>${where}` : ''}${labor}${list}`;
+}
+function costJobPage(id) {
+  const j = jobById(id); if (!j) return; S.cjob = id;
+  showSheet(`<div class="ov" data-act="sclose"><div class="sheet pg ed cjp" role="dialog" aria-modal="true" aria-labelledby="cjH">
+    <div class="sh"><h2 id="cjH">${esc(j.name)}</h2><button class="done" data-act="sclose">Done</button></div>
+    <p class="sub">${esc([j.id, j.gc, j.status === 'Complete' ? 'Done' : j.status].filter(Boolean).join(' · '))}</p>${jobCostView(j, true)}
+    <div class="btns one"><button class="btn" data-cx="openjob" data-id="${esc(id)}">${BRIEF}Open the job</button></div></div></div>`);
+}
+// After a change, redraw wherever the job's costs are showing: the Admin page, or the job page underneath.
+const costRedraw = () => { if (S.cjob && $('#sheet .cjp, #pgkeep .cjp')) costJobPage(S.cjob); else render(); };
+// The contract on a job that has no won bid in the hub (older jobs, T&M, work that came in without a bid).
+function ctForm(j) {
+  const cur = (S.data.costCt || {})[j] || '';
+  showSheet(`<div class="ov" data-act="sclose"><div class="sheet ed" role="dialog" aria-modal="true" aria-labelledby="ctH">
+    <div class="sh"><h2 id="ctH">Contract amount</h2><button class="done" data-act="sclose">Cancel</button></div>
+    <p class="sub fsub">${esc(jobNm(j))} has no won bid in the hub. Type what the job pays, change orders included.</p>
+    <label class="fl">Contract<span class="amt"><i>$</i><input id="ctv" inputmode="decimal" placeholder="0" value="${esc(cur)}" autocomplete="off"></span></label>
+    <div class="btns one"><button class="btn go" data-cx="ctsave">Save</button></div></div></div>`);
+  setTimeout(() => $('#ctv')?.focus(), 60);
+}
+/* Add or edit one cost (an invoice, bill or receipt the office typed or dropped in). Crew receipts open their own form. */
+let CF = null;
+function costForm(c) {
+  CF = { id: c.id || null, err: '', del: false, v: { date: c.date || today(), vendor: c.vendor || '', amount: c.amount ? String(c.amount) : '', job: c.job ?? '', cat: c.cat || 'Materials', kind: c.kind || 'Invoice', ref: c.ref || '', note: c.note || '', file: c.file || '' } };
+  drawCF();
+}
+function drawCF() {
+  const v = CF.v, opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
+  showSheet(`<div class="ov" data-act="sclose"><div class="sheet ed" role="dialog" aria-modal="true" aria-labelledby="cfH">
+    <div class="sh"><h2 id="cfH">${CF.id ? 'Edit cost' : 'Add a cost'}</h2><button class="done" data-act="sclose">Cancel</button></div>
+    <div class="f2"><label class="fl">Amount<span class="amt"><i>$</i><input data-cf="amount" inputmode="decimal" placeholder="0.00" value="${esc(v.amount)}" autocomplete="off"></span></label>
+      <label class="fl">Date<input type="date" data-cf="date" value="${esc(v.date)}"></label></div>
+    <label class="fl">Vendor<input data-cf="vendor" value="${esc(v.vendor)}" placeholder="Sherwin-Williams, Verizon, a sub…" autocomplete="off" list="dl-vend"><datalist id="dl-vend">${[...new Set(allCost().map(l => l.vendor).filter(Boolean))].sort().map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
+    <label class="fl">Job<select data-cf="job">${opt('', 'Company overhead (no job)', !v.job)}${costJobs().map(j => opt(j.id, `${j.id} · ${j.name}`, j.id === v.job)).join('')}</select></label>
+    <div class="f2"><label class="fl">Category<select data-cf="cat">${COST_CATS.filter(c => c !== 'Labor').map(c => opt(c, c, c === v.cat)).join('')}</select></label>
+      <label class="fl">Type<select data-cf="kind">${COST_KINDS.map(c => opt(c, c, c === v.kind)).join('')}</select></label></div>
+    <div class="f2"><label class="fl">Invoice or bill #<input data-cf="ref" value="${esc(v.ref)}" autocomplete="off" placeholder="Optional"></label><label class="fl">Note<input data-cf="note" value="${esc(v.note)}" autocomplete="off" placeholder="Optional"></label></div>
+    ${v.file ? `<p class="cnote cff">${DOC_I}From ${esc(v.file)}</p>` : ''}
+    ${CF.err ? `<p class="ferr" role="alert">${esc(CF.err)}</p>` : ''}
+    <div class="btns ${CF.id ? '' : 'one'}"><button class="btn go" data-cx="fsave">Save</button>${CF.id ? `<button class="btn del" data-cx="fdel">${CF.del ? 'Tap again to delete' : 'Delete'}</button>` : ''}</div></div></div>`);
+}
+function cfSave() {
+  if (!costsReady()) return costsWait();
+  const v = CF.v, a = amt(v.amount);
+  if (!a) { CF.err = 'Type the amount, like 412.80.'; return drawCF(); }
+  if (!v.date) { CF.err = 'Pick the date on the bill.'; return drawCF(); }
+  const list = S.data.costs ||= [], o = CF.id ? list.find(c => c.id === CF.id) : { id: 'c' + Date.now().toString(36), by: S.me, added: today() };
+  Object.assign(o, { date: v.date, vendor: v.vendor.trim(), amount: a, job: v.job, cat: v.cat, kind: v.kind, ref: v.ref.trim(), note: v.note.trim(), file: v.file });
+  if (!CF.id) list.push(o); sSave('cost', o); const back = S.cjob && $('#sheet .cjp, #pgkeep .cjp'); CF = null; buzz(); toast(`Saved ${money(a)} ${ohJob(o.job) ? 'to overhead' : 'to ' + jobNm(o.job)}.`);
+  closeSheet(); render(); if (back) costJobPage(S.cjob);
+}
+
+/* Drop files: PDFs (supplier invoices, sub bills, statements), CSV or Excel exports (bank, card, QuickBooks reports
+   downloaded by hand) and photos. Each file is read right here on this computer or phone, then every line it found
+   waits in a review list (job, category, duplicate check) until Save. Nothing is sent anywhere to read it. */
+const CDROP = { files: [], lines: [], busy: 0 };
+const VENDORS = [[/sherwin[\s-]*williams/i, 'Sherwin-Williams', 'Materials'], [/rodda/i, 'Rodda Paint', 'Materials'], [/miller paint/i, 'Miller Paint', 'Materials'], [/benjamin moore/i, 'Benjamin Moore', 'Materials'],
+  [/\bppg\b/i, 'PPG Paints', 'Materials'], [/kelly[\s-]*moore/i, 'Kelly-Moore', 'Materials'], [/home depot/i, 'Home Depot', 'Materials'], [/lowe'?s/i, "Lowe's", 'Materials'], [/parker paint/i, 'Parker Paint', 'Materials'],
+  [/sunbelt/i, 'Sunbelt Rentals', 'Equipment'], [/united rentals/i, 'United Rentals', 'Equipment'], [/herc rentals/i, 'Herc Rentals', 'Equipment'], [/scaffold/i, null, 'Equipment'],
+  [/chevron/i, 'Chevron', 'Fuel'], [/\bshell\b/i, 'Shell', 'Fuel'], [/\barco\b/i, 'Arco', 'Fuel'], [/76 station|\bunion 76\b/i, '76', 'Fuel'], [/fred meyer fuel|costco gas/i, null, 'Fuel'],
+  [/verizon/i, 'Verizon', 'Office & phone'], [/t-?mobile/i, 'T-Mobile', 'Office & phone'], [/comcast|xfinity/i, 'Comcast', 'Office & phone'], [/google workspace|microsoft 365|adobe|liscio/i, null, 'Office & phone'],
+  [/insurance|state farm|liberty mutual|travelers|the hartford|\bL&I\b|labor (and|&) industries/i, null, 'Insurance'],
+  [/les schwab|jiffy lube|o'?reilly|napa auto|ford credit|toyota financial|\bdmv\b|department of licensing/i, null, 'Vehicles'], [/\brent\b|lease|clark public utilities|\bpud\b|nw natural|waste connections/i, null, 'Rent & utilities'],
+  [/subcontract|pay app(lication)?\b|schedule of values/i, null, 'Subs']];
+const MONS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+const DATE_RX = /\b(\d{4})-(\d{1,2})-(\d{1,2})\b|\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\b|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})\b/i;
+function parseD(s) {
+  if (s instanceof Date) return isNaN(s) ? '' : keyOf(s);
+  const m = String(s || '').match(DATE_RX); if (!m) return '';
+  let y, mo, d;
+  if (m[1]) [y, mo, d] = [+m[1], +m[2], +m[3]]; else if (m[4]) [mo, d, y] = [+m[4], +m[5], +m[6]]; else [mo, d, y] = [MONS[m[7].slice(0, 3).toLowerCase()], +m[8], +m[9]];
+  if (y < 100) y += 2000; if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y > 2000 && y < 2100)) return '';
+  return `${y}-${pad(mo)}-${pad(d)}`;
+}
+const parseAmt = s => { const t = String(s ?? '').trim(); if (!t) return null; const neg = /^\(.*\)$/.test(t) || /^-|-\s*\$|\$\s*-/.test(t) || /\bCR$/i.test(t), n = parseFloat(t.replace(/[^\d.]/g, '')); return isNaN(n) ? null : neg ? -n : n; };
+function guessVendor(text) { const v = VENDORS.find(x => x[0].test(text)); return v || null; }
+// A job is matched by its number, its name, or its street address anywhere in the text.
+function findJob(text) {
+  const T = ' ' + String(text || '').toLowerCase().replace(/\s+/g, ' ') + ' ';
+  for (const j of costJobs()) {
+    const nm = String(j.name || '').toLowerCase(), street = String(j.address || '').split(',')[0].toLowerCase().trim();
+    if (new RegExp(`\\b${j.id.toLowerCase().replace(/[-]/g, '\\-')}\\b`).test(T)) return j.id;
+    if (nm.length >= 4 && T.includes(nm)) return j.id;
+    if (street.length >= 8 && /^\d/.test(street) && T.includes(street)) return j.id;
+  }
+  for (const j of costJobs()) { const w = String(j.name || '').toLowerCase().split(/\s+/).filter(x => x.length > 3).slice(0, 2).join(' '); if (w.length >= 8 && T.includes(w)) return j.id; }
+  return '';
+}
+function catFrom(text) {
+  const t = String(text || '').toLowerCase();
+  return /subcontract|contract labor/.test(t) ? 'Subs' : /material|paint|supplies|coating/.test(t) ? 'Materials' : /fuel|gas(oline)?\b|diesel/.test(t) ? 'Fuel' : /insurance|bond|workers comp|l&i/.test(t) ? 'Insurance'
+    : /equipment|rental|tool/.test(t) ? 'Equipment' : /auto|vehicle|truck|repair|maint/.test(t) ? 'Vehicles' : /meal|travel|lodging|hotel|food/.test(t) ? 'Meals & travel'
+    : /phone|internet|software|office|subscription|accounting|legal|professional/.test(t) ? 'Office & phone' : /rent|utilit|lease|power|water|garbage/.test(t) ? 'Rent & utilities' : '';
+}
+// One PDF or photo = one bill. Totals: the labelled total wins (amount due, balance due, invoice total), else the largest dollar figure.
+function readBill(text, file) {
+  const T = String(text || '').replace(/ /g, ' '), v = guessVendor(T);
+  const lab = /(total\s+amount\s+due|amount\s+due|balance\s+due|total\s+due|invoice\s+total|grand\s+total|total\s+amount|amount\s+paid|\btotal\b)\s*:?\s*(?:usd)?\s*\$?\s*(-?[\d,]+\.\d{2})/ig;
+  let best = null, rank = 99; for (const m of T.matchAll(lab)) { const r = ['total amount due', 'amount due', 'balance due', 'total due', 'invoice total', 'grand total', 'total amount', 'amount paid', 'total'].indexOf(m[1].toLowerCase().replace(/\s+/g, ' ')); if (r >= 0 && r <= rank) { rank = r; best = parseAmt(m[2]); } }
+  if (best == null) { const all = [...T.matchAll(/\$\s?([\d,]+\.\d{2})/g)].map(m => parseAmt(m[1])); if (all.length) best = Math.max(...all); }
+  const dm = T.match(/(?:invoice|bill|statement|order|transaction)?\s*date\s*:?\s*([^\n]{6,24})/i), date = (dm && parseD(dm[1])) || parseD(T);
+  const ref = (T.match(/(?:invoice|inv|bill|statement)\s*(?:#|no\.?|number|num)\s*:?\s*([A-Z0-9][A-Z0-9-]{2,})/i) || [])[1] || '';
+  const firstLine = T.split('\n').map(s => s.trim()).find(s => /[a-z]{3}/i.test(s) && !/invoice|statement|receipt|page \d/i.test(s)) || '';
+  const vendor = v?.[1] || firstLine.slice(0, 40) || file.replace(/\.[^.]+$/, '');
+  const job = findJob(T), cat = /subcontract|pay app/i.test(T) ? 'Subs' : v?.[2] || catFrom(T) || 'Materials';
+  return { date, vendor, amount: best != null ? Math.abs(best) : '', ref, job, cat, kind: /\binvoice\b/i.test(T) ? 'Invoice' : /\bbill\b|statement/i.test(T) ? 'Bill' : 'Receipt' };
+}
+// CSV or a spreadsheet: one line per row. Finds the header row, then date, amount (or debit), vendor, memo, job and account columns.
+const HDR = { date: /^(transaction |posted |posting |invoice |bill )?date$|^date\b/i, amount: /^(amount|total|debit|net amount|paid|charge|cost|amount \(usd\)|open balance|original amount)$/i, debit: /^debit/i, credit: /^credit/i,
+  vendor: /^(vendor|payee|name|merchant|supplier|from|vendor name|payee name)$/i, memo: /^(description|memo|memo\/description|details|note|notes|transaction description)$/i, job: /^(customer|job|project|customer:job|customer\/project|class)$/i, cat: /^(account|category|expense account|split|type of expense|expense category)$/i, ref: /^(num|no\.?|ref|ref no\.?|invoice( #| no\.?)?|bill no\.?|check( #| no\.?)?|doc( #)?)$/i };
+function readRows(rows, file) {
+  const norm = r => r.map(x => String(x ?? '').trim());
+  let hi = -1, col = {};
+  for (let i = 0; i < Math.min(rows.length, 20) && hi < 0; i++) { const r = norm(rows[i]), c = {};
+    r.forEach((h, k) => { for (const [f, rx] of Object.entries(HDR)) if (c[f] == null && rx.test(h)) { c[f] = k; break; } });
+    if (c.date != null && (c.amount != null || c.debit != null)) { hi = i; col = c; } }
+  if (hi < 0) return { err: "Couldn't find Date and Amount columns." };
+  const raw = rows.slice(hi + 1).map(norm).filter(r => r.some(Boolean) && !/^total/i.test(r[0] || '') && !/^total/i.test(r[1] || ''));
+  const amtOf = r => col.debit != null ? (parseAmt(r[col.debit]) ? Math.abs(parseAmt(r[col.debit])) : col.credit != null && parseAmt(r[col.credit]) ? -Math.abs(parseAmt(r[col.credit])) : null) : parseAmt(r[col.amount]);
+  const vals = raw.map(amtOf).filter(n => n), negs = vals.filter(n => n < 0).length, bank = col.debit == null && negs > vals.length * .6;  // bank and card exports show spending as minus
+  const out = [];
+  for (const r of raw) {
+    const d = parseD(r[col.date]), a = amtOf(r); if (!d || !a) continue;
+    if (bank ? a > 0 : a < 0) continue;  // deposits, payments to the card, refunds
+    const memo = col.memo != null ? r[col.memo] : '', vtxt = col.vendor != null && r[col.vendor] ? r[col.vendor] : memo, v = guessVendor(vtxt + ' ' + memo), acct = col.cat != null ? r[col.cat] : '';
+    out.push({ date: d, vendor: (v?.[1] || vtxt || '').replace(/\s{2,}/g, ' ').slice(0, 60), amount: Math.abs(a), ref: col.ref != null ? r[col.ref] : '', job: findJob(`${col.job != null ? r[col.job] : ''} ${memo}`),
+      cat: catFrom(acct) || v?.[2] || catFrom(memo) || 'Other', kind: bank ? 'Receipt' : 'Bill', note: memo && memo !== vtxt ? memo.slice(0, 80) : '' });
+  }
+  return { lines: out };
+}
+function csvParse(txt) {
+  const d = (txt.split('\n')[0].match(/\t/g) || []).length > (txt.split('\n')[0].match(/,/g) || []).length ? '\t' : ',', out = []; let row = [], f = '', q = false;
+  for (let i = 0; i < txt.length; i++) { const c = txt[i];
+    if (q) { if (c === '"') { if (txt[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === d) { row.push(f); f = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && txt[i + 1] === '\n') i++; row.push(f); out.push(row); row = []; f = ''; } else f += c; }
+  if (f || row.length) { row.push(f); out.push(row); }
+  return out;
+}
+// The PDF and Excel readers are big, so they only download the first time a file needs them.
+const VEND = {}, vurl = f => new URL('vendor/' + f, location.href).href;
+const vScript = f => VEND[f] ||= new Promise((ok, no) => { const s = document.createElement('script'); s.src = vurl(f); s.onload = ok; s.onerror = () => { delete VEND[f]; no(new Error('load')); }; document.head.append(s); });
+async function pdfText(buf) {
+  const pdfjs = await (VEND.pdf ||= import(vurl('pdf.min.mjs')).catch(e => { delete VEND.pdf; throw e; }));
+  pdfjs.GlobalWorkerOptions.workerSrc = vurl('pdf.worker.min.mjs');
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise; let out = '';
+  for (let p = 1; p <= Math.min(doc.numPages, 12); p++) { const tc = await (await doc.getPage(p)).getTextContent(); out += tc.items.map(i => i.str + (i.hasEOL ? '\n' : ' ')).join('') + '\n'; }
+  return out;
+}
+async function readFile(file) {
+  const n = file.name, ext = (n.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase() || '', fx = { name: n, n: 0, err: '' };
+  CDROP.files.push(fx); CDROP.busy++; drawDrop();
+  try {
+    let got = [];
+    if (ext === 'pdf' || file.type === 'application/pdf') { const t = await pdfText(await file.arrayBuffer());
+      got = [t.replace(/\s/g, '').length < 20 ? { vendor: n.replace(/\.[^.]+$/, ''), amount: '', date: '', job: '', cat: 'Materials', kind: 'Invoice', ref: '', scan: true } : readBill(t, n)]; }
+    else if (ext === 'csv' || ext === 'txt' || ext === 'tsv' || file.type === 'text/csv') { const r = readRows(csvParse(await file.text()), n); if (r.err) throw new Error(r.err); got = r.lines; }
+    else if (['xlsx', 'xls', 'xlsm', 'ods'].includes(ext)) { await vScript('xlsx.core.min.js'); const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+      for (const sn of wb.SheetNames) { const r = readRows(XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, dateNF: 'yyyy-mm-dd', defval: '' }), n); if (r.lines) got.push(...r.lines); }
+      if (!got.length) throw new Error("Couldn't find Date and Amount columns."); }
+    else if (/^image\//.test(file.type) || ['jpg', 'jpeg', 'png', 'heic', 'webp'].includes(ext)) got = [{ vendor: '', amount: '', date: file.lastModified ? keyOf(new Date(file.lastModified)) : today(), job: '', cat: 'Materials', kind: 'Receipt', ref: '', photo: true }];
+    else throw new Error('Drop a PDF, CSV, Excel file or a photo.');
+    const tc = v => /[a-z]/.test(v) ? v : v.toLowerCase().replace(/\b[a-z]/g, c => c.toUpperCase());
+    got.forEach(l => { l.file = n; l.vendor = tc(l.vendor || ''); if (l.amount !== '' && l.amount != null) l.amount = (+l.amount).toFixed(2); l.on = true; l.id = 'd' + Math.random().toString(36).slice(2, 9); if (!l.job && ['Insurance', 'Office & phone', 'Rent & utilities'].includes(l.cat)) l.job = ''; CDROP.lines.push(l); });
+    fx.n = got.length;
+  } catch (e) { fx.err = /load|import|fetch/i.test(e.message) ? "Couldn't load the file reader. Check the signal and try again." : e.message || "Couldn't read this file."; }
+  CDROP.busy--; dupMark(); drawDrop();
+}
+// Possible duplicates: same amount within 3 days of something already saved (or already in this batch), or the same invoice number.
+function dupMark() {
+  const have = allCost(), seen = [];
+  for (const l of CDROP.lines) {
+    const a = +l.amount || 0, vk = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5), sameV = o => !vk(l.vendor) || !vk(o.vendor) || vk(o.vendor) === vk(l.vendor);
+    const near = o => a && Math.abs((+o.amount || 0) - a) < .01 && l.date && o.date && Math.abs(dDiff(o.date, l.date)) <= 3 && sameV(o);
+    const d = have.find(o => near(o) || (l.ref && o.ref && o.ref === l.ref && (o.vendor || '') === (l.vendor || ''))) || seen.find(near);
+    const was = !!l.dup; l.dup = d ? `${d.vendor || d.cat} ${money(d.amount)} on ${shortD(d.date)}${d.src === 'rcpt' ? ` (${first(d.by)}'s receipt)` : d.src === 'svc' ? ' (vehicle service log)' : d.file && !d.src ? ' (in this batch)' : ''}` : '';
+    if (l.dup && !was && !l.touched) l.on = false; seen.push(l);
+  }
+}
+function costDrop() {
+  const L2 = CDROP.lines, on = L2.filter(l => l.on), need = on.filter(l => !+l.amount || !l.date), opt = (val, t, sel) => `<option value="${esc(val)}"${sel ? ' selected' : ''}>${esc(t)}</option>`;
+  const zone = `<label class="cdz" data-cdz><input type="file" id="cdf" multiple accept=".pdf,.csv,.tsv,.txt,.xlsx,.xls,.xlsm,.ods,image/*" hidden>${UP_I}<b>${desk() ? 'Drop files here' : 'Pick files'}</b>
+    <span>Supplier invoices, sub bills, insurance, phone and rent bills (PDF), bank or card exports (CSV or Excel), receipt photos.</span><em class="dbtn pri">${desk() ? 'or choose files' : 'Choose files'}</em></label>`;
+  const files = CDROP.files.length ? `<div class="cdfs">${CDROP.files.map(f => `<span class="cdfi${f.err ? ' bad' : ''}">${DOC_I}<b>${esc(f.name)}</b><small>${f.err ? esc(f.err) : f.n == null || (CDROP.busy && !f.n) ? 'Reading…' : `${f.n} line${f.n === 1 ? '' : 's'}`}</small></span>`).join('')}</div>` : '';
+  if (!L2.length) return `${zone}${files}<p class="cnote">Files are read right here. Nothing goes to QuickBooks. You check every line before it saves.</p>`;
+  const jobs = costJobs().filter(j => j.status !== 'Complete' || L2.some(l => l.job === j.id));
+  const row = (l, i) => `<div class="cdl${l.on ? '' : ' off'}${l.dup ? ' dup' : ''}"><label class="cdk"><input type="checkbox" data-cdl="${i}|on"${l.on ? ' checked' : ''} aria-label="Save this line"></label>
+    <div class="cdg"><input class="cdv" data-cdl="${i}|vendor" value="${esc(l.vendor)}" placeholder="Vendor" aria-label="Vendor"><span class="amt"><i>$</i><input data-cdl="${i}|amount" inputmode="decimal" value="${esc(l.amount)}" placeholder="0.00" aria-label="Amount"></span>
+      <input type="date" data-cdl="${i}|date" value="${esc(l.date)}" aria-label="Date"><select data-cdl="${i}|cat" aria-label="Category">${COST_CATS.filter(c => c !== 'Labor').map(c => opt(c, c, c === l.cat)).join('')}</select>
+      <select class="cdj" data-cdl="${i}|job" aria-label="Job">${opt('', 'Company overhead (no job)', !l.job)}${jobs.map(j => opt(j.id, j.name, j.id === l.job)).join('')}</select></div>
+    <small class="cdm">${esc(l.file)}${l.ref ? ' · #' + esc(l.ref) : ''}${l.photo ? ' · type the amount from the photo' : l.scan ? ' · scanned PDF, type the amount' : ''}${l.dup ? `<b class="cdd">Already in? ${esc(l.dup)}</b>` : ''}</small></div>`;
+  return `${zone}${files}<div class="cdh"><b>${L2.length} line${L2.length === 1 ? '' : 's'} found</b><span>${L2.filter(l => l.dup).length ? `${L2.filter(l => l.dup).length} look already in, so they start unticked. ` : ''}Check the job and category, then save.</span></div>
+    <div class="card cdlist">${L2.map(row).join('')}</div>
+    ${need.length ? `<p class="ferr">${need.length} ticked line${need.length === 1 ? ' needs' : 's need'} an amount and date.</p>` : ''}
+    <div class="btns"><button class="btn go" data-cx="dsave"${!on.length || need.length ? ' disabled' : ''}>Save ${on.length} cost${on.length === 1 ? '' : 's'} · ${money(on.reduce((t, l) => t + (+l.amount || 0), 0))}</button><button class="btn" data-cx="dclear">Clear</button></div>`;
+}
+function drawDrop() { const p = document.querySelector('[data-ptp="cst|drop"]'); if (!p || S.tab !== 'cost') return; const y = scrollY; p.innerHTML = costDrop(); document.querySelectorAll('[data-ptab="cst|drop"] .ptn').forEach(x => { x.textContent = CDROP.lines.length || ''; }); scrollTo(0, y); }
+function dropSave() {
+  if (!costsReady()) return costsWait();
+  const on = CDROP.lines.filter(l => l.on && +l.amount && l.date), list = S.data.costs ||= [];
+  on.forEach((l, i) => { const o = { id: 'c' + Date.now().toString(36) + i, date: l.date, vendor: (l.vendor || '').trim(), amount: +(+l.amount).toFixed(2), job: l.job, cat: l.cat, kind: l.kind, ref: l.ref || '', note: l.note || '', file: l.file, by: S.me, added: today() }; list.push(o); sSave('cost', o); });
+  const n = on.length, tot = on.reduce((t, l) => t + +l.amount, 0); CDROP.lines = []; CDROP.files = []; buzz();
+  PTAB.cst = 'all'; render(); scrollTo(0, 0); toast(`Saved ${n} cost${n === 1 ? '' : 's'} · ${money(tot)}.`);
+}
+document.addEventListener('click', e => {
+  const c = e.target.closest('[data-cper], [data-cfl], [data-cx]'); if (!c) return; const d = c.dataset;
+  if (d.cper) { buzz(); store.set('cper', d.cper); return render(); }
+  if (d.cfl) { buzz(); store.set('cfl', d.cfl); return render(); }
+  const x = d.cx;
+  if (x === 'close') { S.cjob = null; return closeSheet(); }
+  if (x === 'costs') { buzz(); PTAB.cst = 'co'; store.set('tab_sales', 'cost'); if (side() !== 'sales') setSide('sales'); S.tab = 'cost'; S.q = ''; scrollTo(0, 0); return render('tab'); }
+  if (x === 'radd') return rcptForm({ job: d.job || '' });
+  if (x === 'rall') { S.allRcpt = d.job; return S.job === d.job && !$('#sheet .cjp') ? render() : costJobPage(d.job); }
+  if (x === 'drop') { PTAB.cst = 'drop'; if (S.tab !== 'cost') { S.tab = 'cost'; } closeSheet(); return render(); }
+  if (x === 'add') return costForm({ job: d.job || '' });
+  if (x === 'job') { buzz(); return costJobPage(d.id); }
+  if (x === 'vend') { S.q = d.v; PTAB.cst = 'all'; return render(); }
+  if (x === 'openjob') { S.cjob = null; return openFromSales(d.id); }
+  if (x === 'ct') { S.ctJob = d.id || S.cjob; return ctForm(S.ctJob); }
+  if (x === 'ctsave') { if (!costsReady()) return costsWait(); const j = S.ctJob, v = amt($('#ctv')?.value); (S.data.costCt ||= {})[j] = v; sSave('costct', { id: j, amount: v }); buzz(); closeSheet(); toast(v ? `Contract set to ${money0(v)}.` : 'Contract cleared.'); return costRedraw(); }
+  if (x === 'line') { const l = allCost().find(o => o.key === d.k); if (!l) return; if (l.src === 'rcpt') return rcptForm((S.data.receipts || []).find(r => r.row === l.row)); if (l.src === 'svc') return svcForm((S.data.service || []).find(v => v.row === l.row) || {}); return costForm(l); }
+  if (x === 'fsave') return cfSave();
+  if (x === 'fdel') { if (!costsReady()) return costsWait(); if (!CF.del) { CF.del = true; return drawCF(); } const list = S.data.costs, i = list.findIndex(o => o.id === CF.id), gone = list[i]; list.splice(i, 1); sSave('cost', { id: gone.id }, 'del'); const back = S.cjob && $('#pgkeep .cjp'); CF = null; closeSheet(); render(); if (back) costJobPage(S.cjob);
+    return toast('Cost deleted.', { label: 'Undo', fn: () => { list.push(gone); sSave('cost', gone); render(); } }); }
+  if (x === 'dsave') return dropSave();
+  if (x === 'dclear') { CDROP.lines = []; CDROP.files = []; return drawDrop(); }
+});
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.cf && CF) CF.v[t.dataset.cf] = t.value;
+  if (t.dataset.cdl) { const [i, k] = t.dataset.cdl.split('|'), l = CDROP.lines[+i]; if (!l) return; l.touched = true; l[k] = t.type === 'checkbox' ? t.checked : t.value;
+    if (k === 'on' || k === 'amount' || k === 'date') { if (k !== 'on') dupMark(); const pos = t.selectionStart; drawDrop(); if (k !== 'on') { const n = document.querySelector(`[data-cdl="${i}|${k}"]`); n?.focus(); try { n?.setSelectionRange(pos, pos); } catch (x) {} } } }
+});
+document.addEventListener('change', e => { const t = e.target;
+  if (t.dataset.cf && CF) CF.v[t.dataset.cf] = t.value;
+  if (t.id === 'cdf' && t.files?.length) { [...t.files].forEach(readFile); t.value = ''; } });
+// Computer: drag files from the desktop or the Downloads bar onto the Costs page (any tab of it).
+document.addEventListener('dragover', e => { if (S.tab !== 'cost' || !e.dataTransfer?.types?.includes('Files')) return; e.preventDefault(); document.documentElement.classList.add('cdrag'); });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) document.documentElement.classList.remove('cdrag'); });
+document.addEventListener('drop', e => { if (S.tab !== 'cost' || !e.dataTransfer?.files?.length) return; e.preventDefault(); document.documentElement.classList.remove('cdrag');
+  if (PTAB.cst !== 'drop') { PTAB.cst = 'drop'; render(); } [...e.dataTransfer.files].forEach(readFile); });
+
+/* Demo company: a year of overhead and job bills so every Costs page has something on it. */
+function demoCosts(d) {
+  const t = today(), m0 = fromKey(t.slice(0, 8) + '01'), out = [], D = n => addDays(t, n);
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, id = () => 'dc' + out.length;
+  const add = (date, vendor, amount, job, cat, kind, ref = '', note = '') => { if (date <= t) out.push({ id: id(), date, vendor, amount: Math.round(amount * 100) / 100, job, cat, kind, ref, note, by: d.demoUser }); };
+  for (let i = 11; i >= 0; i--) {
+    const y = m0.getFullYear(), m = m0.getMonth() - i, k = n => keyOf(new Date(y, m, n));
+    add(k(1), 'Pacific Shop Rentals', 1450, '', 'Rent & utilities', 'Bill', '', 'Shop and yard');
+    add(k(3), 'Northwest Contractors Insurance', 1862.5, '', 'Insurance', 'Bill', '', 'General liability + auto');
+    add(k(8), 'Verizon', 286 + Math.round(rnd() * 40), '', 'Office & phone', 'Bill');
+    add(k(12), 'Clark Public Utilities', 140 + Math.round(rnd() * 90), '', 'Rent & utilities', 'Bill');
+    add(k(15), 'Ford Credit', 812.4, '', 'Vehicles', 'Bill', '', 'F-250 payment');
+    add(k(20), 'Bookkeeping & payroll service', 325, '', 'Office & phone', 'Bill');
+  }
+  const sw = (n, job, amt, note) => add(D(n), 'Sherwin-Williams', amt, job, 'Materials', 'Invoice', 'SW' + (4400 + out.length), note);
+  sw(-58, 'D-098', 3480.22, 'Duration exterior, 40 gal'); sw(-44, 'D-098', 1215.6); sw(-38, 'D-101', 2860.4, 'ProMar 200, 55 gal'); sw(-24, 'D-101', 1974.15); sw(-9, 'D-101', 842.3);
+  sw(-30, 'D-103', 1388.9); sw(-12, 'D-103', 655.75); sw(-40, 'D-102', 6420, 'Macropoxy 646 + Sher-Glass'); sw(-15, 'D-102', 3910.5);
+  add(D(-35), 'Sunbelt Rentals', 1840, 'D-102', 'Equipment', 'Invoice', 'SB-77310', '60 ft boom lift, 2 weeks'); add(D(-14), 'Sunbelt Rentals', 920, 'D-102', 'Equipment', 'Invoice', 'SB-78102', 'Boom lift, 1 week');
+  add(D(-26), 'Columbia Blast & Coat', 14800, 'D-102', 'Subs', 'Invoice', '1043', 'Abrasive blast, clarifier 1'); add(D(-6), 'Columbia Blast & Coat', 9650, 'D-102', 'Subs', 'Invoice', '1051', 'Abrasive blast, clarifier 2');
+  add(D(-50), 'Rapid Scaffold Co.', 2650, 'D-098', 'Equipment', 'Invoice', 'RS-2290', 'Scaffold, north elevation'); add(D(-20), 'Rodda Paint', 486.3, 'D-104', 'Materials', 'Invoice', '88213');
+  add(D(-18), 'Home Depot', 212.48, 'D-104', 'Materials', 'Receipt'); add(D(-3), 'Home Depot', 96.12, '', 'Equipment', 'Receipt', '', 'Shop tools');
+  d.costs = out;
+  d.costCt = { 'D-101': 61500, 'D-103': 23800, 'D-104': 47200, 'D-098': 38900 };
+}
+
 function demoSales(d) {
   const t = today(), D = n => addDays(t, n);
   d.cos = [['c1', 'Ridgeline Construction', 'GC', 'Vancouver', { pay: 'Net 30', ret: 5, days: 41, daysN: 14, coi: D(160), msa: D(-300) }], ['c2', 'Northfork Contractors', 'GC', 'Ridgefield', { pay: 'Net 45', ret: 5, days: 52, daysN: 8, coi: D(18), msa: D(-500) }],

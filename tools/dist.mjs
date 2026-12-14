@@ -13,6 +13,9 @@ copyFileSync('www/index.html', 'docs/index.html');
 // first-time setup from the working folder: copy assets if docs/ doesn't have them yet
 for (const f of ['topo-desk.svg', 'demo.json', 'icon-pc-512.png', 'manifest-pc.webmanifest', 'sc-week.png', 'sc-cal.png', 'sc-newjob.png', 'sc-receipt.png', 'icon-pc-16.png', 'icon-pc-32.png', 'icon-pc-48.png', 'icon-pc-64.png', 'icon-pc-96.png', 'icon-pc-128.png', 'icon-pc-256.png', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'fonts/archivo.woff2'])
   if (!existsSync('docs/' + f) && existsSync('www/' + f)) copyFileSync('www/' + f, 'docs/' + f);
+// PDF and Excel readers for Admin > Costs > Drop files (downloaded only when a file needs them)
+mkdirSync('docs/vendor', { recursive: true });
+for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs', 'xlsx.core.min.js', 'pdfjs-LICENSE', 'xlsx-LICENSE']) copyFileSync('www/vendor/' + f, 'docs/vendor/' + f);
 writeFileSync('docs/sw.js', readFileSync('src/sw.js', 'utf8').replace('__BUILD__', stamp));
 const js = readFileSync('docs/app.js', 'utf8');
 for (const bad of ['mockKeys', 'data.json']) if (js.includes(bad)) { console.error('preview data leaked into build: ' + bad); process.exit(1); }

@@ -1395,7 +1395,8 @@ function sales_(merge) {
   var bids = [];
   rows_(ss, 'Bids').forEach(function (r) { var d; try { d = JSON.parse(String(r.data || '')); } catch (e) { return; } if (d && d.id) bids.push(d); });
   var cfg; try { cfg = JSON.parse(PropertiesService.getScriptProperties().getProperty('propCfg') || 'null'); } catch (e) { cfg = null; }
-  return { bids: bids, cos: cos, people: people, propCfg: cfg || PROP_DEF };
+  var ct; try { ct = JSON.parse(PropertiesService.getScriptProperties().getProperty('costCt') || '{}'); } catch (e) { ct = {}; }
+  return { bids: bids, cos: cos, people: people, propCfg: cfg || PROP_DEF, costs: merge ? costs_(ss, tz) : [], costCt: ct || {} };
 }
 function salesRow_(sh, head, id) {
   var c = head.indexOf('id'); if (c < 0 || sh.getLastRow() < 2) return 0;
@@ -1464,9 +1465,45 @@ function saveSales_(b, me) {
   if (!lock.tryLock(15000)) return { ok: false, error: 'Someone else is saving. Try again in a moment.' };
   try { return salesWrite_(ss, kind, op, id, it, clip); } finally { lock.releaseLock(); }
 }
+/* Admin > Costs (2026-12-14): office bills, invoices and receipts that were downloaded and dropped in (no QuickBooks).
+   One row per cost on the Costs tab. Job holds the job ID, blank for company overhead. The last 400 days go to the app.
+   A row typed with no ID (by a person, or by Claude from a file sent in chat) gets one the next time the app loads. */
+var COSTS_H = ['ID', 'Date', 'Vendor', 'Amount', 'Job', 'Category', 'Type', 'Ref #', 'Note', 'File', 'Entered by', 'Added'];
+var COST_CATS_ = ['Materials', 'Subs', 'Equipment', 'Fuel', 'Vehicles', 'Meals & travel', 'Insurance', 'Office & phone', 'Rent & utilities', 'Other'];
+function costs_(ss, tz) {
+  var sh = ss.getSheetByName('Costs'); if (!sh || sh.getLastRow() < 2) return [];
+  var since = Utilities.formatDate(new Date(Date.now() - 400 * 864e5), tz, 'yyyy-MM-dd'), jobs = {}, out = [], needId = [];
+  rows_(ss, 'Jobs').forEach(function (r) { var id = txt_(r, 'job id').toUpperCase(), nm = txt_(r, 'job name'); if (id) { jobs[id.toLowerCase()] = id; if (nm) jobs[nm.toLowerCase()] = id; } });
+  rows_(ss, 'Costs').forEach(function (r) {
+    var date = ymd_(r.date, tz), amount = Math.round(num_(r.amount) * 100) / 100; if (!date || !amount) return;
+    var id = txt_(r, 'id'); if (!id) { id = 'c' + Utilities.getUuid().slice(0, 8); needId.push([r._row, id]); }
+    if (date < since) return;
+    var job = txt_(r, 'job'); if (jobs[job.toLowerCase()]) job = jobs[job.toLowerCase()];
+    if (/^(overhead|company|company overhead|none|-)$/i.test(job)) job = '';
+    var cat = txt_(r, 'category'); if (COST_CATS_.indexOf(cat) < 0) cat = 'Other';
+    out.push({ id: id, date: date, vendor: txt_(r, 'vendor'), amount: amount, job: job, cat: cat, kind: txt_(r, 'type') || 'Bill', ref: txt_(r, 'ref #'), note: txt_(r, 'note'), file: txt_(r, 'file'), by: txt_(r, 'entered by') });
+  });
+  if (needId.length) { var lock = LockService.getScriptLock(); if (lock.tryLock(3000)) { try { var c = salesHead_(sh).indexOf('id') + 1; if (c) needId.forEach(function (x) { sh.getRange(x[0], c).setValue(x[1]); }); } finally { lock.releaseLock(); } } }
+  return out;
+}
 // The write itself. The caller holds the script lock.
 function salesWrite_(ss, kind, op, id, it, clip) {
   {
+    if (kind === 'costct') { var P = PropertiesService.getScriptProperties(), m = {}; try { m = JSON.parse(P.getProperty('costCt') || '{}') || {}; } catch (e) { m = {}; }
+      var a = Math.round(num_(it.amount) * 100) / 100; if (a > 0) m[id] = a; else delete m[id]; P.setProperty('costCt', JSON.stringify(m)); return { ok: true }; }
+    if (kind === 'cost') {
+      var shc = tab_(ss, 'Costs', COSTS_H, [90, 100, 200, 100, 80, 130, 90, 110, 260, 200, 130, 100]), hc = salesHead_(shc), rc = salesRow_(shc, hc, id);
+      if (op === 'del') { if (rc) shc.deleteRow(rc); return { ok: true }; }
+      var amt = Math.round(num_(it.amount) * 100) / 100, d = clip(it.date, 10);
+      if (!(amt > 0)) return { ok: false, error: 'Type the amount.' };
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return { ok: false, error: 'Pick the date on the bill.' };
+      var cv = rc ? shc.getRange(rc, 1, 1, hc.length).getValues()[0] : hc.map(function () { return ''; }), put = function (h, v) { if (hc.indexOf(h) >= 0) cv[hc.indexOf(h)] = v; };
+      put('id', id); put('date', new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10))); put('vendor', clip(it.vendor, 120)); put('amount', amt); put('job', clip(it.job, 40));
+      put('category', COST_CATS_.indexOf(it.cat) >= 0 ? it.cat : 'Other'); put('type', clip(it.kind, 20)); put('ref #', clip(it.ref, 60)); put('note', clip(it.note, 500)); put('file', clip(it.file, 200));
+      if (!rc) { put('entered by', clip(it.by, 80)); put('added', new Date()); }
+      shc.getRange(rc || firstEmpty_(shc, ['id', 'date', 'amount']), 1, 1, hc.length).setValues([cv]);
+      return { ok: true };
+    }
     if (kind === 'cfg') { var ln = function (a) { return (a || []).map(function (x) { return clip(x, 200); }).filter(String).slice(0, 30); };
       PropertiesService.getScriptProperties().setProperty('propCfg', JSON.stringify({ incl: ln(it.incl), excl: ln(it.excl), terms: clip(it.terms, 600) })); return { ok: true }; }
     if (kind === 'bid') {
