@@ -250,8 +250,8 @@ async function load(manual) {
     let d = await r.json();
     if (!DEMO && CQ().length) { S.offline = false; setTimeout(() => load(), 50); return render(); }  // tapped again while this was loading: send that first, then refresh
     if (DEMO) { d = demoDates(d); demoLabor(d); demoVehicles(d); demoSales(d); demoCosts(d); }
-    if (DEMO && /[?&]view\b/.test(location.search)) { d.demoUser = 'Sharon'; d.viewOnly = true; d.hours = []; d.receipts = []; }
-    if (DEMO) { d.me = d.demoUser; d.canEdit = !/[?&](crew|view)\b/.test(location.search); if (!d.canEdit) { d.myHours = (d.hours || []).filter(h => h.who === d.me).map(({ rate, ...h }) => h); d.myPto = (d.pto || []).filter(p => p.who === d.me); delete d.hours; delete d.pay; delete d.pto; } }
+    if (DEMO && /[?&]view\b/.test(location.search)) { d.demoUser = 'Sharon'; d.viewOnly = true; }
+    if (DEMO) { d.me = d.demoUser; d.canEdit = !/[?&]crew\b/.test(location.search); if (!d.canEdit) { d.myHours = (d.hours || []).filter(h => h.who === d.me).map(({ rate, ...h }) => h); d.myPto = (d.pto || []).filter(p => p.who === d.me); delete d.hours; delete d.pay; delete d.pto; } }
     else if (__PREVIEW__) { d.me = (d.mockKeys || {})[S.key] || null; d.canEdit = (d.mockEditors || []).includes(d.me); if (!d.canEdit) { d.myReceipts = (d.receipts || []).filter(r => r.by === d.me); delete d.receipts; } } // preview only: sample data carries test codes
     if (!d.canEdit && d.jobs) d.jobs = d.jobs.filter(j => !isOH(j));
     if (d.sales) { Object.assign(d, (SQ.length || S.sBusy) && S.data?.bids ? { bids: S.data.bids, cos: S.data.cos, people: S.data.people, propCfg: S.data.propCfg, costs: S.data.costs, costCt: S.data.costCt } : d.sales); delete d.sales; }  // Sales side (office only)
@@ -1660,7 +1660,7 @@ function jobScreen() {
       ['sched', 'Schedule', wk.length ? `<div class="card">${wk.map(r => `<div class="sr"><div class="sd">${fmtDay(r.date, { weekday: 'short', month: 'short', day: 'numeric' })}<span>${time12(r.start)}</span></div><div class="c">${crewChips(r.crew)}</div></div>`).join('')}</div>` : '<div class="card"><div class="empty">Nothing on the schedule.</div></div>'],
       ['site', 'Site', `<div class="sech"><div class="sec">Site &amp; contacts</div>${canEdit() ? '<button class="addl" data-act="jedit">Edit</button>' : ''}</div><div class="card">${Object.keys(site).length ? `<dl class="kv">${[['Contact', site.contact], ['Phone', site.phone], ['Email', site.email], ['Access', site.access]].filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${linkify(v)}</dd>`).join('')}</dl>` : '<div class="empty">No site contact entered yet.</div>'}</div>`],
       ['rp', 'Reports', rpSection(j)],
-      ...(viewOnly() ? [] : [['cost', 'Costs', rcptSection(j)]])])}
+      ['cost', 'Costs', rcptSection(j)]])}
   </div></main>`;
 }
 function settings() {
@@ -1732,6 +1732,16 @@ const canEdit = () => !!S.data?.canEdit;
 // A view-only link (Role "View only" on the Crew tab): sees the schedule, jobs and reports, never signs in or changes anything.
 const viewOnly = () => !!S.data?.viewOnly;
 const VIEW_MSG = 'This link is view only, so nothing can be changed here.';
+// Everything that adds, edits, deletes, signs in or sends. A view-only link doesn't show these, and a tap on one is stopped.
+const VIEW_BLOCK = ['addpick', 'jedit', 'fsave', 'sadd', 'radd', 'pinedit', 'fdel', 'svcadd', 'hadd', 'edadd', 'csave', 'addmenu', 'vedit', 'vadd', 'tsfixln', 'rsave', 'rpsend', 'pushask', 'ptsetsave', 'ptsend', 'ptome', 'ptask', 'ptadd', 'pinsave', 'pindel', 'nlnew', 'hsave', 'hdel', 'edsave', 'eddel', 'tsrev', 'widgets'].map(a => `[data-act="${a}"]`)
+  .concat(['addm', 'addp', 'altadd', 'altdel', 'altedit', 'altok', 'badd', 'bedit', 'bidit', 'cedit', 'chk', 'gcadd', 'gcdel', 'gcwon', 'lostall', 'lwhy', 'merge', 'mkjob', 'nobid', 'padd', 'pass', 'pedit', 'reopen', 'sendall', 'stdedit', 'fsave2'].map(a => `[data-sx="${a}"]`))
+  .concat(['add', 'ct', 'ctsave', 'dclear', 'drop', 'dsave', 'fdel', 'fsave', 'line', 'radd'].map(a => `[data-cx="${a}"]`))
+  .concat(['[data-edrow]', '[data-sidx]', '[data-rrow]', '[data-rpnew]', '[data-tsfix]', '[data-tldel]', '[data-tlcopy]', '[data-tladd]', '[data-ptok]', '[data-ptno]', '[data-ptdel]', '[data-wrate]', '[data-csign]', '[data-nlmatch]', '[data-svc]', '[data-pickjob]', '.fab', '.tplus', '.pen', '.tpen', '.addl', '.edb']).join(',');
+window.addEventListener('click', e => { if (!viewOnly()) return; const t = e.target.closest?.(VIEW_BLOCK); if (!t) return; e.preventDefault(); e.stopImmediatePropagation(); toast(VIEW_MSG); }, true);
+window.addEventListener('dragstart', e => { if (viewOnly()) e.preventDefault(); }, true);
+// Last line of defense: no change leaves this device from a view-only link (layout prefs still sync).
+{ const f0 = window.fetch.bind(window);
+  window.fetch = (u, o) => { if (viewOnly() && o?.method === 'POST' && String(u) === String(DATA_URL)) { let a = ''; try { a = JSON.parse(o.body).action; } catch {} if (a !== 'prefs') return Promise.resolve(new Response(JSON.stringify({ ok: false, error: VIEW_MSG }), { headers: { 'Content-Type': 'application/json' } })); } return f0(u, o); }; }
 const PENCIL = I('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', 16);
 const PUSHPIN = I('<path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 16v5"/>', 18);
 // Pinned note: one message from Riley or Paul at the top of everyone's Today page. Nothing shows when it's empty.
@@ -2909,7 +2919,7 @@ document.addEventListener('contextmenu', e => {
   ctxOpen(e);
 });
 function ctxOpen(e) {
-  if (!S.data || S.dEdit) return;
+  if (!S.data || S.dEdit || viewOnly()) return;
   if (ctxOther(e)) return;  // people, bids, GCs and contacts have their own menus
   const el = e.target.closest('[data-edrow], .card[data-vt], .jl[data-job], .jrow[data-job], .lg[data-job], .as[data-job], [data-cj], .jhd, tr[data-lsheet^="job|"]');
   if (!el) return ctxClose();
@@ -3242,6 +3252,7 @@ addEventListener('popstate', () => {
 });
 function navTab(to) { if (to === 'today') navHome(); else if (to !== S.tab || S.job) navPush(['tab', S.tab]); }
 function render2() {
+  document.documentElement.classList.toggle('vo', viewOnly());
   // The Week tab is now part of Calendar (the week shows under the month): old links and shortcuts land there.
   if (S.tab === 'week') { S.tab = 'cal'; S.sel = S.week === mondayOf(today()) ? today() : S.week; S.month = S.sel.slice(0, 8) + '01'; }
   if (S.key && !S.bad && !S.offline && !S.data) return skeletonScreen();
@@ -4018,7 +4029,7 @@ function costsScreen() {
   const head = desk() ? dBar('Costs', { search: ['sq2', ph],
     acts: `${cperSeg()}<button class="dbtn" data-cx="drop">${UP_I}Drop files</button><button class="dbtn pri" data-cx="add">${PLUS}Add a cost</button>` }) : sHead(ph);
   $('#app').innerHTML = `${head}<main class="w sales costs">${desk() ? '' : cperSeg()}
-    ${ptabs('cst', [['co', 'Company', costCo(R, T, P)], ['job', 'By job', costByJob()], ['all', 'All costs', costAll(R, T, s), T.lines.length], ['drop', 'Drop files', costDrop(), CDROP.lines.length]])}</main>`;
+    ${ptabs('cst', [['co', 'Company', costCo(R, T, P)], ['job', 'By job', costByJob()], ['all', 'All costs', costAll(R, T, s), T.lines.length], ...(viewOnly() ? [] : [['drop', 'Drop files', costDrop(), CDROP.lines.length]])])}</main>`;
   if (s && PTAB.cst !== 'all') { PTAB.cst = 'all'; return costsScreen(); }
 }
 function costCo(R, T, P) {

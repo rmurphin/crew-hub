@@ -2060,6 +2060,9 @@ html.desk .cd .hpl em{display:inline}
 .rbtn.hcard{background:var(--holbg),var(--card);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--hol) 55%,transparent)}
 .rbtn.hcard svg{color:var(--hol);fill:currentColor}
 .rbtn.hcard::after{display:none}
+/* View-only link: no add, edit or sign-in controls anywhere (taps on them are stopped too) */
+html.vo :is(.fab,.tplus,.pen,.tpen,.addl,.edb,.dgrip,[data-act=addpick],[data-act=jedit],[data-act=sadd],[data-act=radd],[data-act=pinedit],[data-act=hadd],[data-act=edadd],[data-act=addmenu],[data-act=vadd],[data-act=vedit],[data-act=svcadd],[data-act=pushask],[data-act=ptome],[data-act=nlnew],[data-act=widgets],[data-act=tsrev],[data-act=tsfixln],[data-sx=badd],[data-sx=gcadd],[data-sx=padd],[data-sx=bedit],[data-sx=cedit],[data-sx=pedit],[data-sx=mkjob],[data-sx=nobid],[data-cx=add],[data-cx=radd],[data-cx=ct],[data-cx=drop],[data-rpnew]){display:none!important}
+html.vo [data-edrow],html.vo [data-sidx],html.vo [data-rrow]{cursor:default}
 </style>
 </head>
 <body>
