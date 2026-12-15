@@ -51,6 +51,7 @@
 // The 15-minute auto sign-out run rebuilds it, so opening the app almost never waits on a full rebuild.
 var CACHE_SECONDS = 900;
 var DONE = /^(complete|completed|done|closed|cancel)/i;
+var VIEWER_ = /view[\s-]*only|viewer/i;  // Crew tab Role for a link that can look but not change anything
 
 function doGet(e) {
   var code = String((e && e.parameter && e.parameter.u) || '').trim().toLowerCase();
@@ -64,6 +65,10 @@ function doGet(e) {
       // Vehicles: everything for editors; the crew get the names and last odometer reading (for the receipt form).
       out.vehicles = data.editors[me] ? (data.vehicles || []) : (data.vehicles || []).filter(function (v) { return v.active; }).map(function (v) { return { name: v.name, last: v.last, lastDate: v.lastDate, active: true }; });
       if (data.editors[me]) out.service = data.service || [];
+      if (data.viewers && data.viewers[me]) {  // view-only link: schedule, jobs and reports; no pay, hours, receipts or vehicles
+        out.viewOnly = true; out.canEdit = false; out.vehicles = []; out.prefs = prefs_(me); out.myHours = []; out.myReceipts = []; out.myPto = [];
+        return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+      }
       if (data.editors[me]) out.sales = sales_(true);  // Sales side: bids, GCs, people, proposal lines (office only)
       out.prefs = prefs_(me);  // this person's layout and pinned jobs (same on every computer)
       out.pushPub = PropertiesService.getScriptProperties().getProperty('pushPub') || '';  // sign-out reminder: the sender's public push key
@@ -96,9 +101,11 @@ function doPost(e) {
 // receipts, reports). That keeps a sign-in or a timesheet change to about a second.
 var LABOR_ACTIONS = { prefs: 1, clock: 1, hours: 1, review: 1, weekrate: 1, pto: 1, push: 1, pushdue: 1, punch: 1, sales: 1, invite: 1 };
 function laborData_(ss) {
-  var codes = {}, editors = {}, crew = [], pay = {}, jobs = [];
+  var codes = {}, editors = {}, crew = [], pay = {}, jobs = [], viewers = {};
   rows_(ss, 'Crew').forEach(function (r) {
     var name = txt_(r, 'name'); if (!name || !isTrue_(r.active)) return;
+    var code0 = txt_(r, 'link code').toLowerCase();
+    if (VIEWER_.test(txt_(r, 'role'))) { viewers[name] = true; if (code0) codes[code0] = name; return; }  // view-only link: not crew, can't edit
     crew.push({ name: name });
     var rate = Number(String(r['pay rate ($/hr)'] || '').replace(/[$,\s]/g, '')); if (rate > 0) pay[name] = Math.round(rate * 100) / 100;
     if (isTrue_(r['can edit'])) editors[name] = true;
@@ -109,12 +116,13 @@ function laborData_(ss) {
     var rate = Number(r['prevailing wage ($/hr)']);
     jobs.push({ id: id, pw: rate > 0 ? { rate: Math.round(rate * 100) / 100 } : null, subs: subs_(r), address: txt_(r, 'address') });
   });
-  return { codes: codes, editors: editors, crew: crew, pay: pay, jobs: jobs, hours: [] };
+  return { codes: codes, editors: editors, viewers: viewers, crew: crew, pay: pay, jobs: jobs, hours: [] };
 }
 function save_(b) {
   var ss = SpreadsheetApp.getActive(), tz = ss.getSpreadsheetTimeZone();
   var data = LABOR_ACTIONS[b.action] ? laborData_(ss) : build_(), me = data.codes[String(b.u || '').trim().toLowerCase()];
   if (!me) return { ok: false, error: 'This link no longer works.' };
+  if (data.viewers && data.viewers[me]) return b.action === 'prefs' ? savePrefs_(b, me) : { ok: false, error: 'This link is view only, so nothing can be changed here.' };
   if (b.action === 'rcpt') return saveReceipt_(b, data, me);  // anyone signed in can send receipts
   if (b.action === 'report') return saveReport_(b, data, me);  // anyone on that day's crew
   if (b.action === 'clock') return saveClock_(b, data, me);  // anyone, for themselves, today only
@@ -540,10 +548,12 @@ function build_() {
   };
 
   // Crew: active people with a name. Codes stay on the server.
-  var codes = {}, crew = [], editors = {}, pay = {};
+  var codes = {}, crew = [], editors = {}, pay = {}, viewers = {};
   rows_(ss, 'Crew').forEach(function (r) {
     var name = txt_(r, 'name');
     if (!name || !isTrue_(r.active)) return;
+    var code0 = txt_(r, 'link code').toLowerCase();
+    if (VIEWER_.test(txt_(r, 'role'))) { viewers[name] = true; if (code0) codes[code0] = name; return; }  // view-only link: not crew, can't edit
     crew.push({ name: name, role: txt_(r, 'role') });
     var rate = Number(String(r['pay rate ($/hr)'] || '').replace(/[$,\s]/g, ''));
     if (rate > 0) pay[name] = Math.round(rate * 100) / 100;
@@ -660,8 +670,22 @@ function build_() {
                    progress: progress, notes: txt_(r, 'what got done'), issues: list('held up by'), issueNote: txt_(r, 'what happened'), need: txt_(r, 'need tomorrow') });
   });
   var hours = hours_(ss);
-  return { codes: codes, editors: editors, crew: crew, jobs: jobs, doneJobs: doneJobs, schedule: schedule, receipts: receipts, pinned: pinned, reports: reports, updated: updated || null,
+  autoStart_(ss, jobs, hours, receipts, tz);
+  return { codes: codes, editors: editors, viewers: viewers, crew: crew, jobs: jobs, doneJobs: doneJobs, schedule: schedule, receipts: receipts, pinned: pinned, reports: reports, updated: updated || null,
            pay: pay, hours: hours, pto: pto_(ss), laborRules: laborRules_(), vehicles: vs.vehicles, service: vs.service };
+}
+
+// A job that has any cost on it (hours, a receipt, or a bill on the Costs tab) has started. Jobs still marked
+// Not Started (or blank) are switched to In Progress, on the Jobs tab too. Finished jobs are never touched.
+function autoStart_(ss, jobs, hours, receipts, tz) {
+  var used = {};
+  hours.forEach(function (h) { used[h.job] = 1; });
+  receipts.forEach(function (r) { used[r.job] = 1; });
+  try { costs_(ss, tz).forEach(function (c) { if (c.job) used[c.job] = 1; }); } catch (err) { /* no Costs tab yet */ }
+  var todo = jobs.filter(function (j) { return used[j.id] && /^(not started)?$/i.test(String(j.status || '').trim()); });
+  if (!todo.length) return;
+  var sh = ss.getSheetByName('Jobs'), c = salesHead_(sh).indexOf('status') + 1;
+  todo.forEach(function (j) { j.status = 'In Progress'; if (c && j.row) { try { sh.getRange(j.row, c).setValue('In Progress'); } catch (err) { /* shown in the app anyway */ } } });
 }
 
 /* Rows as objects keyed by lowercase header. r._shown holds what the cell displays (used for times). */
