@@ -2046,6 +2046,20 @@ html.desk .cdg{grid-template-columns:minmax(160px,1.4fr) 130px 150px 150px minma
 .cjad{display:inline-flex;gap:14px}
 .cgo{display:inline-flex;margin-top:10px;font-size:14px;font-weight:750}.dk.big .cgo{margin:6px 0 0;font-size:13px}
 .cjk+.sec,.cjk+.sech{margin-top:18px}
+/* Company holidays: striped red, never a solid bar or chip, so they can't pass for a job */
+:root{--hol:#d0354f;--holbg:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--hol) 13%,transparent) 0 5px,color-mix(in srgb,var(--hol) 4%,transparent) 5px 10px)}
+.cd.hol{background:var(--holbg)}
+.hpl{display:inline-flex;align-items:center;gap:3px;color:var(--hol);font-size:10.5px;font-weight:850;line-height:1;max-width:100%}
+.hpl svg{width:13px;height:13px;flex:none;fill:currentColor;stroke:currentColor}
+.hpl em{font-style:normal;display:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.desk .cd .hpl{align-self:flex-start;padding:3px 7px;border-radius:calc(7px*var(--sq));corner-shape:superellipse(1.5);border:1.5px dashed var(--hol);background:var(--card);font-size:12px;flex:none}
+html.desk .cd .hpl em{display:inline}
+.hday{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:8px;row-gap:1px;margin:2px 10px 10px;padding:10px 12px;border-radius:calc(12px*var(--sq));corner-shape:superellipse(1.5);background:var(--holbg);border:1.5px dashed color-mix(in srgb,var(--hol) 60%,transparent);color:var(--ink);font-size:14px}
+.hday svg{color:var(--hol);fill:currentColor;flex:none}
+.hday span{grid-column:2;color:var(--mute);font-size:12.5px}
+.rbtn.hcard{background:var(--holbg),var(--card);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--hol) 55%,transparent)}
+.rbtn.hcard svg{color:var(--hol);fill:currentColor}
+.rbtn.hcard::after{display:none}
 </style>
 </head>
 <body>

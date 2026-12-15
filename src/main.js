@@ -17,6 +17,23 @@ const today = () => keyOf(new Date());
 const mondayOf = k => { const d = fromKey(k); return addDays(k, -((d.getDay() + 6) % 7)); };
 const sundayOf = k => addDays(k, -fromKey(k).getDay());  // the calendar's weeks start on Sunday (payroll weeks stay Mon-Sun)
 const fmtDay = (k, o) => fromKey(k).toLocaleDateString('en-US', o);
+// Company holidays: no work, shown on every calendar in their own striped style so nobody mistakes one for a job.
+// A holiday on a Saturday is off the Friday before; on a Sunday, the Monday after.
+const HOLI = {};
+function holidays(y) {
+  if (HOLI[y]) return HOLI[y];
+  const nth = (m, wd, n) => { const d = new Date(y, m, 1); d.setDate(1 + (wd - d.getDay() + 7) % 7 + (n - 1) * 7); return d; };
+  const last = (m, wd) => { const d = new Date(y, m + 1, 0); d.setDate(d.getDate() - (d.getDay() - wd + 7) % 7); return d; };
+  const obs = d => { const w = d.getDay(); if (w === 6) d.setDate(d.getDate() - 1); else if (w === 0) d.setDate(d.getDate() + 1); return d; };
+  const tg = nth(10, 4, 4), fri = new Date(tg); fri.setDate(tg.getDate() + 1);
+  const list = [[obs(new Date(y, 0, 1)), "New Year's Day"], [last(4, 1), 'Memorial Day'], [obs(new Date(y, 6, 4)), 'Independence Day'], [nth(8, 1, 1), 'Labor Day'],
+    [tg, 'Thanksgiving'], [fri, 'Day after Thanksgiving'], [obs(new Date(y, 11, 25)), 'Christmas Day']];
+  return (HOLI[y] = Object.fromEntries(list.map(([d, n]) => [keyOf(d), n])));
+}
+// New Year's on a Saturday is observed Friday Dec 31 of the year before, so look one year ahead too.
+const holiday = k => { const y = +k.slice(0, 4); return holidays(y)[k] || holidays(y + 1)[k] || ''; };
+const HSHORT = { "New Year's Day": "New Year's", 'Independence Day': 'July 4th', 'Day after Thanksgiving': 'Holiday', 'Christmas Day': 'Christmas' };
+const nextHoliday = (k = today(), within = 30) => { for (let i = 0; i <= within; i++) { const d = addDays(k, i), n = holiday(d); if (n) return { d, n, in: i }; } return null; };
 const first = n => String(n || '').split(' ')[0];
 const time12 = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${(h % 12) || 12}:${pad(m || 0)} ${h < 12 ? 'AM' : 'PM'}`; };
 // Demo link (?demo): made-up company data, changes stay on the screen only, and it never touches a real sign-in or saved schedule.
@@ -160,7 +177,7 @@ const subsOf = id => id === 'SHOP' ? (rules().shopSubs || []) : (jobById(id)?.su
 const lineName = e => (jobById(e.job)?.name || e.job) + (e.sub ? ' · ' + e.sub : '');
 const NJ_I = { DRIVE: I('<path d="M5 16V11l2-5h10l2 5v5"/><path d="M3 16h18v3H3z"/><circle cx="7.5" cy="19" r="1.5"/><circle cx="16.5" cy="19" r="1.5"/>', 18), SHOP: I('<path d="M3 10l9-6 9 6v10H3z"/><path d="M9 20v-6h6v6"/>', 18) };
 const rowsOn = k => (S.data?.schedule || []).filter(r => r.date === k).sort((a, b) => (a.start || '99').localeCompare(b.start || '99'));
-const mineOn = k => rowsOn(k).filter(r => r.crew.includes(S.me));
+const mineOn = k => rowsOn(k).filter(r => r.crew.includes(S.me) || viewOnly() && r.job);  // a view-only link follows every crew
 const cleanAddr = a => String(a || '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
 const city = a => { const p = cleanAddr(a).split(','); return p.length > 1 ? p[p.length - 2].trim() : ''; };
 
@@ -233,7 +250,8 @@ async function load(manual) {
     let d = await r.json();
     if (!DEMO && CQ().length) { S.offline = false; setTimeout(() => load(), 50); return render(); }  // tapped again while this was loading: send that first, then refresh
     if (DEMO) { d = demoDates(d); demoLabor(d); demoVehicles(d); demoSales(d); demoCosts(d); }
-    if (DEMO) { d.me = d.demoUser; d.canEdit = !/[?&]crew\b/.test(location.search); if (!d.canEdit) { d.myHours = (d.hours || []).filter(h => h.who === d.me).map(({ rate, ...h }) => h); d.myPto = (d.pto || []).filter(p => p.who === d.me); delete d.hours; delete d.pay; delete d.pto; } }
+    if (DEMO && /[?&]view\b/.test(location.search)) { d.demoUser = 'Sharon'; d.viewOnly = true; d.hours = []; d.receipts = []; }
+    if (DEMO) { d.me = d.demoUser; d.canEdit = !/[?&](crew|view)\b/.test(location.search); if (!d.canEdit) { d.myHours = (d.hours || []).filter(h => h.who === d.me).map(({ rate, ...h }) => h); d.myPto = (d.pto || []).filter(p => p.who === d.me); delete d.hours; delete d.pay; delete d.pto; } }
     else if (__PREVIEW__) { d.me = (d.mockKeys || {})[S.key] || null; d.canEdit = (d.mockEditors || []).includes(d.me); if (!d.canEdit) { d.myReceipts = (d.receipts || []).filter(r => r.by === d.me); delete d.receipts; } } // preview only: sample data carries test codes
     if (!d.canEdit && d.jobs) d.jobs = d.jobs.filter(j => !isOH(j));
     if (d.sales) { Object.assign(d, (SQ.length || S.sBusy) && S.data?.bids ? { bids: S.data.bids, cos: S.data.cos, people: S.data.people, propCfg: S.data.propCfg, costs: S.data.costs, costCt: S.data.costCt } : d.sales); delete d.sales; }  // Sales side (office only)
@@ -321,7 +339,7 @@ function myJobsOn(date) {
 }
 // One report button for the whole day. With more than one job it covers all of them.
 function rpDay(date = today()) {
-  const jobs = myJobsOn(date); if (!jobs.length) return '';
+  const jobs = myJobsOn(date); if (!jobs.length || viewOnly()) return '';
   if (jobs.length === 1) return rpRow({ job: jobs[0], date });
   const sent = jobs.filter(j => rpFor(j, date)), late = new Date().getHours() >= 14, all = sent.length === jobs.length;
   const names = jobs.map(j => jobById(j)?.name || j).join(', ');
@@ -329,6 +347,7 @@ function rpDay(date = today()) {
 }
 function rpRow(r) {  // on today's card: send the report, or see who sent it
   const sent = rpFor(r.job, r.date), late = new Date().getHours() >= 14;
+  if (viewOnly() && !sent) return '';
   if (sent) return `<button class="rpr sent" data-rpview="${r.job}|${r.date}">${CLIP}<span><b>Report sent</b><small>${esc(first(sent.by))} · ${new Date(sent.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</small></span><em>View</em></button>`;
   return `<button class="rpr${late ? ' due' : ''}" data-rpnew="${r.job}|${r.date}">${CLIP}<span><b>${late ? 'Send today\'s report' : 'Daily report'}</b><small>${late ? 'Before you leave the site' : 'Fill it out when you wrap up'}</small></span><em>${late ? 'Start' : 'Open'}</em></button>`;
 }
@@ -521,7 +540,7 @@ function pushCard() {
   return `<button class="rbtn" data-act="pushask">${BELL}<span><b>Sign-out reminder</b><small>Get a nudge at 5 PM if you're still signed in.</small></span></button>`;
 }
 function pushSection() {
-  if (APP || DEMO || !VAPID()) return '';
+  if (APP || DEMO || !VAPID() || viewOnly()) return '';
   const head = '<div class="sec">Sign-out reminder</div>', can = pushOK() && (!isIOS || installed());
   if (!can) return isIOS ? head + `<p class="empty" style="margin:0 0 4px;font-size:14px">Get a nudge at 5 PM if you're still signed in. On iPhone this works once the hub is on your home screen: follow the steps below, open MPNW Crew from the new icon, then turn it on here.</p>` : '';
   const on = pushOnNow(), blocked = Notification.permission === 'denied';
@@ -581,6 +600,7 @@ const hmLeft = h => { const m = Math.max(0, Math.round(h * 60)); return (m >= 60
 // On today's job card (the first one, if there are several) and on the "not scheduled" card: the person's clock.
 // Signing in or switching jobs always goes through a confirm sheet where the job can be changed.
 function clockRow(r) {
+  if (viewOnly()) return '';
   const lead = S.leadJob || mineOn(today()).find(x => x.job)?.job;  // the card on top of Today holds the clock
   if (r && lead && lead !== r.job) return '';
   const def = r?.job || '', all = hoursAll().filter(e => e.who === S.me && e.date === today()), open = all.find(e => !e.out), done = all.filter(e => e.out);
@@ -671,11 +691,13 @@ async function clock(op, job, note, at, sub, wt, st) {
 const CQ = () => store.get('clockQ') || [];
 const OFFLINE = new Error('offline');
 async function postT(body, ms = 12000) {  // a weak signal that never answers counts as no signal
+  if (viewOnly() && body.action !== 'prefs') return { ok: false, error: VIEW_MSG };
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
   try { return await fetch(DATA_URL, { method: 'POST', body: JSON.stringify(body), signal: ac.signal }).then(r => r.json()); }
   catch (e) { throw OFFLINE; } finally { clearTimeout(t); }
 }
 function queueClock(body, tap, instant) {
+  if (viewOnly()) return toast(VIEW_MSG);
   const sw = body.op === 'in' && myOpen();
   const res = previewClock(body);  // this phone's copy of the sheet's rules
   if (!res.ok) return toast(res.error);
@@ -1451,7 +1473,7 @@ function todayScreen() {
   for (let i = 1; i <= 21 && !next; i++) { const d = addDays(k, i), m = mineOn(d); if (m.length) next = { d, r: m }; }
   const tmr = addDays(k, 1), tmrRows = mineOn(tmr), evening = new Date().getHours() >= 15 && tmrRows.length;
   S.rpTop = !!evening;
-  const todayBlock = mine.length ? dayCard(mine, 'Today', !!evening) : (evening ? '' : rpDay()) + `<div class="card calm${evening ? ' sm' : ' hero'}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || 'No work today') : 'Not scheduled today'}</div><div class="empty">${off ? '' : canEdit() ? 'Nothing on the schedule for you today.' : 'Nothing on the schedule for you. Check with Riley if that seems wrong.'}</div>${evening ? '' : clockRow(null)}</div>`;
+  const todayBlock = mine.length ? dayCard(mine, 'Today', !!evening) : (evening ? '' : rpDay()) + `<div class="card calm${evening ? ' sm' : ' hero'}"><svg class="ctopo" viewBox="-30 -18 60 36" aria-hidden="true"><use href="#topo-map"/></svg><div class="kick">Today</div><div class="jn">${off ? esc(off.notes || 'No work today') : 'Not scheduled today'}</div><div class="empty">${off ? '' : canEdit() ? 'Nothing on the schedule for you today.' : viewOnly() ? 'Nothing on the schedule today.' : 'Nothing on the schedule for you. Check with Riley if that seems wrong.'}</div>${evening ? '' : clockRow(null)}</div>`;
   const tmrLabel = fmtDay(tmr, { weekday: 'short', month: 'short', day: 'numeric' });
   $('#app').innerHTML = desk() ? dBar(`Hi ${esc(first(S.me))}`, { sub: `${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}${DEMO ? '' : updated()}`, acts: canEdit() ? dEditBtns('home') : '' }) : `<header class="band tall">${TOPO('today')}<div class="w"><div class="top">${LOGO}<span class="tbtns">${pinBtn}<button class="icb" data-act="search" aria-label="Search everything">${SEARCH}</button><button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></span></div>
     <div class="hi"><h1>Hi ${esc(first(S.me))}</h1><p>${fmtDay(k, { weekday: 'long', month: 'long', day: 'numeric' })}</p>${DEMO ? '<span class="demo-pill">Demo · made-up company</span>' : updated()}</div></div></header>`;
@@ -1460,12 +1482,18 @@ function todayScreen() {
   const colB = (evening ? `<div class="sec">Earlier today</div>` + todayBlock
       : tmrRows.length ? `<div class="sec">Tomorrow · ${tmrLabel}</div>` + dayCard(tmrRows, fmtDay(tmr, { weekday: 'long' }), true)
       : next ? `<div class="sec">Next up · ${fmtDay(next.d, { weekday: 'short', month: 'short', day: 'numeric' })}</div>` + dayCard(next.r, fmtDay(next.d, { weekday: 'long' }), true) : '')
-    + `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>` + pushCard() + ptoCard();
+    + holCard() + (viewOnly() ? '' : `<button class="rbtn" data-act="radd">${RCPT}<span><b>Add a receipt</b><small>Gas, supplies, food. Type it in, it goes to the office.</small></span></button>` + pushCard() + ptoCard());
   // Two columns on a computer; on a phone the columns just stack. Office people on a computer also see every crew's day.
   if (desk() && canEdit()) { $('#app').innerHTML += deskDash(all, colA, colB); S.rpTop = false; return; }
   const board = desk() && canEdit() ? crewsToday(all) : '';
   $('#app').innerHTML += `<main class="w lift tcols">${pinCard()}<div class="col">${colA}</div><div class="col">${board}${colB}</div></main>`;
   S.rpTop = false;
+}
+// Today screen: the next company holiday, from three weeks out, so nobody plans a workday on it.
+function holCard() {
+  const h = nextHoliday(today(), 21); if (!h) return '';
+  const when = h.in === 0 ? 'Today' : h.in === 1 ? 'Tomorrow' : fmtDay(h.d, { weekday: 'long', month: 'short', day: 'numeric' }) + ` · in ${h.in} days`;
+  return `<div class="rbtn hcard" role="note">${STAR_I}<span><b>${esc(h.n)}</b><small>${when}. Company holiday, no work.</small></span></div>`;
 }
 // Computer, editors: every job today with who's on it and whether they've signed in.
 function crewsToday(all) {
@@ -1480,7 +1508,7 @@ function crewsToday(all) {
 }
 function daySection(d, rows) {
   return `<section class="day${d === today() ? ' now' : ''}${S.changed.has(d) ? ' chg' : ''}" data-date="${d}"><div class="dh">${fmtDay(d, { weekday: 'long' })}<span>${fmtDay(d, { month: 'short', day: 'numeric' })}</span>${(n => n && d !== today() ? `<small class="dcnt">${n} job${n > 1 ? 's' : ''}</small>` : '')(rows.filter(r => r.job).length)}${S.changed.has(d) ? '<strong class="ctag">Updated</strong>' : ''}${d === today() ? '<em>Today</em>' : ''}</div>
-      ${rows.length ? rows.map(r => r.job ? `<button class="as${canEdit() ? ' ed' : ''}${r.crew.includes(S.me) ? ' me' : ''}" ${canEdit() ? `data-edrow="${esc(JSON.stringify(r))}"` : `data-job="${r.job}"`}><span class="t">${time12(r.start).replace(/ (AM|PM)$/, '<small>$1</small>')}</span><span class="n">${jdot(r.job)}${esc(jobById(r.job)?.name || r.job)}${pwPill(jobById(r.job))}</span><span class="c">${crewChips(r.crew)}${wxMini(jobById(r.job), r.date)}</span>${canEdit() ? `<span class="pen" aria-hidden="true">${PENCIL}</span>` : ''}${r.notes ? `<span class="x">${esc(r.notes)}</span>` : ''}</button>`
+      ${holiday(d) ? `<div class="hday">${STAR_I}<b>${esc(holiday(d))}</b><span>Company holiday · no work</span></div>` : ''}${holiday(d) && !rows.some(r => r.job) ? '' : rows.length ? rows.map(r => r.job ? `<button class="as${canEdit() ? ' ed' : ''}${r.crew.includes(S.me) ? ' me' : ''}" ${canEdit() ? `data-edrow="${esc(JSON.stringify(r))}"` : `data-job="${r.job}"`}><span class="t">${time12(r.start).replace(/ (AM|PM)$/, '<small>$1</small>')}</span><span class="n">${jdot(r.job)}${esc(jobById(r.job)?.name || r.job)}${pwPill(jobById(r.job))}</span><span class="c">${crewChips(r.crew)}${wxMini(jobById(r.job), r.date)}</span>${canEdit() ? `<span class="pen" aria-hidden="true">${PENCIL}</span>` : ''}${r.notes ? `<span class="x">${esc(r.notes)}</span>` : ''}</button>`
         : canEdit() ? `<button class="dn dno" data-edrow="${esc(JSON.stringify(r))}">${esc(r.notes || 'No work')}<span class="pen" aria-hidden="true">${PENCIL}</span></button>` : `<div class="dn">${esc(r.notes || 'No work')}</div>`).join('') : `<div class="dn dcalm"><svg class="ctopo" viewBox="-20 -6 40 12" aria-hidden="true"><use href="#topo-map"/></svg><span>Open day</span></div>`}</section>`;
 }
 // Each job keeps one color everywhere on the calendar (bars, legend, day list). Mid tones read on light and dark.
@@ -1493,9 +1521,10 @@ function calScreen() {
   const rowsFor = d => rowsOn(d);  // everyone; your own days get a dot
   const cells = [...Array(weeks * 7)].map((_, i) => {
     const d = addDays(start, i), rows = rowsFor(d), jobs = rows.filter(r => r.job), off = rows.find(r => !r.job), out = d.slice(0, 7) !== mm;
-    const cls = ['cd', jobs.some(r => r.crew.includes(S.me)) && 'mine', out && 'out', d === today() && 'tdy', d === S.sel && 'sel', off && 'off', S.changed.has(d) && 'chg', (i % 7 === 0 || i % 7 === 6) && 'we', d < today() && 'past'].filter(Boolean).join(' ');
-    const label = `${fmtDay(d, { weekday: 'long', month: 'long', day: 'numeric' })}: ${off ? esc(off.notes || 'off') : jobs.length ? jobs.map(r => esc(jobById(r.job)?.name || r.job)).join(', ') : 'nothing scheduled'}`;
-    return `<button class="${cls}" data-day="${d}" aria-label="${label}"${d === S.sel ? ' aria-pressed="true"' : ''}><b>${+d.slice(8)}</b>${off ? '<span class="ofl">Off</span>' : `<span class="bars">${jobs.slice(0, 3).map(r => `<i style="background:${jobColor(r.job)}"></i>`).join('')}${jobs.length > 3 ? `<span class="more">+${jobs.length - 3}</span>` : ''}</span><span class="cn">${jobs.map(r => `<i data-cj="${r.job}" style="--c:${jobColor(r.job)}"><b>${esc(jobById(r.job)?.name || r.job)}</b><s>${esc(r.crew.map(n => String(n).split(' ')[0]).join(', '))}</s></i>`).join('')}</span>`}</button>`;
+    const hol = holiday(d);
+    const cls = ['cd', hol && 'hol', jobs.some(r => r.crew.includes(S.me)) && 'mine', out && 'out', d === today() && 'tdy', d === S.sel && 'sel', off && 'off', S.changed.has(d) && 'chg', (i % 7 === 0 || i % 7 === 6) && 'we', d < today() && 'past'].filter(Boolean).join(' ');
+    const label = `${fmtDay(d, { weekday: 'long', month: 'long', day: 'numeric' })}: ${hol ? esc(hol) + ', company holiday. ' : ''}${off ? esc(off.notes || 'off') : jobs.length ? jobs.map(r => esc(jobById(r.job)?.name || r.job)).join(', ') : 'nothing scheduled'}`;
+    return `<button class="${cls}" data-day="${d}" aria-label="${label}"${d === S.sel ? ' aria-pressed="true"' : ''}><b>${+d.slice(8)}</b>${hol ? `<span class="hpl" title="${esc(hol)}">${STAR_I}<em>${esc(HSHORT[hol] || hol)}</em></span>` : ''}${hol && off ? '' : off ? '<span class="ofl">Off</span>' : `<span class="bars">${jobs.slice(0, 3).map(r => `<i style="background:${jobColor(r.job)}"></i>`).join('')}${jobs.length > 3 ? `<span class="more">+${jobs.length - 3}</span>` : ''}</span><span class="cn">${jobs.map(r => `<i data-cj="${r.job}" style="--c:${jobColor(r.job)}"><b>${esc(jobById(r.job)?.name || r.job)}</b><s>${esc(r.crew.map(n => String(n).split(' ')[0]).join(', '))}</s></i>`).join('')}</span>`}</button>`;
   }).join('');
   const seen = [...new Set((S.data?.schedule || []).filter(r => r.job && r.date.startsWith(mm)).map(r => r.job))];
   // Weekends are rare: a Sat or Sun column shrinks unless something is scheduled on it this month.
@@ -1631,7 +1660,7 @@ function jobScreen() {
       ['sched', 'Schedule', wk.length ? `<div class="card">${wk.map(r => `<div class="sr"><div class="sd">${fmtDay(r.date, { weekday: 'short', month: 'short', day: 'numeric' })}<span>${time12(r.start)}</span></div><div class="c">${crewChips(r.crew)}</div></div>`).join('')}</div>` : '<div class="card"><div class="empty">Nothing on the schedule.</div></div>'],
       ['site', 'Site', `<div class="sech"><div class="sec">Site &amp; contacts</div>${canEdit() ? '<button class="addl" data-act="jedit">Edit</button>' : ''}</div><div class="card">${Object.keys(site).length ? `<dl class="kv">${[['Contact', site.contact], ['Phone', site.phone], ['Email', site.email], ['Access', site.access]].filter(x => x[1]).map(([k, v]) => `<dt>${k}</dt><dd>${linkify(v)}</dd>`).join('')}</dl>` : '<div class="empty">No site contact entered yet.</div>'}</div>`],
       ['rp', 'Reports', rpSection(j)],
-      ['cost', 'Costs', rcptSection(j)]])}
+      ...(viewOnly() ? [] : [['cost', 'Costs', rcptSection(j)]])])}
   </div></main>`;
 }
 function settings() {
@@ -1700,6 +1729,9 @@ function previewForecast(i) {  // sample forecast so the preview shows real-look
 /* ---------- editing the schedule (only for people with "Can edit" on the Crew tab) ---------- */
 const TIMES = ['5:00', '5:30', '6:00', '6:30', '7:00', '7:30', '8:00', '8:30', '9:00', '10:00', '11:00', '12:00', '13:00'].map(t => (t.length < 5 ? '0' : '') + t);
 const canEdit = () => !!S.data?.canEdit;
+// A view-only link (Role "View only" on the Crew tab): sees the schedule, jobs and reports, never signs in or changes anything.
+const viewOnly = () => !!S.data?.viewOnly;
+const VIEW_MSG = 'This link is view only, so nothing can be changed here.';
 const PENCIL = I('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', 16);
 const PUSHPIN = I('<path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 16v5"/>', 18);
 // Pinned note: one message from Riley or Paul at the top of everyone's Today page. Nothing shows when it's empty.
@@ -3071,6 +3103,7 @@ new MutationObserver(ms => { if (!desk()) return; for (const m of ms) for (const
 // and in order. If the sheet says no, or the signal drops, the screen goes back to how it was and says what didn't save.
 const WQ = [];
 function quick(body, pv) {
+  if (viewOnly()) throw new Error(VIEW_MSG);
   if (__PREVIEW__ || DEMO) return pv(body);
   if (S.offline || !navigator.onLine) throw new Error('No signal. Nothing was saved, try again when you have service.');
   const snap = JSON.stringify(S.data), res = pv(body); if (!res?.ok) return res;
