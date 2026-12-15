@@ -61,25 +61,23 @@ function doGet(e) {
     var data = shared_();
     var me = data.codes[code];
     if (me) {
-      out = { me: me, canEdit: !!data.editors[me], updated: data.updated, crew: data.crew, jobs: data.jobs, doneJobs: data.doneJobs || [], schedule: data.schedule, pinned: data.pinned || null, reports: data.reports || [], laborRules: data.laborRules };
+      // A view-only link sees everything an editor sees; the app shows no edit buttons and save_() refuses its changes.
+      var view = !!(data.viewers && data.viewers[me]), ed = !!data.editors[me] || view;
+      out = { me: me, canEdit: ed, viewOnly: view, updated: data.updated, crew: data.crew, jobs: data.jobs, doneJobs: data.doneJobs || [], schedule: data.schedule, pinned: data.pinned || null, reports: data.reports || [], laborRules: data.laborRules };
       // Vehicles: everything for editors; the crew get the names and last odometer reading (for the receipt form).
-      out.vehicles = data.editors[me] ? (data.vehicles || []) : (data.vehicles || []).filter(function (v) { return v.active; }).map(function (v) { return { name: v.name, last: v.last, lastDate: v.lastDate, active: true }; });
-      if (data.editors[me]) out.service = data.service || [];
-      if (data.viewers && data.viewers[me]) {  // view-only link: schedule, jobs and reports; no pay, hours, receipts or vehicles
-        out.viewOnly = true; out.canEdit = false; out.vehicles = []; out.prefs = prefs_(me); out.myHours = []; out.myReceipts = []; out.myPto = [];
-        return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
-      }
-      if (data.editors[me]) out.sales = sales_(true);  // Sales side: bids, GCs, people, proposal lines (office only)
+      out.vehicles = ed ? (data.vehicles || []) : (data.vehicles || []).filter(function (v) { return v.active; }).map(function (v) { return { name: v.name, last: v.last, lastDate: v.lastDate, active: true }; });
+      if (ed) out.service = data.service || [];
+      if (ed) out.sales = sales_(true);  // Sales side: bids, GCs, people, proposal lines (office only)
       out.prefs = prefs_(me);  // this person's layout and pinned jobs (same on every computer)
       out.pushPub = PropertiesService.getScriptProperties().getProperty('pushPub') || '';  // sign-out reminder: the sender's public push key
       // Hours and pay: everything for editors, only their own last three weeks for everyone else. Nobody else's pay rate.
-      if (data.editors[me]) { out.hours = data.hours; out.pay = data.pay; out.reviews = reviews_(); out.pto = data.pto;
+      if (ed) { out.hours = data.hours; out.pay = data.pay; out.reviews = reviews_(); out.pto = data.pto;
         out.ptoBal = {}; data.crew.forEach(function (c) { out.ptoBal[c.name] = ptoBal_(data.hours, data.pto, c.name, data.laborRules); }); }
       else { out.myPto = data.pto.filter(function (p) { return p.who === me; }); out.myPtoBal = ptoBal_(data.hours, data.pto, me, data.laborRules);
         var since3 = Utilities.formatDate(new Date(Date.now() - 21 * 864e5), SpreadsheetApp.getActive().getSpreadsheetTimeZone(), 'yyyy-MM-dd');
         out.myHours = data.hours.filter(function (h) { return h.who === me && h.date >= since3; }).map(function (h) { var c = {}; for (var k in h) c[k] = h[k]; delete c.rate; return c; }); }
       // Costs: everything for editors, only their own receipts for everyone else.
-      if (data.editors[me]) out.receipts = data.receipts;
+      if (ed) out.receipts = data.receipts;
       else out.myReceipts = data.receipts.filter(function (r) { return r.by === me; }).map(function (r) { var c = {}; for (var k in r) c[k] = r[k]; delete c.by; return c; });
     }
   }
