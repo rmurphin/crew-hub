@@ -1418,7 +1418,7 @@ function sales_(merge) {
   rows_(ss, 'Bids').forEach(function (r) { var d; try { d = JSON.parse(String(r.data || '')); } catch (e) { return; } if (d && d.id) bids.push(d); });
   var cfg; try { cfg = JSON.parse(PropertiesService.getScriptProperties().getProperty('propCfg') || 'null'); } catch (e) { cfg = null; }
   var ct; try { ct = JSON.parse(PropertiesService.getScriptProperties().getProperty('costCt') || '{}'); } catch (e) { ct = {}; }
-  return { bids: bids, cos: cos, people: people, propCfg: cfg || PROP_DEF, costs: merge ? costs_(ss, tz) : [], costCt: ct || {} };
+  return { bids: bids, cos: cos, people: people, propCfg: cfg || PROP_DEF, costs: merge ? costs_(ss, tz) : [], costCt: ct || {}, chgs: merge ? chgs_(ss, tz) : [] };
 }
 function salesRow_(sh, head, id) {
   var c = head.indexOf('id'); if (c < 0 || sh.getLastRow() < 2) return 0;
@@ -1491,6 +1491,22 @@ function saveSales_(b, me) {
    One row per cost on the Costs tab. Job holds the job ID, blank for company overhead. The last 400 days go to the app.
    A row typed with no ID (by a person, or by Claude from a file sent in chat) gets one the next time the app loads. */
 var COSTS_H = ['ID', 'Date', 'Vendor', 'Amount', 'Job', 'Category', 'Type', 'Ref #', 'Note', 'File', 'Entered by', 'Added'];
+// Change orders on a job. Approved ones add to (or, if negative, take off) the job's contract.
+var CHG_H = ['ID', 'Job', 'CO #', 'Date', 'Description', 'Amount', 'Status', 'Note', 'Entered by', 'Added'];
+var CHG_ST_ = ['Approved', 'Pending', 'Rejected'];
+function sNum_(v) { var n = Number(String(v === undefined || v === null ? '' : v).replace(/[$,\s]/g, '').replace(/^\((.*)\)$/, '-$1')); return isFinite(n) ? n : 0; }  // a deduct CO is negative
+function chgs_(ss, tz) {
+  var sh = ss.getSheetByName('Change orders'); if (!sh || sh.getLastRow() < 2) return [];
+  var out = [], needId = [];
+  rows_(ss, 'Change orders').forEach(function (r) {
+    var id = txt_(r, 'id'), job = jobId(txt_(r, 'job')), a = Math.round(sNum_(r.amount) * 100) / 100; if (!job || !a) return;
+    if (!id) { id = 'g' + Utilities.getUuid().slice(0, 8); needId.push([r._row, id]); }  // a row typed in the sheet (or by Claude) gets an ID
+    var st = txt_(r, 'status'); st = CHG_ST_.filter(function (x) { return x.toLowerCase() === st.toLowerCase(); })[0] || 'Approved';
+    out.push({ id: id, job: job, num: txt_(r, 'co #'), date: ymd_(r.date, tz), desc: txt_(r, 'description'), amount: a, status: st, note: txt_(r, 'note'), by: txt_(r, 'entered by') });
+  });
+  if (needId.length) { var lock = LockService.getScriptLock(); if (lock.tryLock(3000)) { try { var c = salesHead_(sh).indexOf('id') + 1; if (c) needId.forEach(function (x) { sh.getRange(x[0], c).setValue(x[1]); }); } finally { lock.releaseLock(); } } }
+  return out;
+}
 var COST_CATS_ = ['Materials', 'Subs', 'Equipment', 'Fuel', 'Vehicles', 'Meals & travel', 'Insurance', 'Office & phone', 'Rent & utilities', 'Other'];
 function costs_(ss, tz) {
   var sh = ss.getSheetByName('Costs'); if (!sh || sh.getLastRow() < 2) return [];
@@ -1524,6 +1540,19 @@ function salesWrite_(ss, kind, op, id, it, clip) {
       put('category', COST_CATS_.indexOf(it.cat) >= 0 ? it.cat : 'Other'); put('type', clip(it.kind, 20)); put('ref #', clip(it.ref, 60)); put('note', clip(it.note, 500)); put('file', clip(it.file, 200));
       if (!rc) { put('entered by', clip(it.by, 80)); put('added', new Date()); }
       shc.getRange(rc || firstEmpty_(shc, ['id', 'date', 'amount']), 1, 1, hc.length).setValues([cv]);
+      return { ok: true };
+    }
+    if (kind === 'chg') {
+      var shg = tab_(ss, 'Change orders', CHG_H, [90, 80, 70, 100, 300, 100, 90, 240, 130, 100]), hg = salesHead_(shg), rg = salesRow_(shg, hg, id);
+      if (op === 'del') { if (rg) shg.deleteRow(rg); return { ok: true }; }
+      var ga = Math.round(sNum_(it.amount) * 100) / 100, gd = clip(it.date, 10);
+      if (!ga) return { ok: false, error: 'Type the amount of the change order.' };
+      if (!jobId(it.job)) return { ok: false, error: 'Pick the job.' };
+      var gv = rg ? shg.getRange(rg, 1, 1, hg.length).getValues()[0] : hg.map(function () { return ''; }), gput = function (h, v) { if (hg.indexOf(h) >= 0) gv[hg.indexOf(h)] = v; };
+      gput('id', id); gput('job', jobId(it.job)); gput('co #', clip(it.num, 20)); gput('date', /^\d{4}-\d{2}-\d{2}$/.test(gd) ? new Date(+gd.slice(0, 4), +gd.slice(5, 7) - 1, +gd.slice(8, 10)) : '');
+      gput('description', clip(it.desc, 500)); gput('amount', ga); gput('status', CHG_ST_.indexOf(it.status) >= 0 ? it.status : 'Approved'); gput('note', clip(it.note, 500));
+      if (!rg) { gput('entered by', clip(it.by, 80)); gput('added', new Date()); }
+      shg.getRange(rg || firstEmpty_(shg, ['id', 'job', 'amount']), 1, 1, hg.length).setValues([gv]);
       return { ok: true };
     }
     if (kind === 'cfg') { var ln = function (a) { return (a || []).map(function (x) { return clip(x, 200); }).filter(String).slice(0, 30); };

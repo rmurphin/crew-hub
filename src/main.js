@@ -254,7 +254,7 @@ async function load(manual) {
     if (DEMO) { d.me = d.demoUser; d.canEdit = !/[?&]crew\b/.test(location.search); if (!d.canEdit) { d.myHours = (d.hours || []).filter(h => h.who === d.me).map(({ rate, ...h }) => h); d.myPto = (d.pto || []).filter(p => p.who === d.me); delete d.hours; delete d.pay; delete d.pto; } }
     else if (__PREVIEW__) { d.me = (d.mockKeys || {})[S.key] || null; d.canEdit = (d.mockEditors || []).includes(d.me); if (!d.canEdit) { d.myReceipts = (d.receipts || []).filter(r => r.by === d.me); delete d.receipts; } } // preview only: sample data carries test codes
     if (!d.canEdit && d.jobs) d.jobs = d.jobs.filter(j => !isOH(j));
-    if (d.sales) { Object.assign(d, (SQ.length || S.sBusy) && S.data?.bids ? { bids: S.data.bids, cos: S.data.cos, people: S.data.people, propCfg: S.data.propCfg, costs: S.data.costs, costCt: S.data.costCt } : d.sales); delete d.sales; }  // Sales side (office only)
+    if (d.sales) { Object.assign(d, (SQ.length || S.sBusy) && S.data?.bids ? { bids: S.data.bids, cos: S.data.cos, people: S.data.people, propCfg: S.data.propCfg, costs: S.data.costs, costCt: S.data.costCt, chgs: S.data.chgs } : d.sales); delete d.sales; }  // Sales side (office only)
     if (d.bids) d.bids = d.bids.filter(b => b && b.id).map(bidFill);  // bids typed in the sheet or imported may leave fields out
     S.offline = false;
     if (!d.me) { S.bad = true; S.me = S.data = null; store.set('me', null); store.set('data', null); }
@@ -1735,7 +1735,7 @@ const VIEW_MSG = 'This link is view only, so nothing can be changed here.';
 // Everything that adds, edits, deletes, signs in or sends. A view-only link doesn't show these, and a tap on one is stopped.
 const VIEW_BLOCK = ['addpick', 'jedit', 'fsave', 'sadd', 'radd', 'pinedit', 'fdel', 'svcadd', 'hadd', 'edadd', 'csave', 'addmenu', 'vedit', 'vadd', 'tsfixln', 'rsave', 'rpsend', 'pushask', 'ptsetsave', 'ptsend', 'ptome', 'ptask', 'ptadd', 'pinsave', 'pindel', 'nlnew', 'hsave', 'hdel', 'edsave', 'eddel', 'tsrev', 'widgets'].map(a => `[data-act="${a}"]`)
   .concat(['addm', 'addp', 'altadd', 'altdel', 'altedit', 'altok', 'badd', 'bedit', 'bidit', 'cedit', 'chk', 'gcadd', 'gcdel', 'gcwon', 'lostall', 'lwhy', 'merge', 'mkjob', 'nobid', 'padd', 'pass', 'pedit', 'reopen', 'sendall', 'stdedit', 'fsave2'].map(a => `[data-sx="${a}"]`))
-  .concat(['add', 'ct', 'ctsave', 'dclear', 'drop', 'dsave', 'fdel', 'fsave', 'line', 'radd'].map(a => `[data-cx="${a}"]`))
+  .concat(['add', 'ct', 'ctsave', 'dclear', 'drop', 'dsave', 'fdel', 'fsave', 'line', 'radd', 'chadd', 'ch', 'chsave', 'chdel'].map(a => `[data-cx="${a}"]`))
   .concat(['[data-edrow]', '[data-sidx]', '[data-rrow]', '[data-rpnew]', '[data-tsfix]', '[data-tldel]', '[data-tlcopy]', '[data-tladd]', '[data-ptok]', '[data-ptno]', '[data-ptdel]', '[data-wrate]', '[data-csign]', '[data-nlmatch]', '[data-svc]', '[data-pickjob]', '.fab', '.tplus', '.pen', '.tpen', '.addl', '.edb']).join(',');
 window.addEventListener('click', e => { if (!viewOnly()) return; const t = e.target.closest?.(VIEW_BLOCK); if (!t) return; e.preventDefault(); e.stopImmediatePropagation(); toast(VIEW_MSG); }, true);
 window.addEventListener('dragstart', e => { if (viewOnly()) e.preventDefault(); }, true);
@@ -3990,7 +3990,12 @@ const cLines = () => (S.data.costs || []).map(c => ({ src: 'cost', key: c.id, ..
 const svLines = () => (S.data.service || []).filter(v => +v.cost).map(v => ({ src: 'svc', key: 's' + v.row, row: v.row, date: v.date, job: '', cat: 'Vehicles', amount: +v.cost, vendor: v.shop || v.type, note: [v.vehicle, v.type].filter(Boolean).join(' · '), by: v.by || '', kind: 'Service', ref: '' }));
 const allCost = () => [...rcLines(), ...cLines(), ...svLines()];
 const wonFor = id => (S.data.bids || []).filter(b => b.job === id && bStat(b) === 'won');
-const contractOf = id => wonFor(id).reduce((t, b) => t + bidValue(b), 0) || +(S.data.costCt || {})[id] || 0;
+const baseOf = id => wonFor(id).reduce((t, b) => t + bidValue(b), 0) || +(S.data.costCt || {})[id] || 0;
+// Change orders: approved ones add to the contract (a deduct is negative); pending and rejected ones don't count yet.
+const chgsFor = id => (S.data.chgs || []).filter(c => c.job === id).sort((a, b) => (+a.num || 0) - (+b.num || 0) || String(a.date).localeCompare(String(b.date)));
+const chgSum = id => chgsFor(id).filter(c => c.status === 'Approved').reduce((t, c) => t + (+c.amount || 0), 0);
+const contractOf = id => baseOf(id) + chgSum(id);
+const sMoney0 = v => (v < 0 ? '−' : '+') + money0(Math.abs(v));
 function laborIn(a, b) {
   const all = S.data.hours || [], split = otSplit(all), by = {}; let t = 0;
   for (const e of all) { if (e.date < a || e.date > b) continue; const s = split.get(e); if (!s) continue; const c = costOf(e, s); by[e.job] = (by[e.job] || 0) + c; t += c; }
@@ -4102,17 +4107,24 @@ function jobCostView(j, inPage) {
   const lines = sp.lines.slice().sort((a, b) => b.date.localeCompare(a.date) || b.amount - a.amount), shown = S.allRcpt === id ? lines : lines.slice(0, 8);
   const adds = `<span class="cjad"><button class="addl" data-cx="radd" data-job="${esc(id)}">+ Receipt</button>${salesOn() ? `<button class="addl" data-cx="add" data-job="${esc(id)}">+ Bill</button>` : ''}</span>`;
   const head = inPage ? '' : `<div class="sech"><div class="sec">Costs <span class="only">only you and editors see this</span></div>${lines.length ? '' : adds}</div>`;
-  if (!sp.t && !r.ct) return `${head}<div class="card rcl">${dNone('No costs yet. Crew labor, receipts and bills for this job add up here.', ['data-cx="radd" data-job="' + esc(id) + '"', 'Add a receipt'], 'dnr') || '<div class="empty">No costs yet.</div>'}</div>`;
-  const ctTxt = won.length ? `from the won bid${won.length > 1 ? 's' : ''}` : r.ct ? 'typed in' : 'no contract yet';
+  if (!sp.t && !r.ct && !chgsFor(id).length) return `${head}<div class="card rcl">${dNone('No costs yet. Crew labor, receipts and bills for this job add up here.', ['data-cx="radd" data-job="' + esc(id) + '"', 'Add a receipt'], 'dnr') || '<div class="empty">No costs yet.</div>'}</div>`;
+  const cos = chgsFor(id), coT = chgSum(id), coN = cos.filter(c => c.status === 'Approved').length, base = baseOf(id);
+  const ctTxt = (won.length ? `from the won bid${won.length > 1 ? 's' : ''}` : base ? 'typed in' : r.ct ? '' : 'no contract yet') + (coN ? `${base ? ' + ' : ''}${coN} change order${coN > 1 ? 's' : ''}` : '');
+  const coSec = `<div class="sech"><div class="sec">Change orders${cos.length ? ` · ${cos.length}` : ''}</div><button class="addl" data-cx="chadd" data-job="${esc(id)}">+ Change order</button></div>
+    <div class="card rcl cos">${cos.length ? cos.map(c => `<button class="rc" data-cx="ch" data-id="${esc(c.id)}"><span class="rcd cono"><small>CO</small>${esc(c.num || '–')}</span>
+      <span class="rcm"><b>${esc(c.desc || 'Change order')}</b><small>${esc([c.date ? shortD(c.date) : '', c.note].filter(Boolean).join(' · '))}${c.status !== 'Approved' ? ` <span class="cost2 ${c.status === 'Pending' ? 'pend' : 'rej'}">${c.status}</span>` : ''}</small></span>
+      <span class="rca${c.status !== 'Approved' ? ' mu' : ''}">${sMoney0(+c.amount || 0)}</span></button>`).join('')
+      + (coN ? `<div class="cst cot"><span>Base ${base ? money0(base) : '–'} + change orders</span><b>${sMoney0(coT)}</b></div>` : '')
+      : '<div class="empty">No change orders yet. Add one when the GC approves extra (or less) work, and the contract updates.</div>'}</div>`;
   const kpi = `<div class="card cjk"><div class="cjk3"><div><small>Contract</small><b>${r.ct ? money0(r.ct) : '–'}</b><em>${ctTxt}</em></div><div><small>Spent</small><b>${money0(sp.t)}</b><em>${r.ct ? Math.round(r.pct) + '% of contract' : 'so far'}</em></div>
     <div><small>${r.done ? 'Profit' : 'Left'}</small><b class="${r.left < 0 ? 'cov' : ''}">${r.ct ? (r.left < 0 ? '−' : '') + money0(Math.abs(r.left)) : '–'}</b><em>${r.ct ? (r.left < 0 ? 'over the contract' : r.done ? Math.round(r.left / r.ct * 100) + '% margin' : 'before it eats into profit') : ''}</em></div></div>
     ${r.ct ? `<span class="cjb big ${r.flag}"><i style="width:${Math.min(100, r.pct)}%"></i></span>` : ''}
-    <div class="cjba">${won.length ? won.map(b => `<button class="lnk" data-sx="bid" data-id="${b.id}">${BID_I}Open the won bid${won.length > 1 ? ' to ' + esc(coBy(wonTo(b)?.co)?.name || '') : ''} · ${money0(bidValue(b))}</button>`).join('') : `<button class="lnk" data-cx="ct" data-id="${esc(id)}">${PENCIL}${r.ct ? 'Change contract' : 'Type the contract amount'}</button>`}</div></div>`;
+    <div class="cjba">${won.length ? won.map(b => `<button class="lnk" data-sx="bid" data-id="${b.id}">${BID_I}Open the won bid${won.length > 1 ? ' to ' + esc(coBy(wonTo(b)?.co)?.name || '') : ''} · ${money0(bidValue(b))}</button>`).join('') : `<button class="lnk" data-cx="ct" data-id="${esc(id)}">${PENCIL}${chgSum(id) || baseOf(id) ? 'Change base contract' : 'Type the contract amount'}</button>`}</div></div>`;
   const where = sp.t ? `<div class="card cpan">${catBar(sp.by)}<div class="ccl">${catRows(sp.by, sp.t)}</div></div>` : '';
   const labor = sp.lab.h ? `<div class="sec">Crew labor · ${hrsL(sp.lab.h)}</div><div class="card jlab">${ppl.map(([n, p]) => `<div class="jlp"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(first(n))}</span><small>${hrsL(p.h)}</small><b>${money0(p.c)}</b></div>`).join('')}</div>` : '';
   const list = `<div class="sech"><div class="sec">Bills and receipts · ${lines.length}</div>${adds}</div><div class="card rcl">${lines.length ? shown.map(l => costRow(l, true)).join('') + (lines.length > shown.length ? `<button class="lnk more" data-cx="rall" data-job="${esc(id)}">Show all ${lines.length}</button>` : '') : '<div class="empty">No bills or receipts on this job yet.</div>'}</div>`;
-  if (desk() && inPage) return `<div class="dcols"><div class="dmain">${kpi}${list}</div><aside class="dside"><div class="sec">Where it went</div>${where || '<div class="card"><div class="empty">Nothing yet.</div></div>'}${labor}</aside></div>`;
-  return `${head}${kpi}${where ? `<div class="sec">Where it went</div>${where}` : ''}${labor}${list}`;
+  if (desk() && inPage) return `<div class="dcols"><div class="dmain">${kpi}${coSec}${list}</div><aside class="dside"><div class="sec">Where it went</div>${where || '<div class="card"><div class="empty">Nothing yet.</div></div>'}${labor}</aside></div>`;
+  return `${head}${kpi}${coSec}${where ? `<div class="sec">Where it went</div>${where}` : ''}${labor}${list}`;
 }
 function costJobPage(id) {
   const j = jobById(id); if (!j) return; S.cjob = id;
@@ -4128,10 +4140,44 @@ function ctForm(j) {
   const cur = (S.data.costCt || {})[j] || '';
   showSheet(`<div class="ov" data-act="sclose"><div class="sheet ed" role="dialog" aria-modal="true" aria-labelledby="ctH">
     <div class="sh"><h2 id="ctH">Contract amount</h2><button class="done" data-act="sclose">Cancel</button></div>
-    <p class="sub fsub">${esc(jobNm(j))} has no won bid in the hub. Type what the job pays, change orders included.</p>
+    <p class="sub fsub">${esc(jobNm(j))} has no won bid in the hub. Type the base contract. Add change orders separately on the job's Costs, and they're added on top.</p>
     <label class="fl">Contract<span class="amt"><i>$</i><input id="ctv" inputmode="decimal" placeholder="0" value="${esc(cur)}" autocomplete="off"></span></label>
     <div class="btns one"><button class="btn go" data-cx="ctsave">Save</button></div></div></div>`);
   setTimeout(() => $('#ctv')?.focus(), 60);
+}
+/* Add or edit a change order on a job. Approved ones count toward the contract right away. */
+let CH = null;
+function chForm(c) {
+  const n = chgsFor(c.job).reduce((m, x) => Math.max(m, +x.num || 0), 0);
+  CH = { id: c.id || null, err: '', del: false, v: { job: c.job || '', num: c.num ?? (c.id ? '' : String(n + 1)), date: c.date || today(), desc: c.desc || '', amount: c.amount ? String(Math.abs(c.amount)) : '', sign: c.amount < 0 ? 'ded' : 'add', status: c.status || 'Approved', note: c.note || '' } };
+  drawCH();
+}
+function drawCH() {
+  const v = CH.v, opt = (val, l, sel) => `<option value="${esc(val)}"${sel ? ' selected' : ''}>${esc(l)}</option>`;
+  showSheet(`<div class="ov" data-act="sclose"><div class="sheet ed" role="dialog" aria-modal="true" aria-labelledby="chH">
+    <div class="sh"><h2 id="chH">${CH.id ? 'Edit change order' : 'Add a change order'}</h2><button class="done" data-act="sclose">Cancel</button></div>
+    <label class="fl">Job<select data-ch="job">${costJobs().map(j => opt(j.id, `${j.id} · ${j.name}`, j.id === v.job)).join('')}</select></label>
+    <div class="f2"><label class="fl">Amount<span class="amt"><i>$</i><input data-ch="amount" inputmode="decimal" placeholder="0.00" value="${esc(v.amount)}" autocomplete="off"></span></label>
+      <label class="fl">Adds or takes off<select data-ch="sign">${opt('add', 'Adds to the contract', v.sign !== 'ded')}${opt('ded', 'Deduct (takes off)', v.sign === 'ded')}</select></label></div>
+    <label class="fl">What it's for<input data-ch="desc" value="${esc(v.desc)}" placeholder="Extra coat on the warehouse walls, added doors…" autocomplete="off"></label>
+    <div class="f2"><label class="fl">CO #<input data-ch="num" value="${esc(v.num)}" autocomplete="off" placeholder="1"></label>
+      <label class="fl">Date<input type="date" data-ch="date" value="${esc(v.date)}"></label></div>
+    <div class="f2"><label class="fl">Status<select data-ch="status">${['Approved', 'Pending', 'Rejected'].map(x => opt(x, x === 'Pending' ? 'Pending (not counted yet)' : x === 'Rejected' ? 'Rejected (not counted)' : 'Approved', x === v.status)).join('')}</select></label>
+      <label class="fl">Note<input data-ch="note" value="${esc(v.note)}" placeholder="Optional: GC's CO #, who approved it" autocomplete="off"></label></div>
+    ${CH.err ? `<p class="ferr" role="alert">${esc(CH.err)}</p>` : ''}
+    <div class="btns ${CH.id ? '' : 'one'}"><button class="btn go" data-cx="chsave">Save</button>${CH.id ? `<button class="btn del" data-cx="chdel">${CH.del ? 'Tap again to delete' : 'Delete'}</button>` : ''}</div></div></div>`);
+  if (!CH.id) setTimeout(() => $('[data-ch="amount"]')?.focus(), 60);
+}
+function chSave() {
+  if (!costsReady()) return costsWait();
+  const v = CH.v, a0 = Math.round(+String(v.amount || '').replace(/[$,\s]/g, '').replace(/^\((.*)\)$/, '-$1') * 100) / 100, a = a0 < 0 || v.sign === 'ded' ? -Math.abs(a0) : a0;
+  if (!a) { CH.err = 'Type the amount, like 2400.'; return drawCH(); }
+  if (!v.job) { CH.err = 'Pick the job.'; return drawCH(); }
+  const list = S.data.chgs ||= [], o = CH.id ? list.find(c => c.id === CH.id) : { id: 'g' + Date.now().toString(36), by: S.me };
+  Object.assign(o, { job: v.job, num: v.num.trim(), date: v.date, desc: v.desc.trim(), amount: a, status: v.status, note: v.note.trim() });
+  if (!CH.id) list.push(o); sSave('chg', o); CH = null; buzz();
+  toast(o.status === 'Approved' ? `Change order saved. ${jobNm(o.job)} contract is now ${money0(contractOf(o.job))}.` : `Change order saved as ${o.status.toLowerCase()}. It won't count until it's approved.`);
+  closeSheet(); costRedraw();
 }
 /* Add or edit one cost (an invoice, bill or receipt the office typed or dropped in). Crew receipts open their own form. */
 let CF = null;
@@ -4334,6 +4380,11 @@ document.addEventListener('click', e => {
   if (x === 'ctsave') { if (!costsReady()) return costsWait(); const j = S.ctJob, v = amt($('#ctv')?.value); (S.data.costCt ||= {})[j] = v; sSave('costct', { id: j, amount: v }); buzz(); closeSheet(); toast(v ? `Contract set to ${money0(v)}.` : 'Contract cleared.'); return costRedraw(); }
   if (x === 'line') { const l = allCost().find(o => o.key === d.k); if (!l) return; if (l.src === 'rcpt') return rcptForm((S.data.receipts || []).find(r => r.row === l.row)); if (l.src === 'svc') return svcForm((S.data.service || []).find(v => v.row === l.row) || {}); return costForm(l); }
   if (x === 'fsave') return cfSave();
+  if (x === 'chadd') return chForm({ job: d.job || S.cjob || '' });
+  if (x === 'ch') { const c = (S.data.chgs || []).find(o => o.id === d.id); return c && chForm(c); }
+  if (x === 'chsave') return chSave();
+  if (x === 'chdel') { if (!costsReady()) return costsWait(); if (!CH.del) { CH.del = true; return drawCH(); } const list = S.data.chgs, i = list.findIndex(o => o.id === CH.id), gone = list[i]; list.splice(i, 1); sSave('chg', { id: gone.id }, 'del'); CH = null; closeSheet(); costRedraw();
+    return toast('Change order deleted.', { label: 'Undo', fn: () => { list.push(gone); sSave('chg', gone); costRedraw(); } }); }
   if (x === 'fdel') { if (!costsReady()) return costsWait(); if (!CF.del) { CF.del = true; return drawCF(); } const list = S.data.costs, i = list.findIndex(o => o.id === CF.id), gone = list[i]; list.splice(i, 1); sSave('cost', { id: gone.id }, 'del'); const back = S.cjob && $('#pgkeep .cjp'); CF = null; closeSheet(); render(); if (back) costJobPage(S.cjob);
     return toast('Cost deleted.', { label: 'Undo', fn: () => { list.push(gone); sSave('cost', gone); render(); } }); }
   if (x === 'dsave') return dropSave();
@@ -4342,11 +4393,13 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.cf && CF) CF.v[t.dataset.cf] = t.value;
+  if (t.dataset.ch && CH) CH.v[t.dataset.ch] = t.value;
   if (t.dataset.cdl) { const [i, k] = t.dataset.cdl.split('|'), l = CDROP.lines[+i]; if (!l) return; l.touched = true; l[k] = t.type === 'checkbox' ? t.checked : t.value;
     if (k === 'on' || k === 'amount' || k === 'date') { if (k !== 'on') dupMark(); const pos = t.selectionStart; drawDrop(); if (k !== 'on') { const n = document.querySelector(`[data-cdl="${i}|${k}"]`); n?.focus(); try { n?.setSelectionRange(pos, pos); } catch (x) {} } } }
 });
 document.addEventListener('change', e => { const t = e.target;
   if (t.dataset.cf && CF) CF.v[t.dataset.cf] = t.value;
+  if (t.dataset.ch && CH) CH.v[t.dataset.ch] = t.value;
   if (t.id === 'cdf' && t.files?.length) { [...t.files].forEach(readFile); t.value = ''; } });
 // Computer: drag files from the desktop or the Downloads bar onto the Costs page (any tab of it).
 document.addEventListener('dragover', e => { if (S.tab !== 'cost' || !e.dataTransfer?.types?.includes('Files')) return; e.preventDefault(); document.documentElement.classList.add('cdrag'); });
@@ -4377,6 +4430,9 @@ function demoCosts(d) {
   add(D(-18), 'Home Depot', 212.48, 'D-104', 'Materials', 'Receipt'); add(D(-3), 'Home Depot', 96.12, '', 'Equipment', 'Receipt', '', 'Shop tools');
   d.costs = out;
   d.costCt = { 'D-101': 61500, 'D-103': 23800, 'D-104': 47200, 'D-098': 38900 };
+  d.chgs = [{ id: 'dg1', job: 'D-101', num: '1', date: D(-20), desc: 'Paint the added storage room', amount: 3850, status: 'Approved', note: 'GC CO #4', by: d.demoUser },
+    { id: 'dg2', job: 'D-101', num: '2', date: D(-6), desc: 'Delete exterior stain at canopy', amount: -1200, status: 'Approved', note: '', by: d.demoUser },
+    { id: 'dg3', job: 'D-101', num: '3', date: D(-1), desc: 'Extra coat on gym walls', amount: 2240, status: 'Pending', note: 'Waiting on the architect', by: d.demoUser }];
 }
 
 function demoSales(d) {
