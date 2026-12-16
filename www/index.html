@@ -2095,6 +2095,28 @@ html.desk .dsr .dsh{margin-left:auto;font-style:normal;font-size:12.5px;font-wei
 html.vo .bqa,html.vo .jsort-no{display:none!important}html.vo .bqw .jl{padding-bottom:0}
 .rc.cg{grid-template-columns:minmax(0,1fr) auto;padding-left:4px}
 .jlab .jlp:has(.jdh){padding:2px 0}
+/* Polish pass: everything clickable answers the click, and edges line up */
+@media(prefers-reduced-motion:no-preference){
+  .press.wide{transform:scale(.992) !important}
+  tr.press td{background:color-mix(in srgb,var(--green2) 11%,transparent) !important;transition:none}
+  html.desk .dt tbody td,html.desk .dtab tbody td,html.desk .stbl td{transition:background-color .12s}
+  html.desk :is(.dq,.dk,.jrow,.rc,.ccr,.ctr,.drow,.lr,.he,.amr,.tgrow){transition:background-color .12s,transform .2s cubic-bezier(.2,.8,.2,1),filter .12s}
+}
+.press.wide,html.desk .rc.press,html.desk .jrow.press{background-color:color-mix(in srgb,var(--ink) 6%,transparent)}
+html.desk :is(tr[tabindex],tr[data-lsheet],[data-act],[data-sx],[data-cx],[data-tab],[data-ptab],[data-cfl]){cursor:pointer}
+html.desk :is(.addl,.lnk):hover{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px}
+html.desk .fbt:hover{filter:brightness(.95)}
+html.desk .rc:hover{filter:none;background:color-mix(in srgb,var(--ink) 4%,transparent)}
+html.desk main.sales>.ptabs{width:auto !important}
+html.desk .dquick .dqg:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}
+html.desk .djp>.jhd .btn{min-height:40px;height:40px;border-radius:999px;padding:0 18px;font-size:14px;font-weight:600;box-shadow:none}
+html.desk .djp>.jhd .btn.go{background:#2e8b41;color:#fff}html.desk .djp>.jhd .btn.go:hover{background:#287938;filter:none}
+html.desk .djp>.jhd .btn:not(.go){background:var(--card);border:1px solid var(--line);color:var(--green2)}
+html.desk .rtp .dc1>.sec:first-of-type{margin-top:0 !important}
+html.desk .btn.go{background:#2e8b41 !important;box-shadow:0 1px 2px rgba(16,40,28,.18) !important}html.desk .btn.go:hover{background:#287938 !important;filter:none}
+html.desk .rtp input.rsub{width:300px}
+@keyframes dIn2{from{opacity:0;transform:translateY(5px)}}
+@media(prefers-reduced-motion:no-preference){html.desk #app.nv-tab>.w{animation:dIn2 .22s cubic-bezier(.2,.8,.2,1) both}}
 </style>
 </head>
 <body>

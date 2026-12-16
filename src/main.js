@@ -2366,7 +2366,7 @@ const sourceFor = id => [...document.querySelectorAll(`#app [data-vt="${id}"], #
 // Card-to-page: the tapped card grows into the job page, and Back shrinks it back into place.
 function deskOpen(id) {
   const fromTab = S.tab !== 'jobs', swap = !fromTab && S.job !== id; S.tab = 'jobs'; S.job = id; scrollTo(0, 0); render(fromTab ? 'tab' : undefined);
-  if (swap) dIn('#app .jgrid .dw:not([data-dw="list"])');
+  if (swap) dIn('#app .jgrid .djp');
   $('.jrow.sel')?.scrollIntoView({ block: 'nearest' }); countUp();
 }
 function openJobFrom(id, src) {
@@ -2765,13 +2765,13 @@ let navST = 0; function navSettle() { clearTimeout(navST); navST = setTimeout(()
 // Tapping a tab leaves any open page.
 function leavePages() { if (!$('#sheet .ov.pg, #pgkeep .ov')) return false; Object.assign(S, { lsheet: null, ts: null, pt: null, ptBack: false, vw: null, vAll: false, rpBack: false, fromTs: false }); closeSheet(true); return true; }
 /* Press feedback: buttons sink a moment after the finger lands, and not at all if the finger is starting a scroll. */
-const PRESS = 'button, a.btn, .ov .pick button, label.ck';
+const PRESS = 'button, a.btn, .ov .pick button, label.ck, tr[tabindex], tr[data-lsheet]';
 let pressEl = null, pressT = 0, pressXY = null;
 const unpress = () => { clearTimeout(pressT); pressEl?.classList.remove('press'); pressEl = null; };
 document.addEventListener('pointerdown', e => {
   if (e.pointerType === 'mouse' && e.button) return; unpress();
   const el = e.target.closest(PRESS); if (!el || el.disabled) return;
-  pressEl = el; pressXY = [e.clientX, e.clientY]; pressT = setTimeout(() => el.classList.add('press'), e.pointerType === 'touch' ? 45 : 0);
+  pressEl = el; pressXY = [e.clientX, e.clientY]; el.classList.toggle('wide', el.offsetWidth > 260); pressT = setTimeout(() => el.classList.add('press'), e.pointerType === 'touch' ? 45 : 0);
 }, { passive: true });
 document.addEventListener('pointermove', e => { if (pressEl && Math.hypot(e.clientX - pressXY[0], e.clientY - pressXY[1]) > 8) unpress(); }, { passive: true });
 ['pointerup', 'pointercancel', 'dragstart'].forEach(t => document.addEventListener(t, () => setTimeout(unpress, 90), { passive: true }));
