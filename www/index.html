@@ -2061,8 +2061,14 @@ html.desk .cd .hpl em{display:inline}
 .rbtn.hcard svg{color:var(--hol);fill:currentColor}
 .rbtn.hcard::after{display:none}
 /* View-only link: no add, edit or sign-in controls anywhere (taps on them are stopped too) */
-html.vo :is(.fab,.tplus,.pen,.tpen,.addl,.edb,.dgrip,[data-act=addpick],[data-act=jedit],[data-act=sadd],[data-act=radd],[data-act=pinedit],[data-act=hadd],[data-act=edadd],[data-act=addmenu],[data-act=vadd],[data-act=vedit],[data-act=svcadd],[data-act=pushask],[data-act=ptome],[data-act=nlnew],[data-act=widgets],[data-act=tsrev],[data-act=tsfixln],[data-sx=badd],[data-sx=gcadd],[data-sx=padd],[data-sx=bedit],[data-sx=cedit],[data-sx=pedit],[data-sx=mkjob],[data-sx=nobid],[data-cx=add],[data-cx=radd],[data-cx=ct],[data-cx=drop],[data-rpnew]){display:none!important}
+html.vo :is(.fab,.tplus,.pen,.tpen,.addl,.edb,.dgrip,[data-act=addpick],[data-act=jedit],[data-act=sadd],[data-act=radd],[data-act=pinedit],[data-act=hadd],[data-act=edadd],[data-act=addmenu],[data-act=vadd],[data-act=vedit],[data-act=svcadd],[data-act=pushask],[data-act=ptome],[data-act=nlnew],[data-act=widgets],[data-act=tsrev],[data-act=tsfixln],[data-sx=badd],[data-sx=gcadd],[data-sx=padd],[data-sx=bedit],[data-sx=cedit],[data-sx=pedit],[data-sx=mkjob],[data-sx=nobid],[data-cx=add],[data-cx=radd],[data-cx=ct],[data-cx=drop],[data-cx=chadd],[data-rpnew]){display:none!important}
 html.vo [data-edrow],html.vo [data-sidx],html.vo [data-rrow]{cursor:default}
+/* Change orders on a job's Costs */
+.cos .rcd.cono{background:color-mix(in srgb,var(--green2) 13%,var(--card));color:var(--green2)}
+.cos .rca.mu{color:var(--mute);font-weight:700}
+.cost2{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:800;vertical-align:1px}
+.cost2.pend{background:var(--amber);color:var(--amberink)}.cost2.rej{background:var(--soft);color:var(--mute);text-decoration:line-through}
+.cos .cot{padding:10px 14px 12px;margin:0;border-top:1px solid var(--line)}
 </style>
 </head>
 <body>
