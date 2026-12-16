@@ -1579,19 +1579,35 @@ function jobsHTML(listOnly) {
 }
 // Computer: a compact job list on the left and a job overview built for a wide screen on the right.
 const JF = [['all', 'All'], ['on', 'Active'], ['up', 'Upcoming'], ['done', 'Done']];
+// Job list sort (computer). Kept per computer. Pinned jobs keep their own drag order.
+const JSORT = [['num', 'Job #'], ['name', 'Name'], ['cost', 'Cost so far'], ['hrs', 'Hours worked'], ['next', 'Next on schedule'], ['recent', 'Recent activity'], ['start', 'Start date']];
+const jNum = id => { const m = String(id).match(/(\d+)/); return m ? +m[1] : 9999; };
+const jNext = id => (S.data.schedule || []).filter(r => r.job === id && r.date >= today()).map(r => r.date).sort()[0] || '';
+const jLast = id => [...(S.data.hours || []).filter(e => e.job === id).map(e => e.date), ...(S.data.receipts || []).filter(r => r.job === id).map(r => r.date)].sort().pop() || '';
+document.addEventListener('change', e => { const t = e.target; if (!t.matches?.('[data-jsort]')) return; store.set('jsort', t.value); buzz(); const l = $('.jlist'); if (l) { const sc = l.querySelector('.jrows')?.scrollTop; l.innerHTML = deskList(); const r = l.querySelector('.jrows'); if (r) r.scrollTop = sc || 0; } });
+function jSort(list) {
+  const k = store.get('jsort') || 'start', v = j => k === 'cost' ? -jobTotal(j.id) : k === 'hrs' ? -jobLabor(j.id).h : 0;
+  const cmp = { num: (a, b) => jNum(a.id) - jNum(b.id), name: (a, b) => a.name.localeCompare(b.name), cost: (a, b) => v(a) - v(b) || jNum(a.id) - jNum(b.id), hrs: (a, b) => v(a) - v(b) || jNum(a.id) - jNum(b.id),
+    next: (a, b) => (jNext(a.id) || '9999').localeCompare(jNext(b.id) || '9999') || jNum(a.id) - jNum(b.id), recent: (a, b) => jLast(b.id).localeCompare(jLast(a.id)) || jNum(a.id) - jNum(b.id),
+    start: (a, b) => (a.start || '9999').localeCompare(b.start || '9999') || jNum(a.id) - jNum(b.id) }[k] || null;
+  return cmp ? list.slice().sort(cmp) : list;
+}
 function deskList() {
   const q = S.q.trim().toLowerCase(), f = S.jf || 'all';
   const all = (S.data?.jobs || []).filter(j => !q || (j.name + ' ' + j.gc + ' ' + j.address + ' ' + j.id).toLowerCase().includes(q));
   const pins = f === 'all' ? jPins().map(id => all.find(j => j.id === id)).filter(Boolean) : [], pinned = new Set(pins.map(j => j.id)), rest = all.filter(j => !pinned.has(j.id));
-  const grp = { pin: pins, on: rest.filter(j => j.status === 'In Progress'), up: rest.filter(j => j.status !== 'In Progress' && j.status !== 'Complete').sort((a, b) => (a.start || '9999').localeCompare(b.start || '9999')),
-    done: rest.filter(j => j.status === 'Complete') };
+  const grp = { pin: pins, on: jSort(rest.filter(j => j.status === 'In Progress')), up: jSort(rest.filter(j => j.status !== 'In Progress' && j.status !== 'Complete')),
+    done: jSort(rest.filter(j => j.status === 'Complete')) };
   const row = j => { const meta = [j.gc, city(j.address)].filter(Boolean).join(' · '), soon = j.start && j.status !== 'In Progress' && j.start >= today() ? fmtDay(j.start, { month: 'short', day: 'numeric' }) : '';
     const pd = f === 'all' && pinned.has(j.id) && !S.q.trim();
     return `<button class="jrow${j.id === S.job ? ' sel' : ''}${pd ? ' jpinned' : ''}" data-job="${j.id}"${pd ? ' draggable="true" title="Drag to reorder your pinned jobs"' : ''}><span class="jn1">${jdot(j.id)}<b>${esc(j.name)}</b><span class="jid">${esc(j.id)}</span>${pwPill(j)}${jPinBtn(j.id)}</span>
-      <span class="jn2"><span>${esc(meta)}</span>${canEdit() && jobTotal(j.id) ? `<em>${money(jobTotal(j.id))}</em>` : soon ? `<em>Starts ${soon}</em>` : ''}</span></button>`; };
+      <span class="jn2"><span>${esc(meta)}</span>${sortTag(j) || (canEdit() && jobTotal(j.id) ? `<em>${money(jobTotal(j.id))}</em>` : soon ? `<em>Starts ${soon}</em>` : '')}</span></button>`; };
+  const sortTag = j => { const k = store.get('jsort'); if (k === 'hrs') { const h = jobLabor(j.id).h; return h ? `<em>${hrsL(h)}</em>` : ''; } if (k === 'next') { const n = jNext(j.id); return n ? `<em>${n === today() ? 'Today' : fmtDay(n, { month: 'short', day: 'numeric' })}</em>` : ''; }
+    if (k === 'recent') { const n = jLast(j.id); return n ? `<em>Last ${fmtDay(n, { month: 'short', day: 'numeric' })}</em>` : ''; } return ''; };
   const sect = (k, label) => grp[k].length && (f === 'all' || f === k) ? `<div class="jgh">${label}<span>${grp[k].length}</span></div>${grp[k].map(row).join('')}` : '';
   const body = (grp.pin.length ? `<div class="jgh"><b class="jghp">${STAR_I}Pinned</b><span>${grp.pin.length}</span></div>${grp.pin.map(row).join('')}` : '') + sect('on', 'In progress') + sect('up', 'Coming up') + sect('done', 'Complete');
-  return `${rpAllBtn()}<div class="jfil" role="group" aria-label="Show">${JF.map(([k, l]) => `<button data-jf="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>
+  const sk = store.get('jsort') || 'start', jsel = `<label class="jsort">Sort<select data-jsort aria-label="Sort jobs">${JSORT.map(([k, l]) => `<option value="${k}"${k === sk ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`;
+  return `${rpAllBtn()}<div class="jfil" role="group" aria-label="Show">${JF.map(([k, l]) => `<button data-jf="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}</div>${jsel}
     <div class="jrows">${body || (S.q.trim() || f !== 'all' ? dNone(S.q.trim() ? `No jobs match “${esc(S.q.trim())}”.` : `No ${JF.find(x => x[0] === f)[1].toLowerCase()} jobs.`, ['data-act="jfclear"', 'Show all jobs', ''], 'dnl')
       : canEdit() && dNone('No jobs yet.', ['data-act="addpick" data-pick="job"', 'New job'], 'dnl')) || '<p class="empty" style="padding:24px 16px">No jobs match.</p>'}</div>`;
 }
@@ -1631,10 +1647,29 @@ function deskPane(j) {
 }
 function deskJobs() {
   if (!jobById(S.job)) { const all = S.data?.jobs || []; S.job = (all.find(j => j.status === 'In Progress') || all[0])?.id || null; }
-  const head = dBar('Jobs', { search: ['q', 'Search jobs, GCs, cities'], acts: `${canEdit() ? `<button class="dbtn" data-act="rpall">${CLIP}Daily reports</button>${S.dEdit ? '' : `<button class="dbtn pri" data-act="addpick" data-pick="job">${PLUS}New job</button>`}` : ''}${dEditBtns('jobs')}` });
+  const head = dBar('Jobs', { search: ['q', 'Search jobs, GCs, cities'], acts: `${canEdit() ? `<button class="dbtn" data-act="rpall">${CLIP}Daily reports</button><button class="dbtn pri" data-act="addpick" data-pick="job">${PLUS}New job</button>` : ''}` });
   const j = jobById(S.job);
-  const P = j ? deskPane(j) : { head: '<p class="empty" style="padding:40px 8px">No jobs yet.</p>' };
-  $('#app').innerHTML = `${head}<div class="w jgrid">${dGrid('jobs', { list: `<aside class="jlist">${deskList()}</aside>`, ...P }, [['list'], ['head', 'scope', 'rcpt'], ['site', 'wx', 'sched']], [24, 52, 24])}</div>`;
+  // The job list stays on the left; the job itself is split into tabs so nothing scrolls forever.
+  let pane = '<p class="empty" style="padding:40px 8px">No jobs yet.</p>';
+  if (j) {
+    const P = deskPane(j), rp = rpSection(j);
+    pane = P.head + ptabs('dj', [
+      ['ov', 'Overview', `<div class="djov"><div class="djc">${P.sched}${P.wx}</div><div class="djc">${P.site}</div></div>`],
+      ['scope', 'Scope', P.scope, (j.scope || []).length],
+      ['cost', canEdit() ? 'Costs' : 'Your receipts', canEdit() ? jobCostView(j, true) : P.rcpt],
+      ['sched', 'Schedule', schedAll(j)],
+      ['rp', 'Reports', rp || '<section class="dcard"><p class="empty">No daily reports for this job yet.</p></section>', (S.data?.reports || []).filter(x => x.job === j.id).length]]);
+  }
+  $('#app').innerHTML = `${head}<div class="w jgrid djt"><aside class="jlist">${deskList()}</aside><section class="djp" data-jp="${esc(S.job || '')}">${pane}</section></div>`;
+}
+// Computer job page, Schedule tab: every day on the calendar for the job, coming up first, then what's done.
+function schedAll(j) {
+  const k = today(), rows = (S.data.schedule || []).filter(r => r.job === j.id).sort((a, b) => a.date.localeCompare(b.date) || (a.start || '').localeCompare(b.start || ''));
+  const up = rows.filter(r => r.date >= k), past = rows.filter(r => r.date < k).reverse();
+  const hrsOn = d => (S.data.hours || []).filter(e => e.job === j.id && e.date === d).reduce((t, e) => t + worked(e), 0);
+  const row = r => `<div class="dsr"><span class="dsd">${fmtDay(r.date, { weekday: 'short', month: 'short', day: 'numeric' })}<small>${time12(r.start)}</small></span><span class="dsc">${crewChips(r.crew)}</span>${canEdit() && r.date <= k && hrsOn(r.date) ? `<em class="dsh">${hrsL(hrsOn(r.date))}</em>` : ''}</div>`;
+  return `<div class="djov"><section class="dcard"><div class="dch"><h3>Coming up · ${up.length}</h3></div>${up.length ? up.map(row).join('') : '<p class="empty">Nothing upcoming.</p>'}</section>
+    <section class="dcard"><div class="dch"><h3>Done · ${past.length} day${past.length === 1 ? '' : 's'}</h3></div>${past.length ? past.map(row).join('') : '<p class="empty">No days worked yet.</p>'}</section></div>`;
 }
 function jobScreen() {
   const j = jobById(S.job); if (!j) { S.job = null; return render(); }
@@ -1733,7 +1768,7 @@ const canEdit = () => !!S.data?.canEdit;
 const viewOnly = () => !!S.data?.viewOnly;
 const VIEW_MSG = 'This link is view only, so nothing can be changed here.';
 // Everything that adds, edits, deletes, signs in or sends. A view-only link doesn't show these, and a tap on one is stopped.
-const VIEW_BLOCK = ['addpick', 'jedit', 'fsave', 'sadd', 'radd', 'pinedit', 'fdel', 'svcadd', 'hadd', 'edadd', 'csave', 'addmenu', 'vedit', 'vadd', 'tsfixln', 'rsave', 'rpsend', 'pushask', 'ptsetsave', 'ptsend', 'ptome', 'ptask', 'ptadd', 'pinsave', 'pindel', 'nlnew', 'hsave', 'hdel', 'edsave', 'eddel', 'tsrev', 'widgets'].map(a => `[data-act="${a}"]`)
+const VIEW_BLOCK = ['addpick', 'jedit', 'fsave', 'sadd', 'radd', 'pinedit', 'fdel', 'svcadd', 'hadd', 'edadd', 'csave', 'addmenu', 'vedit', 'vadd', 'tsfixln', 'rsave', 'rpsend', 'pushask', 'ptsetsave', 'ptsend', 'ptome', 'ptask', 'ptadd', 'pinsave', 'pindel', 'nlnew', 'hsave', 'hdel', 'edsave', 'eddel', 'tsrev', 'widgets'].map(a => `[data-act="${a}"]`).concat('[data-sx="qwon"]', '[data-sx="qlost"]')
   .concat(['addm', 'addp', 'altadd', 'altdel', 'altedit', 'altok', 'badd', 'bedit', 'bidit', 'cedit', 'chk', 'gcadd', 'gcdel', 'gcwon', 'lostall', 'lwhy', 'merge', 'mkjob', 'nobid', 'padd', 'pass', 'pedit', 'reopen', 'sendall', 'stdedit', 'fsave2'].map(a => `[data-sx="${a}"]`))
   .concat(['add', 'ct', 'ctsave', 'dclear', 'drop', 'dsave', 'fdel', 'fsave', 'line', 'radd', 'chadd', 'ch', 'chsave', 'chdel'].map(a => `[data-cx="${a}"]`))
   .concat(['[data-edrow]', '[data-sidx]', '[data-rrow]', '[data-rpnew]', '[data-tsfix]', '[data-tldel]', '[data-tlcopy]', '[data-tladd]', '[data-ptok]', '[data-ptno]', '[data-ptdel]', '[data-wrate]', '[data-csign]', '[data-nlmatch]', '[data-svc]', '[data-pickjob]', '.fab', '.tplus', '.pen', '.tpen', '.addl', '.edb']).join(',');
@@ -1960,15 +1995,27 @@ const recsFor = id => (canEdit() ? S.data?.receipts : S.data?.myReceipts || []).
 const rcptTotal = id => (S.data?.receipts || []).filter(r => r.job === id).reduce((t, r) => t + (+r.amount || 0), 0);
 // Labor on a job: every hour line for it (overtime split across each person's whole week), at the rate saved on the line.
 let jlCache = null;
+// Drive time on a day someone also worked a prevailing wage job counts on that job (split by hours if they had two).
+// Returns Map(drive line -> [[job, share], ...]). Drive time with no PW job that day stays company overhead.
+function driveTo(all, split) {
+  const day = {}, m = new Map();
+  for (const e of all) { if (NONJOB[e.job] || !(e.type === 'PW' || jobById(e.job)?.pw)) continue; const s = split.get(e); if (!s) continue;
+    const D = day[e.who + '|' + e.date] ||= {}; D[e.job] = (D[e.job] || 0) + s.reg + s.ot; }
+  for (const e of all) { if (e.job !== 'DRIVE') continue; const D = day[e.who + '|' + e.date]; if (!D) continue;
+    const t = Object.values(D).reduce((a, b) => a + b, 0); if (t > 0) m.set(e, Object.entries(D).map(([j, h]) => [j, h / t])); }
+  return m;
+}
 function jobLabor(id) {
   const all = S.data?.hours || [];
-  if (!jlCache || jlCache.src !== all || jlCache.n !== all.length || jlCache.burden !== rules().burden || jlCache.ot !== rules().ot) {
-    const split = otSplit(all), by = {};
-    for (const e of all) { const s = split.get(e); if (!s) continue; const J = by[e.job] ||= { h: 0, c: 0, ppl: {} }, c = costOf(e, s), h = s.reg + s.ot;
-      J.h += h; J.c += c; const P = J.ppl[e.who] ||= { h: 0, c: 0 }; P.h += h; P.c += c; }
-    jlCache = { src: all, n: all.length, burden: rules().burden, ot: rules().ot, by };
+  if (!jlCache || jlCache.src !== all || jlCache.n !== all.length || jlCache.jobs !== S.data?.jobs || jlCache.burden !== rules().burden || jlCache.ot !== rules().ot) {
+    const split = otSplit(all), dt = driveTo(all, split), by = {};
+    const put = (job, who, h, c, drv) => { const J = by[job] ||= { h: 0, c: 0, ppl: {}, d: { h: 0, c: 0 } }; J.h += h; J.c += c; const P = J.ppl[who] ||= { h: 0, c: 0, dh: 0 }; P.h += h; P.c += c;
+      if (drv) { J.d.h += h; J.d.c += c; P.dh += h; } };
+    for (const e of all) { const s = split.get(e); if (!s) continue; const c = costOf(e, s), h = s.reg + s.ot, to = dt.get(e);
+      if (to) to.forEach(([j, f]) => put(j, e.who, h * f, c * f, true)); else put(e.job, e.who, h, c, false); }
+    jlCache = { src: all, n: all.length, jobs: S.data?.jobs, burden: rules().burden, ot: rules().ot, by };
   }
-  return jlCache.by[id] || { h: 0, c: 0, ppl: {} };
+  return jlCache.by[id] || { h: 0, c: 0, ppl: {}, d: { h: 0, c: 0 } };
 }
 const jobTotal = id => rcptTotal(id) + jobLabor(id).c;
 function rcptForm(src) {  // src: a receipt to edit, or { job } to add
@@ -2575,7 +2622,7 @@ document.addEventListener('keydown', e => { const s = e.target.closest?.('[data-
 const PREF_PG = ['home', 'jobs', 'ov'];
 function prefsOut() {
   const lay = {}, fr = {}; PREF_PG.forEach(pg => { const l = store.get(dKey('dlay', pg)), f = store.get(dKey('dfr', pg)); if (l) lay[pg] = l; if (f) fr[pg] = f; });
-  return { t: store.get(dKey('prefsT', 'all')) || 0, lay, fr, pins: jPins(), x: { dq: store.get(dKey('dqord', 'all')) || null, sidew: store.get('sidew') || null } };
+  return { t: store.get(dKey('prefsT', 'all')) || 0, lay, fr, pins: jPins(), x: { dq: store.get(dKey('dqord', 'all')) || null, sidew: store.get('sidew') || null, nav: store.get(dKey('navord', 'all')) || null } };
 }
 // From the server on every refresh: a newer copy (saved on another computer) replaces this one; an older one means this computer has unsent changes.
 function prefsIn(p) {
@@ -2583,7 +2630,7 @@ function prefsIn(p) {
   if (!p || !(p.t > mine)) { if (mine && (!p || p.t < mine)) prefsSend(); return false; }
   PREF_PG.forEach(pg => { store.set(dKey('dlay', pg), p.lay?.[pg] || null); store.set(dKey('dfr', pg), p.fr?.[pg] || null); });
   store.set(dKey('jpins', 'all'), p.pins || []); store.set(dKey('prefsT', 'all'), p.t);
-  if (p.x) { store.set(dKey('dqord', 'all'), p.x.dq || null); store.set('sidew', p.x.sidew || null); sideW(p.x.sidew); }
+  if (p.x) { store.set(dKey('dqord', 'all'), p.x.dq || null); store.set('sidew', p.x.sidew || null); sideW(p.x.sidew); store.set(dKey('navord', 'all'), p.x.nav || null); const nv = $('#tabs'); if (nv) navOrder(nv); }
   return true;
 }
 let prefsTm = 0;
@@ -2806,7 +2853,7 @@ function sideBar() {
   // Phone, editors: the Add button sits in the middle of the tab bar (like Punchlist) instead of floating over the page.
   const tp = canEdit() && !desk(), pb = nav.querySelector('.tplus');
   if (tp && !pb) nav.querySelector('[data-tab=cal]').insertAdjacentHTML('afterend', `<button class="tplus" data-act="addmenu" aria-haspopup="dialog">${PLUS}Add</button>`); else if (!tp) pb?.remove();
-  nav.classList.toggle('tp', tp); salesChrome(); placePlus(nav);
+  nav.classList.toggle('tp', tp); salesChrome(); navOrder(nav); placePlus(nav);
   nav.style.setProperty('--tn', nav.querySelectorAll('button[data-tab]:not([hidden])').length);
   nav.querySelectorAll('button[data-tab]').forEach(b => { b.title = b.textContent.trim().replace(/\d+$/, ''); });
   // Payroll badge: how many people from last week still need a review.
@@ -3138,18 +3185,29 @@ const PTAB_KEEP = k => k !== 'job';
 function ptabKeep() { store.set('ptab', Object.fromEntries(Object.entries(PTAB).filter(([k]) => PTAB_KEEP(k)))); }
 
 // Drag to reorder: pinned jobs (in the job list) and the Quick actions on the home page.
+// Computer sidebar: drag the buttons to put them in your own order (Field and Admin each keep their own buttons).
+const navGrp = b => isSalesTab(b.dataset.tab) ? 's' : 'f';
+function navOrder(nav) {
+  const bs = [...nav.querySelectorAll(':scope > button[data-tab]')];
+  bs.forEach(b => { if (desk() && !viewOnly()) b.draggable = true; else b.removeAttribute('draggable'); });
+  if (!desk()) return;
+  const o = store.get(dKey('navord', 'all')); if (!Array.isArray(o)) return;
+  for (const g of ['f', 's']) { const mine = bs.filter(b => navGrp(b) === g); if (mine.length < 2) continue;
+    const sorted = mine.slice().sort((a, b) => { const x = o.indexOf(a.dataset.tab), y = o.indexOf(b.dataset.tab); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
+    let at = mine[0].previousElementSibling; for (const b of sorted) { at ? at.after(b) : nav.prepend(b); at = b; } }
+}
 function qOrder(list) { const o = store.get(dKey('dqord', 'all')); if (!Array.isArray(o)) return list; return list.slice().sort((a, b) => { const x = o.indexOf(a[0]), y = o.indexOf(b[0]); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); }); }
 let rDrag = null;
 document.addEventListener('dragstart', e => {
   if (S.dEdit || !desk()) return;
-  const el = e.target.closest?.('.jrow.jpinned, .dq[data-act]'); if (!el) return;
-  rDrag = el; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', el.dataset.job || el.dataset.act);
+  const el = e.target.closest?.('.jrow.jpinned, .dq[data-act], #tabs > button[data-tab]'); if (!el) return;
+  rDrag = el; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', el.dataset.job || el.dataset.act || el.dataset.tab);
   setTimeout(() => el.classList.add('rdrag')); hovHide(); ctxClose();
 });
 document.addEventListener('dragover', e => {
-  if (!rDrag) return; const sel = rDrag.classList.contains('dq') ? '.dq[data-act]' : '.jrow.jpinned', box = rDrag.parentElement;
-  const over = e.target.closest?.(sel); if (!over && !e.target.closest?.('.dqg, .jrows')) return;
-  e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (!over || over === rDrag || over.parentElement !== box) return;
+  if (!rDrag) return; const nv = !!rDrag.dataset.tab, sel = nv ? '#tabs > button[data-tab]' : rDrag.classList.contains('dq') ? '.dq[data-act]' : '.jrow.jpinned', box = rDrag.parentElement;
+  const over = e.target.closest?.(sel); if (!over && !e.target.closest?.('.dqg, .jrows, #tabs')) return;
+  e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (!over || over === rDrag || over.parentElement !== box || nv && navGrp(over) !== navGrp(rDrag)) return;
   const r = over.getBoundingClientRect(), grid = rDrag.classList.contains('dq'), after = grid ? (e.clientY > r.bottom - 4 || (e.clientY >= r.top && e.clientX > r.left + r.width / 2)) : e.clientY > r.top + r.height / 2;
   const ref = after ? over.nextElementSibling : over; if (ref === rDrag || ref === rDrag.nextElementSibling && !after) return;
   rFlip(box, () => box.insertBefore(rDrag, ref));
@@ -3157,7 +3215,9 @@ document.addEventListener('dragover', e => {
 document.addEventListener('drop', e => { if (rDrag) e.preventDefault(); });
 document.addEventListener('dragend', () => {
   if (!rDrag) return; const el = rDrag, box = el.parentElement; rDrag = null; el.classList.remove('rdrag');
-  if (el.classList.contains('dq')) { store.set(dKey('dqord', 'all'), [...box.querySelectorAll('.dq[data-act]')].map(b => b.dataset.act)); }
+  if (el.dataset.tab) { const was = store.get(dKey('navord', 'all')), now = [...box.querySelectorAll(':scope > button[data-tab]')].map(b => b.dataset.tab); if (now.join() === (was || []).join()) return; store.set(dKey('navord', 'all'), now);
+    toast('Sidebar reordered.', { label: 'Undo', fn: () => { store.set(dKey('navord', 'all'), was || null); prefsChanged(); location.reload(); } }); }
+  else if (el.classList.contains('dq')) { store.set(dKey('dqord', 'all'), [...box.querySelectorAll('.dq[data-act]')].map(b => b.dataset.act)); }
   else { const was = jPins(), now = [...box.querySelectorAll('.jrow.jpinned')].map(b => b.dataset.job); if (now.join() === was.join()) return;
     store.set(dKey('jpins', 'all'), [...now, ...was.filter(id => !now.includes(id))]); toast('Pinned jobs reordered.', { label: 'Undo', fn: () => { store.set(dKey('jpins', 'all'), was); prefsChanged(); if ($('.jlist')) $('.jlist').innerHTML = deskList(); } }); }
   prefsChanged(); buzz();
@@ -3275,6 +3335,7 @@ document.addEventListener('click', e => {
     document.querySelectorAll(`[data-ptp^="${k}|"]`).forEach(x => { x.hidden = x.dataset.ptp !== d.ptab; if (!x.hidden) { x.querySelectorAll('.rv').forEach(e => e.classList.remove('rv')); dIn(x); } });
     return; }
   if (d.jf) { S.jf = d.jf; store.set('jf', d.jf); $('.jlist').innerHTML = deskList(); return; }
+
   if (d.accentSet) { buzz(); store.set('accent', d.accentSet); applyAccent(d.accentSet); document.querySelectorAll('[data-accent-set]').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
   if (d.themeSet) { buzz(); store.set('theme', d.themeSet === 'auto' ? null : d.themeSet); applyTheme(d.themeSet); document.querySelectorAll('[data-theme-set]').forEach(x => x.setAttribute('aria-pressed', x === b)); return; }
   if (d.sq !== undefined) { S.sq = d.sq; $('#sq').value = d.sq; return drawResults(); }
@@ -3577,6 +3638,8 @@ const sHead = ph => desk() ? dBar(S.tab === 'ppl' ? 'GCs and people' : S.tab ===
   <label class="search">${SEARCH}<input id="sq2" type="search" placeholder="${ph}" value="${esc(S.q)}" autocomplete="off"></label></div></header>`;
 
 /* Bids */
+// Sent bids: mark the result right from the list. Won with more than one GC asks which one.
+const bidQA = b => `<span class="dtb bqa"><button class="fbt lost" data-sx="qlost" data-id="${b.id}">Lost</button><button class="fbt ok" data-sx="qwon" data-id="${b.id}">${CHECK_I}Won</button></span>`;
 function bidRow(b) {
   const s = bStat(b), c = city(b.address), right = b.amount ? `<b class="bamt">${money0(bidValue(b) || b.amount)}</b>` : '';
   let line = '';
@@ -3607,8 +3670,8 @@ function bidTable(kind, l) {
   if (kind === 'bid') return dTable('bbid', [['due', 'Bid due', 'nw'], ['name', 'Project'], ['gc', 'Bidding to'], ['city', 'City', 'nw'], ['walk', 'Walk-through', 'nw'], ['ready', 'Checklist', 'nw'], ['amt', 'Price', 'n']], l.map(b => { const left = chkLeft(b).length, all = chkItems(b).length;
     return row(b, { due: b.due ? `<span class="bdue ${dueCls(b.due)}">${dueTxt(b.due, b.dueTime)}</span>` : '<span class="mu">–</span>', name: nm(b), gc: esc(gcNames(b)), city: esc(city(b.address)), walk: b.walk ? `${shortD(b.walk)}${b.walk < today() ? '<small>done</small>' : ''}` : '<span class="mu">–</span>',
       ready: left ? `${all - left} of ${all} ready` : '<span class="bwon">Ready to send</span>', amt: price(b) }, { due: b.due || '', gc: gcNames(b), walk: b.walk || '', ready: (all - left) / (all || 1), amt: +b.amount || 0 }); }), ['due', 'asc'], ['Nothing to price right now.', ['data-act="addpick" data-pick="bid"', 'New bid']]);
-  if (kind === 'sent') return dTable('bsent', [['sent', 'Sent', 'nw'], ['name', 'Project'], ['gc', 'GCs'], ['city', 'City'], ['wait', 'Waiting', 'nw'], ['amt', 'Price', 'n']], l.map(b => { const n = dDiff(sentOn(b), today());
-    return row(b, { sent: shortD(sentOn(b)), name: nm(b), gc: esc(gcNames(b)), city: esc(city(b.address)), wait: `<span class="bsm${n >= 7 ? ' bwarn' : ''}">${n >= 7 ? `${n} days, no answer` : agoTxt(sentOn(b))}</span>`, amt: price(b) }, { sent: sentOn(b), gc: gcNames(b), wait: n, amt: +b.amount || 0 }); }), ['sent', 'asc'], 'No bids waiting on an answer.');
+  if (kind === 'sent') return dTable('bsent', [['sent', 'Sent', 'nw'], ['name', 'Project'], ['gc', 'GCs'], ['city', 'City'], ['wait', 'Waiting', 'nw'], ['amt', 'Price', 'n'], ['res', 'Result', 'n', false]], l.map(b => { const n = dDiff(sentOn(b), today());
+    return row(b, { sent: shortD(sentOn(b)), name: nm(b), gc: esc(gcNames(b)), city: esc(city(b.address)), wait: `<span class="bsm${n >= 7 ? ' bwarn' : ''}">${n >= 7 ? `${n} days, no answer` : agoTxt(sentOn(b))}</span>`, amt: price(b), res: bidQA(b) }, { sent: sentOn(b), gc: gcNames(b), wait: n, amt: +b.amount || 0 }); }), ['sent', 'asc'], 'No bids waiting on an answer.');
   if (kind === 'won') return dTable('bwon', [['dec', 'Won', 'nw'], ['name', 'Project'], ['gc', 'GC'], ['city', 'City'], ['job', 'Job', 'nw'], ['amt', 'Value', 'n']], l.map(b => { const g = coBy(wonTo(b)?.co)?.name || '';
     return row(b, { dec: shortD(b.decided), name: nm(b), gc: esc(g), city: esc(city(b.address)), job: b.job ? esc(b.job) : '<span class="mu">Not yet</span>', amt: money0(bidValue(b)) }, { dec: b.decided || '', gc: g, job: b.job || '', amt: bidValue(b) }); }), ['dec', 'desc'], 'No wins yet.');
   return dTable('blost', [['dec', 'Decided', 'nw'], ['name', 'Project'], ['gc', 'GCs'], ['st', 'Result'], ['why', 'Why'], ['amt', 'Our price', 'n']], l.map(b => { const st = bStat(b) === 'pass' ? 'Passed' : 'Lost';
@@ -3619,7 +3682,7 @@ function bidsScreen() {
   const by = k => all.filter(b => bStat(b) === k), nu = by('new').sort((a, b) => (b.got || '').localeCompare(a.got || '')), open = by('bid').sort((a, b) => (a.due || '9').localeCompare(b.due || '9')), sent = by('sent').sort((a, b) => sentOn(a).localeCompare(sentOn(b))),
     won = by('won').sort((a, b) => b.decided.localeCompare(a.decided)), lost = [...by('lost'), ...by('pass')].sort((a, b) => (b.decided || '').localeCompare(a.decided || ''));
   const out = sent.reduce((t, b) => t + (+b.amount || 0), 0), wk = open.filter(b => b.due && dDiff(today(), b.due) <= 6).length, ws = winAll(), bl = backlog(), blv = bl.reduce((t, b) => t + bidValue(b), 0);
-  const list = (l, empty, k) => desk() ? bidTable(k, l) : l.length ? l.map(bidRow).join('') : `<p class="empty sempty">${empty}</p>`;
+  const list = (l, empty, k) => desk() ? bidTable(k, l) : l.length ? l.map(b => k === 'sent' ? `<div class="bqw">${bidRow(b)}${bidQA(b)}</div>` : bidRow(b)).join('') : `<p class="empty sempty">${empty}</p>`;
   const sum = `<div class="card ltot bsum"><div class="bsum2"><div><div class="kick">Waiting on an answer</div><b>${money0(out)}</b><small>${sent.length} bid${sent.length === 1 ? '' : 's'} out</small></div>
       <div><div class="kick">Backlog</div><b>${money0(blv)}</b><small>${bl.length} won, not started</small></div></div>
     <div class="bst"><div><b>${open.length}</b><small>to price</small></div><div><b class="${wk ? 'hotn' : ''}">${wk}</b><small>due this week</small></div><div><b>${ws.pct == null ? '–' : ws.pct + '%'}</b><small>won, 12 mo${ws.n ? ` (${ws.w} of ${ws.n})` : ''}</small></div></div></div>`;
@@ -3913,6 +3976,14 @@ document.addEventListener('click', e => {
   if (x === 'person') { buzz(); if (!$('#sheet .cop')) SAV.from = null; return personPage(d.id); }
   if (x === 'close') { SAV.from = null; return closeSheet(); }
   if (x === 'back') { if (SAV.from === 'p' && SAV.p && $('#sheet .bidp')) { SAV.from = SAV.co ? 'co' : null; return personPage(SAV.p); } return SAV.co ? coPage(SAV.co) : closeSheet(); }
+  if (x === 'qwon' || x === 'qlost' || x === 'qwon_to') { const qb = bidBy(d.id); if (!qb) return; e.stopPropagation();
+    const live = qb.to.filter(t => t.st !== 'lost'), pick = live.length ? live : qb.to;
+    if (x === 'qwon' && pick.length > 1) { const r = el.getBoundingClientRect();
+      ctxShow({ preventDefault() {}, clientX: r.left, clientY: r.bottom + 6 }, `Won ${esc(qb.name)} with…`, pick.map(t => ['w' + qb.to.indexOf(t), CHECK_I, esc(coBy(t.co)?.name || 'GC')]), a => sxRun('qwon_to', qb.id, { i: a.slice(1) })); return; }
+    buzz(); const was = JSON.parse(JSON.stringify({ to: qb.to, decided: qb.decided, lostWhy: qb.lostWhy })), t = x === 'qlost' ? null : qb.to[d.i !== undefined ? +d.i : qb.to.indexOf(pick[0])];
+    qb.to.forEach(o => { o.st = o === t ? 'won' : 'lost'; }); qb.decided = today(); sSave('bid', qb); render();
+    const undo = () => { Object.assign(qb, was); sSave('bid', qb); render(); };
+    toast(t ? `Won with ${coBy(t.co)?.name || 'the GC'}. Moved to Won.` : 'Marked lost. Open the bid to add a reason.', { label: 'Undo', fn: undo }); return; }
   if (x === 'bidit' || x === 'pass' || x === 'merge') { const nb = bidBy(d.id); buzz();
     if (x === 'bidit') { nb.stage = null; sSave('bid', nb); toast('Moved to To price.', { label: 'Undo', fn: () => { nb.stage = 'new'; sSave('bid', nb); render(); } }); }
     else if (x === 'pass') { nb.stage = 'pass'; nb.decided = today(); sSave('bid', nb); toast('Passed.', { label: 'Undo', fn: () => { nb.stage = 'new'; sSave('bid', nb); render(); } }); }
@@ -3973,8 +4044,8 @@ function openFromSales(id) { SAV.from = null; closeSheet(true); store.set('tab_s
    Crew receipts and hours already flow in. The office adds what it downloads: supplier invoices, sub bills,
    insurance, phone, rent, bank or card exports (PDF, CSV, Excel, photos). Nothing connects to QuickBooks.
    Contract on a job = the won bid(s) linked to it, or a number typed on the job's cost page. ---------- */
-const COST_CATS = ['Labor', 'Materials', 'Subs', 'Equipment', 'Fuel', 'Vehicles', 'Meals & travel', 'Insurance', 'Office & phone', 'Rent & utilities', 'Other'];
-Object.assign(CAT_COLOR, { Subs: '#b4532a', Vehicles: '#6366f1', 'Meals & travel': '#eba312', Insurance: '#d63d82', 'Office & phone': '#5aa02c', 'Rent & utilities': '#8b5cf6' });
+const COST_CATS = ['Labor', 'Drive time', 'Materials', 'Subs', 'Equipment', 'Fuel', 'Vehicles', 'Meals & travel', 'Insurance', 'Office & phone', 'Rent & utilities', 'Other'];
+Object.assign(CAT_COLOR, { 'Drive time': '#a3b1c6', Subs: '#b4532a', Vehicles: '#6366f1', 'Meals & travel': '#eba312', Insurance: '#d63d82', 'Office & phone': '#5aa02c', 'Rent & utilities': '#8b5cf6' });
 const COST_KINDS = ['Invoice', 'Bill', 'Receipt'];
 // Saving bills needs the sheet script from 2026-12-14 (it sends costs). Until it's pasted, Costs still adds up labor, receipts and vehicle service.
 const costsReady = () => DEMO || __PREVIEW__ || Array.isArray(S.data?.costs);
@@ -3997,12 +4068,13 @@ const chgSum = id => chgsFor(id).filter(c => c.status === 'Approved').reduce((t,
 const contractOf = id => baseOf(id) + chgSum(id);
 const sMoney0 = v => (v < 0 ? '−' : '+') + money0(Math.abs(v));
 function laborIn(a, b) {
-  const all = S.data.hours || [], split = otSplit(all), by = {}; let t = 0;
-  for (const e of all) { if (e.date < a || e.date > b) continue; const s = split.get(e); if (!s) continue; const c = costOf(e, s); by[e.job] = (by[e.job] || 0) + c; t += c; }
+  const all = S.data.hours || [], split = otSplit(all), dt = driveTo(all, split), by = {}; let t = 0;
+  for (const e of all) { if (e.date < a || e.date > b) continue; const s = split.get(e); if (!s) continue; const c = costOf(e, s), to = dt.get(e); t += c;
+    if (to) to.forEach(([j, f]) => { by[j] = (by[j] || 0) + c * f; }); else by[e.job] = (by[e.job] || 0) + c; }
   return { t, by };
 }
 function jobSpend(id) {
-  const lab = jobLabor(id), lines = allCost().filter(l => l.job === id), by = lab.c ? { Labor: lab.c } : {};
+  const lab = jobLabor(id), lines = allCost().filter(l => l.job === id), by = {}; if (lab.c - lab.d.c > 0.005) by.Labor = lab.c - lab.d.c; if (lab.d.c) by['Drive time'] = lab.d.c;
   lines.forEach(l => { by[l.cat] = (by[l.cat] || 0) + l.amount; });
   return { t: lab.c + lines.reduce((s, l) => s + l.amount, 0), by, lines, lab };
 }
@@ -4080,20 +4152,32 @@ function costByJob() {
   const grp = (t, l) => l.length ? `<div class="sec">${t}</div><div class="card cjl">${l.map(r => `<button class="cjr" data-cx="job" data-id="${esc(r.j.id)}"><span class="cjn"><b>${esc(r.j.name)}</b><small>${money0(r.sp.t)} spent${r.ct ? ` of ${money0(r.ct)}` : ''}</small></span><span class="cjv ${r.flag}">${lft(r)}</span>${r.ct ? bar(r) : ''}</button>`).join('')}</div>` : '';
   return `${top}${grp('Going', rows.filter(r => !r.done && r.j.status !== 'Not Started'))}${grp('Coming up', rows.filter(r => r.j.status === 'Not Started'))}${grp('Done', rows.filter(r => r.done))}`;
 }
-const CFL = [['all', 'All'], ['job', 'Job costs'], ['oh', 'Overhead'], ['bill', 'Invoices and bills'], ['rcpt', 'Crew receipts'], ['svc', 'Vehicle service']];
+const CFL = [['all', 'All'], ['job', 'Job costs'], ['oh', 'Overhead'], ['bill', 'Bills'], ['rcpt', 'Crew receipts'], ['svc', 'Vehicle service'], ['vend', 'By vendor'], ['cat', 'By category']];
 function costRow(l, noJob) {
   return `<button class="rc" data-cx="line" data-k="${esc(l.key)}"><span class="rcd"><small>${fmtDay(l.date, { month: 'short' })}</small>${+String(l.date).slice(8, 10) || ''}</span>
     <span class="rcm"><b>${esc(l.vendor || l.cat)}</b><small>${esc([noJob ? '' : jobNm(l.job), l.cat, l.src === 'rcpt' ? (l.by ? first(l.by) + "'s receipt" : 'Receipt') : l.src === 'svc' ? l.note + ' service' : l.kind + (l.ref ? ' ' + l.ref : '')].filter(Boolean).join(' · '))}</small></span><span class="rca">${money(l.amount)}</span></button>`;
 }
 function costAll(R, T, s) {
-  const f = store.get('cfl') || 'all';
-  let l = T.lines.filter(x => f === 'all' || (f === 'job' ? !ohJob(x.job) : f === 'oh' ? ohJob(x.job) : f === 'bill' ? x.src === 'cost' : x.src === f));
-  if (s) l = l.filter(x => sq(s, x.vendor, x.note, x.ref, x.cat, jobNm(x.job), x.job, x.by));
+  const f = CFL.some(c => c[0] === store.get('cfl')) ? store.get('cfl') : 'all';
+  const match = (x, k) => k === 'all' || k === 'vend' || k === 'cat' || (k === 'job' ? !ohJob(x.job) : k === 'oh' ? ohJob(x.job) : k === 'bill' ? x.src === 'cost' : x.src === k);
+  const base = s ? T.lines.filter(x => sq(s, x.vendor, x.note, x.ref, x.cat, jobNm(x.job), x.job, x.by)) : T.lines;
+  let l = base.filter(x => match(x, f));
   l.sort((a, b) => b.date.localeCompare(a.date) || b.amount - a.amount);
   const sum = l.reduce((t, x) => t + x.amount, 0);
-  const chips = `<div class="chips cfl">${CFL.map(([v, t]) => `<button class="chip${f === v ? ' on' : ''}" data-cfl="${v}">${t}</button>`).join('')}</div>`;
+  // Tabs, each with its count, instead of filter chips. "By vendor" and "By category" group the same lines.
+  const chips = `<div class="ptabs cflt" role="tablist">${CFL.map(([v, t]) => { const n = v === 'vend' ? new Set(base.map(x => (x.vendor || x.cat).toLowerCase())).size : v === 'cat' ? new Set(base.map(x => x.cat)).size : base.filter(x => match(x, v)).length;
+    return `<button role="tab" data-cfl="${v}" aria-selected="${f === v}">${t}${n ? `<span class="ptn">${n}</span>` : ''}</button>`; }).join('')}</div>`;
   const tot = `<div class="cst"><span>${l.length} line${l.length === 1 ? '' : 's'}${s ? ` matching “${esc(S.q.trim())}”` : ''}</span><b>${money(sum)}</b></div>`;
   const note = '<p class="cnote">Crew labor isn\'t listed line by line here. It\'s in Company and on each job.</p>';
+  if (f === 'vend' || f === 'cat') {
+    const g = {}; for (const x of l) { const k = f === 'vend' ? (x.vendor || x.cat) : x.cat, o = g[k.toLowerCase()] ||= { k, t: 0, n: 0, last: '', cat: x.cat, jobs: new Set() }; o.t += x.amount; o.n++; if (x.date > o.last) o.last = x.date; o.jobs.add(ohJob(x.job) ? 'Overhead' : jobNm(x.job)); }
+    const rows = Object.values(g).sort((a, b) => b.t - a.t);
+    const lab = f === 'vend' ? 'Vendor' : 'Category', dot = o => `<span class="ccd"><i style="background:${CAT_COLOR[o.cat] || '#8a938c'}"></i>${esc(o.k)}</span>`;
+    if (desk()) return `${chips}${tot}${dTable('c' + f, [['k', lab], ['n', 'Lines', 'n'], ['jobs', 'Jobs'], ['last', 'Last', 'nw'], ['pct', 'Share', 'n'], ['t', 'Total', 'n']], rows.map(o => ({ a: f === 'vend' ? `data-cx="vend" data-v="${esc(o.k)}"` : '',
+      c: { k: f === 'cat' ? dot(o) : `<b>${esc(o.k)}</b>`, n: String(o.n), jobs: `<small>${esc([...o.jobs].slice(0, 3).join(', '))}${o.jobs.size > 3 ? ` +${o.jobs.size - 3}` : ''}</small>`, last: shortD(o.last), pct: sum ? Math.round(o.t / sum * 100) + '%' : '', t: money(o.t) },
+      v: { k: o.k.toLowerCase(), n: o.n, jobs: o.jobs.size, last: o.last, pct: o.t, t: o.t } })), ['t', 'desc'], 'Nothing in these dates.')}${note}`;
+    return `${chips}${tot}<div class="card rcl">${rows.length ? rows.map(o => `<button class="rc cg"${f === 'vend' ? ` data-cx="vend" data-v="${esc(o.k)}"` : ''}><span class="rcm"><b>${esc(o.k)}</b><small>${o.n} line${o.n === 1 ? '' : 's'} · last ${shortD(o.last)}</small></span><span class="rca">${money(o.t)}</span></button>`).join('') : '<div class="empty">Nothing in these dates.</div>'}</div>${note}`;
+  }
   if (desk()) return `${chips}${tot}${dTable('call', [['date', 'Date', 'nw'], ['vendor', 'Vendor'], ['job', 'Job'], ['cat', 'Category', 'nw'], ['kind', 'Type', 'nw'], ['amt', 'Amount', 'n']], l.map(x => ({ a: `data-cx="line" data-k="${esc(x.key)}"`,
     c: { date: shortD(x.date), vendor: `<b>${esc(x.vendor || x.cat)}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}`, job: ohJob(x.job) ? '<span class="mu">Overhead</span>' : esc(jobNm(x.job)), cat: `<span class="ccd"><i style="background:${CAT_COLOR[x.cat]}"></i>${esc(x.cat)}</span>`, kind: x.src === 'rcpt' ? `Receipt${x.by ? `<small>${esc(first(x.by))}</small>` : ''}` : x.src === 'svc' ? `Vehicle service<small>${esc(x.note)}</small>` : `${esc(x.kind)}${x.ref ? `<small>${esc(x.ref)}</small>` : ''}`, amt: money(x.amount) },
     v: { date: x.date, vendor: (x.vendor || '').toLowerCase(), job: jobNm(x.job), cat: x.cat, kind: x.kind, amt: x.amount } })), ['date', 'desc'], ['Nothing in these dates.', ['data-cx="drop"', 'Drop in files']])}${note}`;
@@ -4121,7 +4205,9 @@ function jobCostView(j, inPage) {
     ${r.ct ? `<span class="cjb big ${r.flag}"><i style="width:${Math.min(100, r.pct)}%"></i></span>` : ''}
     <div class="cjba">${won.length ? won.map(b => `<button class="lnk" data-sx="bid" data-id="${b.id}">${BID_I}Open the won bid${won.length > 1 ? ' to ' + esc(coBy(wonTo(b)?.co)?.name || '') : ''} · ${money0(bidValue(b))}</button>`).join('') : `<button class="lnk" data-cx="ct" data-id="${esc(id)}">${PENCIL}${chgSum(id) || baseOf(id) ? 'Change base contract' : 'Type the contract amount'}</button>`}</div></div>`;
   const where = sp.t ? `<div class="card cpan">${catBar(sp.by)}<div class="ccl">${catRows(sp.by, sp.t)}</div></div>` : '';
-  const labor = sp.lab.h ? `<div class="sec">Crew labor · ${hrsL(sp.lab.h)}</div><div class="card jlab">${ppl.map(([n, p]) => `<div class="jlp"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(first(n))}</span><small>${hrsL(p.h)}</small><b>${money0(p.c)}</b></div>`).join('')}</div>` : '';
+  const D = sp.lab.d, split = D.h ? `<div class="jls"><div><small>Job labor</small><b>${money0(sp.lab.c - D.c)}</b><em>${hrsL(sp.lab.h - D.h)}</em></div><div class="drv"><small>Drive time</small><b>${money0(D.c)}</b><em>${hrsL(D.h)}</em></div>
+    <span class="cbar"><i style="flex:${sp.lab.c - D.c};background:${CAT_COLOR.Labor}"></i><i style="flex:${D.c};background:${CAT_COLOR['Drive time']}"></i></span><p>Drive time on days the crew also worked this prevailing wage job.</p></div>` : '';
+  const labor = sp.lab.h ? `<div class="sec">Crew labor · ${hrsL(sp.lab.h)}</div><div class="card jlab">${split}${ppl.map(([n, p]) => `<div class="jlp"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(first(n))}${p.dh ? `<small class="jdh">${hrsL(p.dh)} drive</small>` : ''}</span><small>${hrsL(p.h)}</small><b>${money0(p.c)}</b></div>`).join('')}</div>` : '';
   const list = `<div class="sech"><div class="sec">Bills and receipts · ${lines.length}</div>${adds}</div><div class="card rcl">${lines.length ? shown.map(l => costRow(l, true)).join('') + (lines.length > shown.length ? `<button class="lnk more" data-cx="rall" data-job="${esc(id)}">Show all ${lines.length}</button>` : '') : '<div class="empty">No bills or receipts on this job yet.</div>'}</div>`;
   if (desk() && inPage) return `<div class="dcols"><div class="dmain">${kpi}${coSec}${list}</div><aside class="dside"><div class="sec">Where it went</div>${where || '<div class="card"><div class="empty">Nothing yet.</div></div>'}${labor}</aside></div>`;
   return `${head}${kpi}${coSec}${where ? `<div class="sec">Where it went</div>${where}` : ''}${labor}${list}`;
@@ -4193,7 +4279,7 @@ function drawCF() {
       <label class="fl">Date<input type="date" data-cf="date" value="${esc(v.date)}"></label></div>
     <label class="fl">Vendor<input data-cf="vendor" value="${esc(v.vendor)}" placeholder="Sherwin-Williams, Verizon, a sub…" autocomplete="off" list="dl-vend"><datalist id="dl-vend">${[...new Set(allCost().map(l => l.vendor).filter(Boolean))].sort().map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
     <label class="fl">Job<select data-cf="job">${opt('', 'Company overhead (no job)', !v.job)}${costJobs().map(j => opt(j.id, `${j.id} · ${j.name}`, j.id === v.job)).join('')}</select></label>
-    <div class="f2"><label class="fl">Category<select data-cf="cat">${COST_CATS.filter(c => c !== 'Labor').map(c => opt(c, c, c === v.cat)).join('')}</select></label>
+    <div class="f2"><label class="fl">Category<select data-cf="cat">${COST_CATS.filter(c => c !== 'Labor' && c !== 'Drive time').map(c => opt(c, c, c === v.cat)).join('')}</select></label>
       <label class="fl">Type<select data-cf="kind">${COST_KINDS.map(c => opt(c, c, c === v.kind)).join('')}</select></label></div>
     <div class="f2"><label class="fl">Invoice or bill #<input data-cf="ref" value="${esc(v.ref)}" autocomplete="off" placeholder="Optional"></label><label class="fl">Note<input data-cf="note" value="${esc(v.note)}" autocomplete="off" placeholder="Optional"></label></div>
     ${v.file ? `<p class="cnote cff">${DOC_I}From ${esc(v.file)}</p>` : ''}
@@ -4346,7 +4432,7 @@ function costDrop() {
   const jobs = costJobs().filter(j => j.status !== 'Complete' || L2.some(l => l.job === j.id));
   const row = (l, i) => `<div class="cdl${l.on ? '' : ' off'}${l.dup ? ' dup' : ''}"><label class="cdk"><input type="checkbox" data-cdl="${i}|on"${l.on ? ' checked' : ''} aria-label="Save this line"></label>
     <div class="cdg"><input class="cdv" data-cdl="${i}|vendor" value="${esc(l.vendor)}" placeholder="Vendor" aria-label="Vendor"><span class="amt"><i>$</i><input data-cdl="${i}|amount" inputmode="decimal" value="${esc(l.amount)}" placeholder="0.00" aria-label="Amount"></span>
-      <input type="date" data-cdl="${i}|date" value="${esc(l.date)}" aria-label="Date"><select data-cdl="${i}|cat" aria-label="Category">${COST_CATS.filter(c => c !== 'Labor').map(c => opt(c, c, c === l.cat)).join('')}</select>
+      <input type="date" data-cdl="${i}|date" value="${esc(l.date)}" aria-label="Date"><select data-cdl="${i}|cat" aria-label="Category">${COST_CATS.filter(c => c !== 'Labor' && c !== 'Drive time').map(c => opt(c, c, c === l.cat)).join('')}</select>
       <select class="cdj" data-cdl="${i}|job" aria-label="Job">${opt('', 'Company overhead (no job)', !l.job)}${jobs.map(j => opt(j.id, j.name, j.id === l.job)).join('')}</select></div>
     <small class="cdm">${esc(l.file)}${l.ref ? ' · #' + esc(l.ref) : ''}${l.photo ? ' · type the amount from the photo' : l.scan ? ' · scanned PDF, type the amount' : ''}${l.dup ? `<b class="cdd">Already in? ${esc(l.dup)}</b>` : ''}</small></div>`;
   return `${zone}${files}<div class="cdh"><b>${L2.length} line${L2.length === 1 ? '' : 's'} found</b><span>${L2.filter(l => l.dup).length ? `${L2.filter(l => l.dup).length} look already in, so they start unticked. ` : ''}Check the job and category, then save.</span></div>
@@ -4374,7 +4460,7 @@ document.addEventListener('click', e => {
   if (x === 'drop') { PTAB.cst = 'drop'; if (S.tab !== 'cost') { S.tab = 'cost'; } closeSheet(); return render(); }
   if (x === 'add') return costForm({ job: d.job || '' });
   if (x === 'job') { buzz(); return costJobPage(d.id); }
-  if (x === 'vend') { S.q = d.v; PTAB.cst = 'all'; return render(); }
+  if (x === 'vend') { S.q = d.v; PTAB.cst = 'all'; store.set('cfl', 'all'); return render(); }
   if (x === 'openjob') { S.cjob = null; return openFromSales(d.id); }
   if (x === 'ct') { S.ctJob = d.id || S.cjob; return ctForm(S.ctJob); }
   if (x === 'ctsave') { if (!costsReady()) return costsWait(); const j = S.ctJob, v = amt($('#ctv')?.value); (S.data.costCt ||= {})[j] = v; sSave('costct', { id: j, amount: v }); buzz(); closeSheet(); toast(v ? `Contract set to ${money0(v)}.` : 'Contract cleared.'); return costRedraw(); }

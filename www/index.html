@@ -2069,6 +2069,32 @@ html.vo [data-edrow],html.vo [data-sidx],html.vo [data-rrow]{cursor:default}
 .cost2{display:inline-block;margin-left:4px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:800;vertical-align:1px}
 .cost2.pend{background:var(--amber);color:var(--amberink)}.cost2.rej{background:var(--soft);color:var(--mute);text-decoration:line-through}
 .cos .cot{padding:10px 14px 12px;margin:0;border-top:1px solid var(--line)}
+/* Computer job page: list on the left, the job in tabs on the right */
+html.desk .jgrid.djt{display:grid;grid-template-columns:minmax(280px,340px) minmax(0,1fr);gap:18px;align-items:start}
+html.desk .djt>.jlist{position:sticky;top:calc(var(--dtop) + 14px);max-height:calc(100vh - var(--dtop) - 28px)}
+html.desk .djp{min-width:0;display:flex;flex-direction:column;gap:12px}
+html.desk .djp>.jhd{background:var(--card);border-radius:12px;box-shadow:0 0 0 1px var(--line);padding:18px 20px;margin:0}
+html.desk .djp>.kpis{margin:0}
+html.desk .djp>.ptabs{position:sticky;top:var(--dtop);z-index:5;background:var(--bg) !important;margin:0;padding-top:6px !important}
+html.desk .djp>.ptp{min-width:0}
+html.desk .djov{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;align-items:start}
+html.desk .djc{display:flex;flex-direction:column;gap:14px;min-width:0}
+html.desk .djp .dcard{margin:0}
+html.desk .dsr .dsh{margin-left:auto;font-style:normal;font-size:12.5px;font-weight:750;color:var(--mute);align-self:center}
+.jsort{display:flex;align-items:center;gap:8px;margin:0 12px 8px;font-size:12.5px;font-weight:700;color:var(--mute)}
+.jsort select{flex:1;font:inherit;font-weight:650;color:var(--ink);background:var(--soft);border:0;border-radius:8px;padding:6px 8px}
+/* Bids › Sent: Won / Lost right on the list */
+.bqa{display:inline-flex;gap:6px;justify-content:flex-end}
+.bqa .fbt.lost{color:var(--mute)}
+.bqw{position:relative}.bqw>.bqa{position:absolute;right:14px;bottom:12px}
+.bqw>.jl{padding-bottom:52px}
+.jdh{display:block;font-size:11.5px!important;font-weight:600;color:var(--mute)}
+.jls{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;padding:2px 0 10px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+.jls>div{display:flex;flex-direction:column;gap:1px}.jls small{color:var(--mute);font-size:12px;font-weight:700}.jls b{font-size:18px;font-variant-numeric:tabular-nums}.jls em{font-style:normal;color:var(--mute);font-size:12.5px}
+.jls .drv small{color:#7f8ea6}.jls .cbar{grid-column:1/-1;margin:4px 0 0}.jls p{grid-column:1/-1;margin:0;color:var(--mute);font-size:12px}
+html.vo .bqa,html.vo .jsort-no{display:none!important}html.vo .bqw .jl{padding-bottom:0}
+.rc.cg{grid-template-columns:minmax(0,1fr) auto;padding-left:4px}
+.jlab .jlp:has(.jdh){padding:2px 0}
 </style>
 </head>
 <body>
