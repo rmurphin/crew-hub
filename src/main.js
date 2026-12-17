@@ -2132,6 +2132,7 @@ function vehSheet() {
   showSheet(`<div class="ov" data-act="vclose"><div class="sheet pg ed vhs" role="dialog" aria-modal="true" aria-labelledby="vhH">
     <div class="sh"><h2 id="vhH">Vehicles</h2><button class="done" data-act="vclose">Done</button></div>
     <p class="sub">Miles come from receipts. Everyone types the odometer and gallons on fuel receipts, so MPG fills in by itself.</p>
+    ${canEdit() ? `<div class="card gasv">${gasPanel()}</div>` : ''}
     ${list.length ? `<div class="vlist">${list.map(card).join('')}</div>` : '<div class="card"><div class="empty">No vehicles yet. Add your trucks and vans, then the crew picks one on every receipt.</div></div>'}
     <div class="btns ${list.length ? '' : 'one'}"><button class="btn go" data-act="vadd">${PLUS}Add a vehicle</button>${list.length ? `<button class="btn" data-act="svcadd">${WRENCH}Log service</button>` : ''}</div>
     ${off.length ? `<div class="sec">Not in use</div><div class="card">${off.map(v => `<button class="lr" data-veh="${esc(v.name)}"><span class="ln">${TRUCK}<span>${esc(v.name)}<small>${mi(vLast(v.name))}</small></span></span>${R}</button>`).join('')}</div>` : ''}
@@ -4208,6 +4209,22 @@ function costsScreen() {
     ${ptabs('cst', [['co', 'Company', costCo(R, T, P)], ['job', 'By job', costByJob()], ['all', 'All costs', costAll(R, T, s), T.lines.length], ...(viewOnly() ? [] : [['drop', 'Drop files', costDrop(), CDROP.lines.length]])])}</main>`;
   if (s && PTAB.cst !== 'all') { PTAB.cst = 'all'; return costsScreen(); }
 }
+/* Gas totals (2026-12-17): every Fuel receipt and bill, this week (Mon to today) and this month, each next to the one before. */
+function gasTotals() {
+  const t = today(), w0 = mondayOf(t), m0 = t.slice(0, 8) + '01', lw = addDays(w0, -7), lm = keyOf(new Date(+t.slice(0, 4), +t.slice(5, 7) - 2, 1));
+  const rc = S.data.receipts || [], fuel = allCost().filter(l => l.cat === 'Fuel');
+  const sum = (a, b) => fuel.filter(l => l.date >= a && l.date <= b).reduce((n, l) => n + l.amount, 0);
+  const gal = (a, b) => rc.filter(r => r.cat === 'Fuel' && r.date >= a && r.date <= b).reduce((n, r) => n + (+r.gallons || 0), 0);
+  const weeks = []; for (let i = 7; i >= 0; i--) { const a = addDays(w0, -7 * i); weeks.push({ a, t: sum(a, addDays(a, 6)) }); }
+  return { wk: sum(w0, t), lwk: sum(lw, addDays(w0, -1)), mo: sum(m0, t), lmo: sum(lm, addDays(m0, -1)), wg: gal(w0, t), mg: gal(m0, t), weeks, lmName: fmtDay(lm, { month: 'long' }) };
+}
+function gasPanel() {
+  const g = gasTotals(), top = Math.max(...g.weeks.map(w => w.t), 1);
+  return `<div class="gas2"><div><small>This week</small><b>${money0(g.wk)}</b><em>${g.wg ? g.wg.toFixed(1) + ' gal · ' : ''}Last week ${money0(g.lwk)}</em></div>
+    <div><small>This month</small><b>${money0(g.mo)}</b><em>${g.mg ? g.mg.toFixed(1) + ' gal · ' : ''}${esc(g.lmName)} ${money0(g.lmo)}</em></div></div>
+    <div class="gasw">${g.weeks.map((w, i) => `<div title="Week of ${fmtDay(w.a, { month: 'short', day: 'numeric' })}: ${money0(w.t)}"><i style="height:${Math.max(3, Math.round(w.t / top * 100))}%"${i === g.weeks.length - 1 ? ' class="now"' : ''}></i><small>${fmtDay(w.a, { month: 'numeric', day: 'numeric' })}</small></div>`).join('')}</div>
+    <p class="cnote">Gas card receipts and fuel bills, by week (Monday start).</p>`;
+}
 function costCo(R, T, P) {
   const chg = P ? pctTxt(T.t, P.t) : '', sub = P ? `${chg ? chg + ' vs ' : 'vs '}${esc(R.prev.name)} (${money0(P.t)})` : `${money0(T.t / 12)} a month on average`;
   const dk = (l, v, sb, cls = '') => `<div class="dk${cls}"><span>${l}</span><b>${v}</b><small>${sb}</small></div>`;
@@ -4229,7 +4246,7 @@ function costCo(R, T, P) {
   const vtop = Object.entries(vend).sort((a, b) => b[1] - a[1]).slice(0, 6);
   const vList = vtop.length ? vtop.map(([v, n]) => `<button class="ccr ccv" data-cx="vend" data-v="${esc(v)}"><span>${esc(v)}</span><b>${money0(n)}</b></button>`).join('') : '<div class="empty">No bills or receipts in these dates.</div>';
   const pan = (t, h, x = '') => desk() ? `<section class="dpan cpan${x}"><h2>${t}</h2><div class="cpi">${h}</div></section>` : `<div class="sec">${t}</div><div class="card cpan${x}">${h}</div>`;
-  return `${kpi}<div class="${desk() ? 'cgrid' : ''}">${pan(`Where it went · ${esc(R.name)}`, where)}${pan('Last 6 months', trend)}${pan('Overhead <span>monthly average, last 12 months</span>', ohList)}${pan(`Top vendors · ${esc(R.name)}`, vList)}</div>`;
+  return `${kpi}<div class="${desk() ? 'cgrid' : ''}">${pan(`Where it went · ${esc(R.name)}`, where)}${pan('Last 6 months', trend)}${pan('Overhead <span>monthly average, last 12 months</span>', ohList)}${pan('Gas <span>week and month</span>', gasPanel())}${pan(`Top vendors · ${esc(R.name)}`, vList)}</div>`;
 }
 function jobCostRow(j) {
   const sp = jobSpend(j.id), ct = contractOf(j.id), pct = ct ? sp.t / ct * 100 : 0, done = j.status === 'Complete';
