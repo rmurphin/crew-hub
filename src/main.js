@@ -103,6 +103,10 @@ const linkify = t => esc(t).replace(/(\(?\d{3}\)?[-. ]?\d{3}[-. ]?\d{4})/g, m =>
 /* ---------- icons ---------- */
 const I = (d, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const NAV = I('<path d="M3 11l18-8-8 18-2-8-8-2z"/>');
+const HOME_I = I('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>');
+// "Go home": directions to the shop, like Navigate on a job (2026-12-17).
+const SHOP_ADDR = '3415 SE Grace Ave, Battle Ground, WA 98604';
+const goHome = () => `<a class="cbtn ghost gohome" href="${mapsUrl(SHOP_ADDR)}" target="_blank" rel="noopener" title="Directions to the shop, ${esc(SHOP_ADDR)}">${HOME_I}Go home</a>`;
 const PIN = I('<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', 18);
 const INFO = I('<path d="M5 4h11l3 3v13H5z"/><path d="M9 10h6M9 14h6M9 18h4"/>');
 const GEAR = I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>');
@@ -608,7 +612,7 @@ function clockRow(r) {
   if (open) { const here = !def || open.job === def, cap = capOn && capAt(open), past = cap && nowHM() >= cap;
     const capw = cap && mins(cap) - mins(nowHM()) <= 240 ? `<p class="capw">${WARN}<span>${past ? `<b>You've reached 40 hrs this week.</b> Overtime is off. You're signed out at ${time12(cap)}.` : `Overtime is off. At 40 hrs this week you'll be signed out automatically, at <b>${time12(cap)}</b>.`}</span></p>` : '';
     return `<div class="clk on"><i class="cdot" aria-hidden="true"></i><span><b>On the clock${here && !open.sub ? '' : ' at ' + esc(here ? open.sub : lineName(open))}</b><small>Since ${time12(open.in)} · <span data-tick="${open.in}">${dur(spanM(open))}</span>${here && def ? '' : ''}</small></span>
-      ${capw}${qTag()}${all.length > 1 ? dayRecap(all) : ''}<span class="cbtns"><button class="cbtn ghost" data-act="cswitch">Switch job</button><button class="cbtn${S.outArm ? ' arm' : ''}" data-clock="out|${open.job}">${S.outArm ? 'Tap to confirm' : 'Sign out'}</button></span></div>`; }
+      ${capw}${qTag()}${all.length > 1 ? dayRecap(all) : ''}<span class="cbtns"><button class="cbtn ghost" data-act="cswitch">Switch job</button>${goHome()}<button class="cbtn${S.outArm ? ' arm' : ''}" data-clock="out|${open.job}">${S.outArm ? 'Tap to confirm' : 'Sign out'}</button></span></div>`; }
   if (done.length) {
     const h = done.reduce((t, e) => t + worked(e), 0), l = done.reduce((t, e) => t + (+e.lunch || 0), 0);
     return `<div class="clk done">${CLOCK}<span><b>Signed out · ${hrsL(h)}</b><small>${time12(done[0].in)} – ${time12(done[done.length - 1].out)}${l ? ` · ${l}m lunch` : ''}</small></span>
