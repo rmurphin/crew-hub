@@ -1655,6 +1655,7 @@ function deskJobs() {
     const P = deskPane(j), rp = rpSection(j);
     pane = P.head + ptabs('dj', [
       ['ov', 'Overview', `<div class="djov"><div class="djc">${P.sched}${P.wx}</div><div class="djc">${P.site}</div></div>`],
+      ...(subsOf(j.id).length ? [['sub', 'Sub-jobs', subTab(j), subsOf(j.id).length]] : []),
       ['scope', 'Scope', P.scope, (j.scope || []).length],
       ['cost', canEdit() ? 'Costs' : 'Your receipts', canEdit() ? jobCostView(j, true) : P.rcpt],
       ['sched', 'Schedule', schedAll(j)],
@@ -2021,8 +2022,8 @@ const jobTotal = id => rcptTotal(id) + jobLabor(id).c;
 function rcptForm(src) {  // src: a receipt to edit, or { job } to add
   const r = src.row ? src : null, job = src.job || mineOn(today())[0]?.job || '';
   S.form = { kind: 'rcpt', row: r?.row || null, expect: r ? { job: r.job, amount: r.amount, date: r.date } : null, del: false, busy: false, err: '',
-    v: r ? { job: r.job, date: r.date, amount: String(r.amount), card: r.card, cat: r.cat, vendor: r.vendor || '', notes: r.notes || '', vehicle: r.vehicle || '', miles: r.miles ? String(r.miles) : '', gallons: r.gallons ? String(r.gallons) : '' }
-      : { job, date: today(), amount: '', card: 'Gas card', cat: 'Fuel', vendor: '', notes: '', vehicle: vehList().some(x => x.name === store.get('veh')) ? store.get('veh') : vehList().length === 1 ? vehList()[0].name : '', miles: '', gallons: '' } };
+    v: r ? { job: r.job, sub: r.sub || '', date: r.date, amount: String(r.amount), card: r.card, cat: r.cat, vendor: r.vendor || '', notes: r.notes || '', vehicle: r.vehicle || '', miles: r.miles ? String(r.miles) : '', gallons: r.gallons ? String(r.gallons) : '' }
+      : { job, sub: subsOf(job).length === 1 ? subsOf(job)[0] : '', date: today(), amount: '', card: 'Gas card', cat: 'Fuel', vendor: '', notes: '', vehicle: vehList().some(x => x.name === store.get('veh')) ? store.get('veh') : vehList().length === 1 ? vehList()[0].name : '', miles: '', gallons: '' } };
   drawForm();
 }
 function drawRcpt() {
@@ -2031,6 +2032,7 @@ function drawRcpt() {
   showSheet(`<div class="ov" data-act="fclose"><div class="sheet ed" role="dialog" aria-modal="true" aria-labelledby="fH">
     <div class="sh"><h2 id="fH">${f.row ? 'Edit receipt' : 'Add a receipt'}</h2><button class="done" data-act="fclose">Cancel</button></div>
     <label class="fl">Job<select data-ff="job">${opt('', 'Pick a job', !v.job)}${jobs.map(j => opt(j.id, `${j.id} · ${j.name}`, j.id === v.job)).join('')}</select></label>
+    ${subsOf(v.job).length || v.sub ? `<label class="fl">Part of the job<select data-ff="sub">${opt('', 'Whole job', !v.sub)}${[...new Set([...subsOf(v.job), v.sub].filter(Boolean))].map(x => opt(x, x, x === v.sub)).join('')}</select></label>` : ''}
     <div class="f2"><label class="fl">Amount<span class="amt"><i>$</i><input data-ff="amount" inputmode="decimal" placeholder="0.00" value="${esc(v.amount)}" autocomplete="off"></span></label>
       <label class="fl">Date<input type="date" data-ff="date" value="${v.date}" max="${today()}"></label></div>
     <div class="f2"><label class="fl">Card<select data-ff="card">${CARDS.map(c => opt(c, c, c === v.card)).join('')}</select></label>
@@ -3518,6 +3520,7 @@ document.addEventListener('input', edField); document.addEventListener('change',
 document.addEventListener('input', e => { const el = e.target.closest('[data-rpf]'); if (el && S.rp) { S.rp[el.dataset.rpf] = el.value; if (S.rp.err) { S.rp.err = ''; $('.sheet.rp .ferr')?.remove(); } } });
 const fField = e => { const el = e.target.closest('[data-ff]'); if (!el || !S.form) return; S.form.v[el.dataset.ff] = el.value; S.form.del = false;
   if (el.dataset.ff === 'status') drawForm();
+  if (el.dataset.ff === 'job' && S.form.kind === 'rcpt') { const ss = subsOf(el.value); S.form.v.sub = ss.length === 1 ? ss[0] : ''; drawForm(); }
   if ((el.dataset.ff === 'cat' || el.dataset.ff === 'vehicle') && S.form.kind === 'rcpt' || el.dataset.ff === 'vehicle' && S.form.kind === 'svc') drawForm();
   if (el.dataset.ff === 'card' && S.form.kind === 'rcpt') { S.form.v.cat = el.value === 'Gas card' ? 'Fuel' : S.form.v.cat === 'Fuel' ? 'Materials' : S.form.v.cat; drawForm(); } };
 document.addEventListener('input', fField);
@@ -4149,7 +4152,7 @@ const rcCat = c => ({ Food: 'Meals & travel', Lodging: 'Meals & travel' })[c] ||
 const ohJob = j => !j || j === 'P-00' || j === 'SHOP' || j === 'DRIVE' || jobById(j)?.type === 'Overhead';
 const jobNm = j => !j || j === 'P-00' ? 'Company overhead' : j === 'SHOP' ? 'Shop' : j === 'DRIVE' ? 'Drive time' : jobById(j)?.name || j;
 const costJobs = () => [...(S.data.jobs || []), ...(S.data.doneJobs || [])].filter(j => j.type !== 'Overhead' && j.id !== 'P-00');
-const rcLines = () => (S.data.receipts || []).map(r => ({ src: 'rcpt', key: 'r' + r.row, row: r.row, date: r.date, job: r.job, cat: rcCat(r.cat), amount: +r.amount || 0, vendor: r.vendor || r.cat, note: r.notes || '', by: r.by || '', kind: 'Receipt', ref: '' }));
+const rcLines = () => (S.data.receipts || []).map(r => ({ src: 'rcpt', key: 'r' + r.row, row: r.row, date: r.date, job: r.job, sub: r.sub || '', cat: rcCat(r.cat), amount: +r.amount || 0, vendor: r.vendor || r.cat, note: r.notes || '', by: r.by || '', kind: 'Receipt', ref: '' }));
 const cLines = () => (S.data.costs || []).map(c => ({ src: 'cost', key: c.id, ...c, amount: +c.amount || 0 }));
 // Vehicle service logged under Overview › Vehicles (oil, tires, brakes) counts too, as company overhead.
 const svLines = () => (S.data.service || []).filter(v => +v.cost).map(v => ({ src: 'svc', key: 's' + v.row, row: v.row, date: v.date, job: '', cat: 'Vehicles', amount: +v.cost, vendor: v.shop || v.type, note: [v.vehicle, v.type].filter(Boolean).join(' · '), by: v.by || '', kind: 'Service', ref: '' }));
@@ -4251,7 +4254,7 @@ function costByJob() {
 const CFL = [['all', 'All'], ['job', 'Job costs'], ['oh', 'Overhead'], ['bill', 'Bills'], ['rcpt', 'Crew receipts'], ['svc', 'Vehicle service'], ['vend', 'By vendor'], ['cat', 'By category']];
 function costRow(l, noJob) {
   return `<button class="rc" data-cx="line" data-k="${esc(l.key)}"><span class="rcd"><small>${fmtDay(l.date, { month: 'short' })}</small>${+String(l.date).slice(8, 10) || ''}</span>
-    <span class="rcm"><b>${esc(l.vendor || l.cat)}</b><small>${esc([noJob ? '' : jobNm(l.job), l.cat, l.src === 'rcpt' ? (l.by ? first(l.by) + "'s receipt" : 'Receipt') : l.src === 'svc' ? l.note + ' service' : l.kind + (l.ref ? ' ' + l.ref : '')].filter(Boolean).join(' · '))}</small></span><span class="rca">${money(l.amount)}</span></button>`;
+    <span class="rcm"><b>${esc(l.vendor || l.cat)}</b><small>${esc([noJob ? '' : jobNm(l.job), l.sub, l.cat, l.src === 'rcpt' ? (l.by ? first(l.by) + "'s receipt" : 'Receipt') : l.src === 'svc' ? l.note + ' service' : l.kind + (l.ref ? ' ' + l.ref : '')].filter(Boolean).join(' · '))}</small></span><span class="rca">${money(l.amount)}</span></button>`;
 }
 function costAll(R, T, s) {
   const f = CFL.some(c => c[0] === store.get('cfl')) ? store.get('cfl') : 'all';
@@ -4284,6 +4287,35 @@ function costAll(R, T, s) {
 
 /* One job's costs: contract, spent, left, where it went, crew labor and every bill and receipt.
    The same view shows on the job page (Field › Costs tab) and as a page from Admin › Costs › By job, so they always match. */
+/* Sub-jobs (parts of one job, like the TIs inside Lacamas Tech): hours, labor and receipts tagged to each part.
+   A won bid counts for a part when its name has the part's name in it. Drive time charged to the job isn't split by part. */
+function subStats(j) {
+  const id = j.id, all = S.data?.hours || [], split = otSplit(all), P = {};
+  const get = k => P[k] ||= { name: k, h: 0, lab: 0, mat: 0, days: new Set(), ppl: new Set(), lines: 0 };
+  subsOf(id).forEach(get);
+  for (const e of all) { if (e.job !== id) continue; const s = split.get(e); if (!s) continue; const x = get(e.sub || ''); x.h += s.reg + s.ot; x.lab += costOf(e, s); x.days.add(e.date); x.ppl.add(e.who); }
+  if (canEdit()) for (const l of allCost()) { if (l.job !== id) continue; const x = get(l.sub || ''); x.mat += l.amount; x.lines++; }
+  const won = canEdit() ? wonFor(id) : [], parts = Object.values(P).filter(x => x.name || x.h || x.mat);
+  parts.forEach(x => { x.t = x.lab + x.mat; x.bids = x.name ? won.filter(b => String(b.name || '').toLowerCase().includes(x.name.toLowerCase())) : []; x.ct = x.bids.reduce((t, b) => t + bidValue(b), 0); const d = [...x.days].sort(); x.first = d[0]; x.last = d[d.length - 1]; });
+  return parts.sort((a, b) => (!a.name) - (!b.name) || subsOf(id).indexOf(a.name) - subsOf(id).indexOf(b.name));
+}
+// Compact "By sub-job" block on the job's Costs.
+function subCostRows(j) {
+  const parts = subStats(j).filter(x => x.t || x.name); if (!subsOf(j.id).length || !parts.length) return '';
+  return `<div class="sec">By sub-job</div><div class="card sbjc">${parts.map(x => `<div class="sbjr"><span><b>${esc(x.name || 'Not tagged to a part')}</b><small>${[x.h ? hrsL(x.h) + ' · labor ' + money0(x.lab) : '', x.mat ? 'receipts ' + money0(x.mat) : ''].filter(Boolean).join(' · ') || 'Nothing yet'}${x.ct ? ` · bid ${money0(x.ct)}` : ''}</small></span><b>${money0(x.t)}</b></div>`).join('')}</div>`;
+}
+// Computer job page, Sub-jobs tab: one card per part.
+function subTab(j) {
+  const parts = subStats(j), ed = canEdit(), f = d => fmtDay(d, { month: 'short', day: 'numeric' });
+  const card = x => `<section class="dcard sbj"><div class="dch"><h3>${esc(x.name || 'Not tagged to a part')}</h3>${x.first ? `<span class="mu">${x.first === x.last ? f(x.first) : f(x.first) + ' – ' + f(x.last)}</span>` : ''}</div>
+    <div class="sbk"><div><small>Hours</small><b>${x.h ? hrs(x.h) : '–'}</b><em>${x.days.size ? x.days.size + ' day' + (x.days.size > 1 ? 's' : '') : 'none yet'}</em></div>
+      ${ed ? `<div><small>Labor</small><b>${money0(x.lab)}</b></div><div><small>Receipts</small><b>${money0(x.mat)}</b><em>${x.lines ? x.lines + ' line' + (x.lines > 1 ? 's' : '') : ''}</em></div><div><small>Total</small><b>${money0(x.t)}</b>${x.ct ? `<em>of ${money0(x.ct)} bid</em>` : ''}</div>` : ''}</div>
+    ${x.ppl.size ? `<div class="dsc">${crewChips([...x.ppl])}</div>` : ''}
+    ${ed && x.bids.length ? `<div class="cjba">${x.bids.map(b => `<button class="lnk" data-sx="bid" data-id="${b.id}">${BID_I}${esc(b.name)} · ${money0(bidValue(b))}</button>`).join('')}</div>` : ''}</section>`;
+  const D = ed ? jobLabor(j.id).d : { h: 0 };
+  return `<div class="sbjg">${parts.map(card).join('')}</div>${D.h ? `<p class="cnote">Drive time charged to this job (${hrsL(D.h)}, ${money0(D.c)}) isn't split by part.</p>` : ''}
+    <p class="cnote">Crew pick the part when they sign in. Receipts pick it on the receipt. Change the list of parts with Edit job.</p>`;
+}
 function jobCostView(j, inPage) {
   const id = j.id, r = jobCostRow(j), sp = r.sp, won = wonFor(id), ppl = Object.entries(sp.lab.ppl).sort((a, b) => b[1].c - a[1].c);
   const lines = sp.lines.slice().sort((a, b) => b.date.localeCompare(a.date) || b.amount - a.amount), shown = S.allRcpt === id ? lines : lines.slice(0, 8);
@@ -4312,8 +4344,9 @@ function jobCostView(j, inPage) {
     <span class="cbar"><i style="flex:${sp.lab.c - D.c};background:${CAT_COLOR.Labor}"></i><i style="flex:${D.c};background:${CAT_COLOR['Drive time']}"></i></span><p>Drive time on days the crew also worked this prevailing wage job.</p></div>` : '';
   const labor = sp.lab.h ? `<div class="sec">Crew labor · ${hrsL(sp.lab.h)}</div><div class="card jlab">${split}${ppl.map(([n, p]) => `<div class="jlp"><i class="av" style="background:${avColor(n)}">${esc(n[0])}</i><span>${esc(first(n))}${p.dh ? `<small class="jdh">${hrsL(p.dh)} drive</small>` : ''}</span><small>${hrsL(p.h)}</small><b>${money0(p.c)}</b></div>`).join('')}</div>` : '';
   const list = `<div class="sech"><div class="sec">Bills and receipts · ${lines.length}</div>${adds}</div><div class="card rcl">${lines.length ? shown.map(l => costRow(l, true)).join('') + (lines.length > shown.length ? `<button class="lnk more" data-cx="rall" data-job="${esc(id)}">Show all ${lines.length}</button>` : '') : '<div class="empty">No bills or receipts on this job yet.</div>'}</div>`;
-  if (desk() && inPage) return `<div class="dcols"><div class="dmain">${kpi}${coSec}${list}</div><aside class="dside"><div class="sec">Where it went</div>${where || '<div class="card"><div class="empty">Nothing yet.</div></div>'}${labor}</aside></div>`;
-  return `${head}${kpi}${coSec}${where ? `<div class="sec">Where it went</div>${where}` : ''}${labor}${list}`;
+  const bySub = subCostRows(j);
+  if (desk() && inPage) return `<div class="dcols"><div class="dmain">${kpi}${coSec}${list}</div><aside class="dside">${bySub}<div class="sec">Where it went</div>${where || '<div class="card"><div class="empty">Nothing yet.</div></div>'}${labor}</aside></div>`;
+  return `${head}${kpi}${coSec}${bySub}${where ? `<div class="sec">Where it went</div>${where}` : ''}${labor}${list}`;
 }
 function costJobPage(id) {
   const j = jobById(id); if (!j) return; S.cjob = id;
@@ -4598,6 +4631,7 @@ document.addEventListener('drop', e => { if (S.tab !== 'cost' || !e.dataTransfer
 
 /* Demo company: a year of overhead and job bills so every Costs page has something on it. */
 function demoCosts(d) {
+  (d.receipts || []).filter(r => r.job === 'D-103').forEach((r, i) => { r.sub = i % 2 ? 'T&M' : 'Regular'; });  // receipts tagged to a part of the job
   const t = today(), m0 = fromKey(t.slice(0, 8) + '01'), out = [], D = n => addDays(t, n);
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, id = () => 'dc' + out.length;
   const add = (date, vendor, amount, job, cat, kind, ref = '', note = '') => { if (date <= t) out.push({ id: id(), date, vendor, amount: Math.round(amount * 100) / 100, job, cat, kind, ref, note, by: d.demoUser }); };
