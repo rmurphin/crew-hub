@@ -317,7 +317,8 @@ function saveReceipt_(b, data, me) {
     while (vals.length < head.length) vals.push('');
     var put = function (h, v) { if (col(h) >= 0) vals[col(h)] = v; };
     put('date', new Date(+it.date.slice(0, 4), +it.date.slice(5, 7) - 1, +it.date.slice(8, 10)));
-    put('job', job.id + ' · ' + job.name); put('amount', Math.round(amt * 100) / 100); put('card', card); put('category', cat);
+    var sub = clip(it.sub, 40); if (sub && (job.subs || []).indexOf(sub) < 0 && !(cur && String(cur[col('job')]).indexOf('(' + sub + ')') >= 0)) sub = '';
+    put('job', job.id + ' · ' + job.name + (sub ? ' (' + sub + ')' : '')); put('amount', Math.round(amt * 100) / 100); put('card', card); put('category', cat);
     put('where', clip(it.vendor, 120)); put('note', clip(it.notes, 300));
     if (veh) { put('vehicle', veh.name); put('odometer', mi); put('gallons', gal); }
     else if (cat !== 'Fuel') { put('vehicle', ''); put('odometer', ''); put('gallons', ''); }  // changed away from Fuel: no miles
@@ -645,7 +646,8 @@ function build_() {
   rows_(ss, 'Receipts').forEach(function (r) {
     var id = jobId(r.job), d = day(r.date), amt = Number(String(r.amount).replace(/[$,\s]/g, ''));
     if (!id || !d || d < since || !(amt > 0)) return;
-    receipts.push({ row: r._row, date: d, job: id, amount: Math.round(amt * 100) / 100, card: txt_(r, 'card'), cat: txt_(r, 'category'),
+    var rsub = (String(r.job || '').match(/\(([^)]+)\)\s*$/) || [])[1] || '';  // "P-21 · Lacamas Tech (Koda Fitness)": the part of the job
+    receipts.push({ row: r._row, date: d, job: id, sub: rsub.trim(), amount: Math.round(amt * 100) / 100, card: txt_(r, 'card'), cat: txt_(r, 'category'),
                     vendor: txt_(r, 'where'), notes: txt_(r, 'note'), by: txt_(r, 'entered by'),
                     vehicle: txt_(r, 'vehicle'), miles: num_(r.odometer), gallons: num_(r.gallons) });
   });
