@@ -1768,7 +1768,7 @@ const canEdit = () => !!S.data?.canEdit;
 const viewOnly = () => !!S.data?.viewOnly;
 const VIEW_MSG = 'This link is view only, so nothing can be changed here.';
 // Everything that adds, edits, deletes, signs in or sends. A view-only link doesn't show these, and a tap on one is stopped.
-const VIEW_BLOCK = ['addpick', 'jedit', 'fsave', 'sadd', 'radd', 'pinedit', 'fdel', 'svcadd', 'hadd', 'edadd', 'csave', 'addmenu', 'vedit', 'vadd', 'tsfixln', 'rsave', 'rpsend', 'pushask', 'ptsetsave', 'ptsend', 'ptome', 'ptask', 'ptadd', 'pinsave', 'pindel', 'nlnew', 'hsave', 'hdel', 'edsave', 'eddel', 'tsrev', 'widgets'].map(a => `[data-act="${a}"]`).concat('[data-sx="qwon"]', '[data-sx="qlost"]')
+const VIEW_BLOCK = ['addpick', 'jedit', 'fsave', 'sadd', 'radd', 'pinedit', 'fdel', 'svcadd', 'hadd', 'edadd', 'csave', 'addmenu', 'vedit', 'vadd', 'tsfixln', 'rsave', 'rpsend', 'pushask', 'ptsetsave', 'ptsend', 'ptome', 'ptask', 'ptadd', 'pinsave', 'pindel', 'nlnew', 'hsave', 'hdel', 'edsave', 'eddel', 'tsrev', 'widgets'].map(a => `[data-act="${a}"]`).concat('[data-sx="qwon"]', '[data-sx="qlost"]', '[data-sx="jalt"]')
   .concat(['addm', 'addp', 'altadd', 'altdel', 'altedit', 'altok', 'badd', 'bedit', 'bidit', 'cedit', 'chk', 'gcadd', 'gcdel', 'gcwon', 'lostall', 'lwhy', 'merge', 'mkjob', 'nobid', 'padd', 'pass', 'pedit', 'reopen', 'sendall', 'stdedit', 'fsave2'].map(a => `[data-sx="${a}"]`))
   .concat(['add', 'ct', 'ctsave', 'dclear', 'drop', 'dsave', 'fdel', 'fsave', 'line', 'radd', 'chadd', 'ch', 'chsave', 'chdel'].map(a => `[data-cx="${a}"]`))
   .concat(['[data-edrow]', '[data-sidx]', '[data-rrow]', '[data-rpnew]', '[data-tsfix]', '[data-tldel]', '[data-tlcopy]', '[data-tladd]', '[data-ptok]', '[data-ptno]', '[data-ptdel]', '[data-wrate]', '[data-csign]', '[data-nlmatch]', '[data-svc]', '[data-pickjob]', '.fab', '.tplus', '.pen', '.tpen', '.addl', '.edb']).join(',');
@@ -3711,7 +3711,7 @@ function bidPage(id) {
   const gcRow = (t, i) => { const c = coBy(t.co), p = pBy(t.contact), st = t.st;
     return `<div class="gcr"><button class="plm" data-sx="co" data-id="${t.co}"><span class="coi" style="--cc:${avColor(c?.name || '')}">${esc(inits(c?.name))}</span><span><b>${esc(c?.name || 'GC')}</b><small>${esc([p?.name, st === 'sent' && t.sent ? 'sent ' + shortD(t.sent) : st === 'bid' ? 'not sent' : ''].filter(Boolean).join(' · '))}</small></span></button>
       ${st === 'won' ? '<span class="pill on">Won</span>' : st === 'lost' ? '<span class="pill">Lost</span>' : s === 'sent' ? `<button class="pbtn" data-sx="gcwon" data-i="${i}">Won</button>` : s === 'bid' || s === 'new' ? `${b.to.length > 1 ? `<button class="icb3" data-sx="gcdel" data-i="${i}" aria-label="Take ${esc(c?.name || 'GC')} off">${X_I}</button>` : ''}` : ''}</div>`; };
-  const alts = (b.alts || []).map((a, i) => `<div class="altr"><button class="altn" data-sx="altedit" data-i="${i}"><span>${esc(a.name)}</span><b>+${money0(a.amount)}</b></button>${s === 'won' ? `<button class="chip${a.ok ? ' on' : ''}" data-sx="altok" data-i="${i}">${a.ok ? 'Accepted' : 'Not taken'}</button>` : ''}</div>`).join('');
+  const alts = (b.alts || []).map((a, i) => `<div class="altr"><button class="altn" data-sx="altedit" data-i="${i}"><span>${esc(a.name)}</span><b>+${money0(a.amount)}</b></button>${s === 'won' ? `<span class="altc" role="group" aria-label="Did they take it?"><button class="chip${a.ok ? '' : ' on'}" data-sx="altok" data-i="${i}" data-v="0" aria-pressed="${!a.ok}">Not taken</button><button class="chip ok${a.ok ? ' on' : ''}" data-sx="altok" data-i="${i}" data-v="1" aria-pressed="${!!a.ok}">Accepted</button></span>` : ''}</div>`).join('');
   const chk = s === 'new' || s === 'bid' ? `<div class="sech"><div class="sec">Before it goes out</div>${left.length ? `<span class="secn">${left.length} left</span>` : ''}</div><div class="card chkc">
     ${chkItems(b).map(([k, l]) => `<button class="chkr" data-sx="chk" data-v="${k}" aria-pressed="${!!(b.chk || {})[k]}"><i>${CHECK_I}</i><span>${l}</span></button>${k === 'addenda' ? `<div class="addn"><span>Addenda received</span><button class="icb3" data-sx="addm" aria-label="One less">−</button><b>${b.addenda || 0}</b><button class="icb3" data-sx="addp" aria-label="One more">+</button></div>` : ''}`).join('')}</div>` : '';
   const bidDesk = `<div class="dcols"><div class="dc1">
@@ -3977,6 +3977,8 @@ document.addEventListener('click', e => {
   if (x === 'person') { buzz(); if (!$('#sheet .cop')) SAV.from = null; return personPage(d.id); }
   if (x === 'close') { SAV.from = null; return closeSheet(); }
   if (x === 'back') { if (SAV.from === 'p' && SAV.p && $('#sheet .bidp')) { SAV.from = SAV.co ? 'co' : null; return personPage(SAV.p); } return SAV.co ? coPage(SAV.co) : closeSheet(); }
+  if (x === 'jalt') { const jb = bidBy(d.id), a = jb?.alts?.[+d.i]; if (!a) return; e.stopPropagation(); const v = d.v === '1'; if (!!a.ok === v) return; a.ok = v; buzz(); sSave('bid', jb); costRedraw();
+    return toast(v ? `${a.name} added to the contract (+${money0(+a.amount || 0)}).` : `${a.name} taken off the contract.`, { label: 'Undo', fn: () => { a.ok = !v; sSave('bid', jb); costRedraw(); } }); }
   if (x === 'qwon' || x === 'qlost' || x === 'qwon_to') { const qb = bidBy(d.id); if (!qb) return; e.stopPropagation();
     const live = qb.to.filter(t => t.st !== 'lost'), pick = live.length ? live : qb.to;
     if (x === 'qwon' && pick.length > 1) { const r = el.getBoundingClientRect();
@@ -4013,7 +4015,7 @@ document.addEventListener('click', e => {
   if (x === 'lostall') { buzz(); b.to.forEach(o => { o.st = 'lost'; }); b.decided = today(); return redraw(); }
   if (x === 'reopen') { b.stage = null; b.lostWhy = ''; b.to.forEach(o => { o.st = o.sent ? 'sent' : 'bid'; }); b.decided = ''; return redraw(); }
   if (x === 'lwhy') { b.lostWhy = b.lostWhy === d.v ? '' : d.v; return redraw(); }
-  if (x === 'altok') { const a = b.alts[+d.i]; a.ok = !a.ok; return redraw(); }
+  if (x === 'altok') { const a = b.alts[+d.i], v = d.v === undefined ? !a.ok : d.v === '1'; if (a.ok === v) return; a.ok = v; buzz(); return redraw(); }
   if (x === 'altadd') return sForm('alt', {});
   if (x === 'altedit') { const a = b.alts[+d.i]; return sForm('alt', { i: +d.i, name: a.name, amount: String(a.amount), ok: a.ok }); }
   if (x === 'altdel') { b.alts.splice(SAV.form.v.i, 1); SAV.form = null; return redraw(); }
@@ -4062,7 +4064,9 @@ const cLines = () => (S.data.costs || []).map(c => ({ src: 'cost', key: c.id, ..
 const svLines = () => (S.data.service || []).filter(v => +v.cost).map(v => ({ src: 'svc', key: 's' + v.row, row: v.row, date: v.date, job: '', cat: 'Vehicles', amount: +v.cost, vendor: v.shop || v.type, note: [v.vehicle, v.type].filter(Boolean).join(' · '), by: v.by || '', kind: 'Service', ref: '' }));
 const allCost = () => [...rcLines(), ...cLines(), ...svLines()];
 const wonFor = id => (S.data.bids || []).filter(b => b.job === id && bStat(b) === 'won');
-const baseOf = id => wonFor(id).reduce((t, b) => t + bidValue(b), 0) || +(S.data.costCt || {})[id] || 0;
+// The base contract: what you typed in wins (it can be fixed on any job); otherwise the won bid plus its accepted alternates.
+const typedCt = id => +(S.data.costCt || {})[id] || 0;
+const baseOf = id => typedCt(id) || wonFor(id).reduce((t, b) => t + bidValue(b), 0);
 // Change orders: approved ones add to the contract (a deduct is negative); pending and rejected ones don't count yet.
 const chgsFor = id => (S.data.chgs || []).filter(c => c.job === id).sort((a, b) => (+a.num || 0) - (+b.num || 0) || String(a.date).localeCompare(String(b.date)));
 const chgSum = id => chgsFor(id).filter(c => c.status === 'Approved').reduce((t, c) => t + (+c.amount || 0), 0);
@@ -4194,7 +4198,8 @@ function jobCostView(j, inPage) {
   const head = inPage ? '' : `<div class="sech"><div class="sec">Costs <span class="only">only you and editors see this</span></div>${lines.length ? '' : adds}</div>`;
   if (!sp.t && !r.ct && !chgsFor(id).length) return `${head}<div class="card rcl">${dNone('No costs yet. Crew labor, receipts and bills for this job add up here.', ['data-cx="radd" data-job="' + esc(id) + '"', 'Add a receipt'], 'dnr') || '<div class="empty">No costs yet.</div>'}</div>`;
   const cos = chgsFor(id), coT = chgSum(id), coN = cos.filter(c => c.status === 'Approved').length, base = baseOf(id);
-  const ctTxt = (won.length ? `from the won bid${won.length > 1 ? 's' : ''}` : base ? 'typed in' : r.ct ? '' : 'no contract yet') + (coN ? `${base ? ' + ' : ''}${coN} change order${coN > 1 ? 's' : ''}` : '');
+  const alts = won.flatMap(b => (b.alts || []).map((a, i) => [b, a, i]));
+  const ctTxt = (typedCt(id) ? 'typed in' : won.length ? `from the won bid${won.length > 1 ? 's' : ''}${won.some(b => (b.alts || []).some(a => a.ok)) ? ' + alternates' : ''}` : 'no contract yet') + (coN ? `${base ? ' + ' : ''}${coN} change order${coN > 1 ? 's' : ''}` : '');
   const coSec = `<div class="sech"><div class="sec">Change orders${cos.length ? ` · ${cos.length}` : ''}</div><button class="addl" data-cx="chadd" data-job="${esc(id)}">+ Change order</button></div>
     <div class="card rcl cos">${cos.length ? cos.map(c => `<button class="rc" data-cx="ch" data-id="${esc(c.id)}"><span class="rcd cono"><small>CO</small>${esc(c.num || '–')}</span>
       <span class="rcm"><b>${esc(c.desc || 'Change order')}</b><small>${esc([c.date ? shortD(c.date) : '', c.note].filter(Boolean).join(' · '))}${c.status !== 'Approved' ? ` <span class="cost2 ${c.status === 'Pending' ? 'pend' : 'rej'}">${c.status}</span>` : ''}</small></span>
@@ -4204,7 +4209,8 @@ function jobCostView(j, inPage) {
   const kpi = `<div class="card cjk"><div class="cjk3"><div><small>Contract</small><b>${r.ct ? money0(r.ct) : '–'}</b><em>${ctTxt}</em></div><div><small>Spent</small><b>${money0(sp.t)}</b><em>${r.ct ? Math.round(r.pct) + '% of contract' : 'so far'}</em></div>
     <div><small>${r.done ? 'Profit' : 'Left'}</small><b class="${r.left < 0 ? 'cov' : ''}">${r.ct ? (r.left < 0 ? '−' : '') + money0(Math.abs(r.left)) : '–'}</b><em>${r.ct ? (r.left < 0 ? 'over the contract' : r.done ? Math.round(r.left / r.ct * 100) + '% margin' : 'before it eats into profit') : ''}</em></div></div>
     ${r.ct ? `<span class="cjb big ${r.flag}"><i style="width:${Math.min(100, r.pct)}%"></i></span>` : ''}
-    <div class="cjba">${won.length ? won.map(b => `<button class="lnk" data-sx="bid" data-id="${b.id}">${BID_I}Open the won bid${won.length > 1 ? ' to ' + esc(coBy(wonTo(b)?.co)?.name || '') : ''} · ${money0(bidValue(b))}</button>`).join('') : `<button class="lnk" data-cx="ct" data-id="${esc(id)}">${PENCIL}${chgSum(id) || baseOf(id) ? 'Change base contract' : 'Type the contract amount'}</button>`}</div></div>`;
+    ${alts.length ? `<div class="cjalt"><div class="cjah">Alternates on the won bid${alts.length > 1 ? 's' : ''}${typedCt(id) ? ' <em>(your typed contract is used instead)</em>' : ''}</div>${alts.map(([b, a, i]) => `<div class="cjar"><span><b>${esc(a.name || 'Alternate')}</b><small>+${money0(+a.amount || 0)}</small></span><span class="altc" role="group" aria-label="Did they take it?"><button class="chip${a.ok ? '' : ' on'}" data-sx="jalt" data-id="${esc(b.id)}" data-i="${i}" data-v="0" aria-pressed="${!a.ok}">Not taken</button><button class="chip ok${a.ok ? ' on' : ''}" data-sx="jalt" data-id="${esc(b.id)}" data-i="${i}" data-v="1" aria-pressed="${!!a.ok}">Accepted</button></span></div>`).join('')}</div>` : ''}
+    <div class="cjba">${won.map(b => `<button class="lnk" data-sx="bid" data-id="${b.id}">${BID_I}Open the won bid${won.length > 1 ? ' to ' + esc(coBy(wonTo(b)?.co)?.name || '') : ''} · ${money0(bidValue(b))}</button>`).join('')}<button class="lnk" data-cx="ct" data-id="${esc(id)}">${PENCIL}${r.ct ? 'Edit contract' : 'Type the contract amount'}</button></div></div>`;
   const where = sp.t ? `<div class="card cpan">${catBar(sp.by)}<div class="ccl">${catRows(sp.by, sp.t)}</div></div>` : '';
   const D = sp.lab.d, split = D.h ? `<div class="jls"><div><small>Job labor</small><b>${money0(sp.lab.c - D.c)}</b><em>${hrsL(sp.lab.h - D.h)}</em></div><div class="drv"><small>Drive time</small><b>${money0(D.c)}</b><em>${hrsL(D.h)}</em></div>
     <span class="cbar"><i style="flex:${sp.lab.c - D.c};background:${CAT_COLOR.Labor}"></i><i style="flex:${D.c};background:${CAT_COLOR['Drive time']}"></i></span><p>Drive time on days the crew also worked this prevailing wage job.</p></div>` : '';
@@ -4227,7 +4233,7 @@ function ctForm(j) {
   const cur = (S.data.costCt || {})[j] || '';
   showSheet(`<div class="ov" data-act="sclose"><div class="sheet ed" role="dialog" aria-modal="true" aria-labelledby="ctH">
     <div class="sh"><h2 id="ctH">Contract amount</h2><button class="done" data-act="sclose">Cancel</button></div>
-    <p class="sub fsub">${esc(jobNm(j))} has no won bid in the hub. Type the base contract. Add change orders separately on the job's Costs, and they're added on top.</p>
+    <p class="sub fsub">${(() => { const w = wonFor(j).reduce((t, b) => t + bidValue(b), 0); return w ? `The won bid for ${esc(jobNm(j))} comes to ${money0(w)} (base + accepted alternates). Type a different base contract to use instead, or clear it to go back to the bid.` : `${esc(jobNm(j))} has no won bid in the hub. Type the base contract.`; })()} Change orders go on top.</p>
     <label class="fl">Contract<span class="amt"><i>$</i><input id="ctv" inputmode="decimal" placeholder="0" value="${esc(cur)}" autocomplete="off"></span></label>
     <div class="btns one"><button class="btn go" data-cx="ctsave">Save</button></div></div></div>`);
   setTimeout(() => $('#ctv')?.focus(), 60);
@@ -4464,7 +4470,7 @@ document.addEventListener('click', e => {
   if (x === 'vend') { S.q = d.v; PTAB.cst = 'all'; store.set('cfl', 'all'); return render(); }
   if (x === 'openjob') { S.cjob = null; return openFromSales(d.id); }
   if (x === 'ct') { S.ctJob = d.id || S.cjob; return ctForm(S.ctJob); }
-  if (x === 'ctsave') { if (!costsReady()) return costsWait(); const j = S.ctJob, v = amt($('#ctv')?.value); (S.data.costCt ||= {})[j] = v; sSave('costct', { id: j, amount: v }); buzz(); closeSheet(); toast(v ? `Contract set to ${money0(v)}.` : 'Contract cleared.'); return costRedraw(); }
+  if (x === 'ctsave') { if (!costsReady()) return costsWait(); const j = S.ctJob, v = amt($('#ctv')?.value); (S.data.costCt ||= {})[j] = v; sSave('costct', { id: j, amount: v }); buzz(); closeSheet(); toast(v ? `Contract set to ${money0(v)}.` : wonFor(j).length ? 'Contract back to the won bid.' : 'Contract cleared.'); return costRedraw(); }
   if (x === 'line') { const l = allCost().find(o => o.key === d.k); if (!l) return; if (l.src === 'rcpt') return rcptForm((S.data.receipts || []).find(r => r.row === l.row)); if (l.src === 'svc') return svcForm((S.data.service || []).find(v => v.row === l.row) || {}); return costForm(l); }
   if (x === 'fsave') return cfSave();
   if (x === 'chadd') return chForm({ job: d.job || S.cjob || '' });
@@ -4557,7 +4563,7 @@ function demoSales(d) {
     B('b10', 'Harbor Point Apartments', [T('c3', 'p5', 'won', D(-48))], '1800 SW Harbor Point Dr, Battle Ground, WA 98604', { decided: D(-30), amount: 92400, job: 'D-105', type: 'Interior + Exterior' }),
     B('b11', 'Northgate Medical Office TI', [T('c1', 'p1', 'won', D(-40)), T('c3', 'p6', 'lost', D(-40))], '7300 NE Northgate Blvd, Portland, OR 97211', { decided: D(-21), amount: 44800, job: 'D-106', type: 'Interior' }),
     B('b12', 'Ridgefield Rec Center', [T('c5', 'p8', 'won', D(-20)), T('c1', 'p2', 'lost', D(-20))], '5001 N Pioneer Canyon Dr, Ridgefield, WA 98642', { decided: D(-6), amount: 151200, pw: true, alts: [{ name: 'Gym ceiling deck', amount: 12400, ok: true }, { name: 'Exterior soffits', amount: 6800 }] }),
-    B('b13', 'Cedar Creek WTP Clarifier Coatings', [T('c2', 'p4', 'won', D(-75))], '2200 S Hillhurst Rd, Ridgefield, WA 98642', { decided: D(-60), amount: 88300, job: 'D-102', pw: true, type: 'Industrial' }),
+    B('b13', 'Cedar Creek WTP Clarifier Coatings', [T('c2', 'p4', 'won', D(-75))], '2200 S Hillhurst Rd, Ridgefield, WA 98642', { decided: D(-60), amount: 88300, job: 'D-102', pw: true, type: 'Industrial', alts: [{ name: 'Clarifier 2 handrails', amount: 6400, ok: false }] }),
     B('b14', 'Longview Transit Center', [T('c4', 'p7', 'lost', D(-60))], '1135 12th Ave, Longview, WA 98632', { decided: D(-44), amount: 52700, lostWhy: 'Price too high', lowBid: 47100, pw: true }),
     B('b15', 'Camas Dental Studio', [T('c3', 'p6', 'lost', D(-35))], '2800 NE 3rd Ave, Camas, WA 98607', { decided: D(-24), amount: 11600, lostWhy: 'GC went with another sub', type: 'Interior' }),
     B('b16', 'Evergreen Self Storage', [T('c5', 'p8', 'lost', D(-90))], '9100 NE Hwy 99, Vancouver, WA 98665', { decided: D(-70), amount: 23900, lostWhy: 'Project on hold', type: 'Exterior' }),
