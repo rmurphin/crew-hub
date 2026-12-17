@@ -3423,6 +3423,7 @@ document.addEventListener('click', e => {
     if (d.lper === 'month') S.lmonth = was.a.slice(0, 8) + '01';
     else S.lweek = was.cur ? mondayOf(today()) : mondayOf(was.a) < was.a ? addDays(mondayOf(was.a), 7) : was.a;
     return render('tab'); }
+  if (d.sidx !== undefined && jobById(S.job)) return scopeForm(jobById(S.job), +d.sidx);  // tap a scope line to edit it
   if (d.veh) { S.vAll = false; return vehDetail(d.veh); }
   if (d.svc) return svcForm((S.data.service || []).find(s => s.row === +d.svc) || {});
   if (d.act === 'vehopen') return vehSheet();
