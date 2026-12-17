@@ -2172,10 +2172,12 @@ td .ie[data-ie$="|note"]{display:table;margin-top:1px}td .ie[data-ie$="|note"] s
 .gasw i.now{opacity:1}
 .gasw small{font-size:11px;color:var(--mute)}
 .gasv{margin-bottom:12px}
-/* Go home (2026-12-17) */
-.rbtn.gohome{text-decoration:none;margin-top:12px}
-.rbtn.gohome span{flex:1;min-width:0}
-.rbtn.gohome small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Go home (2026-12-17): on the signed-in card, between Switch job and Sign out */
+.cbtn.gohome{display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.cbtn.gohome svg{width:17px;height:17px;flex:none}
+.clk.on .cbtns .cbtn.ghost{flex:0 0 auto;white-space:nowrap;padding:0 8px}
+.clk.on .cbtns .cbtn{white-space:nowrap}
+@media (max-width:374px){.cbtn.gohome svg{display:none}.clk.on .cbtns .cbtn.ghost{padding:0 5px}}
 </style>
 </head>
 <body>
