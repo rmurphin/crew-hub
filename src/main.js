@@ -2825,7 +2825,7 @@ let navT = 0;
 function render(nav) {
   applyAccent();
   if (S.splashHold) { S.splashDirty = true; return; }  // no redraws while the opening animation plays
-  render2(); const fab = canEdit() && S.me && (!S.job || (desk() && S.tab === 'jobs')) && ['today', 'week', 'cal', 'jobs', 'labor', ...SALES_TABS].includes(S.tab) && !!S.data && desk();  // phones use the + in the tab bar
+  render2(); const fab = canEdit() && S.me && (!S.job || (desk() && S.tab === 'jobs')) && ['today', 'week', 'cal', 'jobs', 'labor', ...SALES_TABS].includes(S.tab) && !!S.data;  // floats over the page on phones too (2026-12-18: out of the tab bar so the tabs space evenly)
   if (fab) $('#app').insertAdjacentHTML('beforeend', `<button class="fab" data-act="addmenu" aria-haspopup="dialog">${PLUS}Add</button>`);
   const a = $('#app'); a.className = '';
   if (fab) a.classList.add('has-fab');
@@ -2868,12 +2868,11 @@ function sideBar() {
   // Timesheets: its own tab (2026-12-18), right after Overview. Editors only, like Overview.
   if (canEdit() && !nav.querySelector('[data-tab=ts]')) nav.querySelector('[data-tab=labor]').insertAdjacentHTML('afterend', `<button data-tab="ts">${TS_I}Timesheets</button>`);
   if (!canEdit()) nav.querySelector('[data-tab=ts]')?.remove();
-  // Phone, editors: the Add button sits in the middle of the tab bar (like Punchlist) instead of floating over the page.
-  const tp = canEdit() && !desk(), pb = nav.querySelector('.tplus');
-  if (tp && !pb) nav.querySelector('[data-tab=cal]').insertAdjacentHTML('afterend', `<button class="tplus" data-act="addmenu" aria-haspopup="dialog">${PLUS}Add</button>`); else if (!tp) pb?.remove();
+  // Phone, editors: Add floats over the page again (Riley 2026-12-18); the tab bar keeps only even tabs. .tp keeps the gray selected-tab look.
+  const tp = canEdit() && !desk(); nav.querySelector('.tplus')?.remove();
   nav.classList.toggle('tp', tp); salesChrome(); navOrder(nav); placePlus(nav);
   nav.style.setProperty('--tn', nav.querySelectorAll('button[data-tab]:not([hidden])').length);
-  nav.classList.toggle('t6', !desk() && nav.querySelectorAll('button[data-tab]:not([hidden])').length + (tp ? 1 : 0) >= 6);  // six slots on a phone: tighter labels so they all fit
+  nav.classList.toggle('t6', !desk() && nav.querySelectorAll('button[data-tab]:not([hidden])').length >= 5);  // five or more tabs on a phone: tighter labels so they all fit
   nav.querySelectorAll('button[data-tab]').forEach(b => { b.title = b.textContent.trim().replace(/\d+$/, ''); });
   // Payroll badge: how many people from last week still need a review.
   const lb = nav.querySelector('[data-tab=labor]');
@@ -3341,7 +3340,7 @@ function render2() {
   sideBar();
   if (desk() && S.tab === 'jobs') { document.querySelectorAll('#tabs button').forEach(b => b.toggleAttribute('aria-current', b.dataset.tab === 'jobs')); return deskJobs(); }
   document.querySelectorAll('#tabs button[data-tab]').forEach(b => b.toggleAttribute('aria-current', false));
-  document.querySelectorAll('#tabs button[data-tab]:not([hidden])').forEach((b, i) => { b.toggleAttribute('aria-current', false); if (b.dataset.tab === S.tab) { b.setAttribute('aria-current', 'page'); $('#tabs').style.setProperty('--ti', i); $('#tabs').style.setProperty('--tg', i >= 2 && $('#tabs.tp') ? '100%' : '0px'); } });
+  document.querySelectorAll('#tabs button[data-tab]:not([hidden])').forEach((b, i) => { b.toggleAttribute('aria-current', false); if (b.dataset.tab === S.tab) { b.setAttribute('aria-current', 'page'); $('#tabs').style.setProperty('--ti', i); $('#tabs').style.setProperty('--tg', i >= 2 && $('#tabs .tplus') ? '100%' : '0px'); } });
   if (S.job) jobScreen(); else if (S.tab === 'week') weekScreen(); else if (S.tab === 'jobs') jobsScreen(); else if (S.tab === 'cal') calScreen(); else if (S.tab === 'labor' && canEdit()) laborScreen(); else if (S.tab === 'ts' && canEdit()) tsScreen(); else if (isSalesTab(S.tab)) salesScreen(); else todayScreen();
   salesChrome();
 }

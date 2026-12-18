@@ -2185,6 +2185,9 @@ html:not(.desk) .tabbar.t6.tp .tbi{width:calc((100% - 10px) / (var(--tn,4) + 1))
 html:not(.desk) .tabbar.t6 button{min-width:0;font-size:10.5px;letter-spacing:-.01em;white-space:nowrap;gap:3px}
 html:not(.desk) .tabbar.t6 button svg{width:22px;height:22px}
 @media (max-width:374px){html:not(.desk) .tabbar.t6 button{font-size:10px;letter-spacing:-.02em}}
+/* Phone: Add floats again, tabs share the bar evenly */
+html:not(.desk) .tabbar.tp:not(:has(.tplus)) .tbi{width:calc((100% - 12px) / var(--tn,4))}
+html:not(.desk) .tabbar.t6.tp:not(:has(.tplus)) .tbi{width:calc((100% - 10px) / var(--tn,4))}
 </style>
 </head>
 <body>
