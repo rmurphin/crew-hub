@@ -103,6 +103,7 @@ const linkify = t => esc(t).replace(/(\(?\d{3}\)?[-. ]?\d{3}[-. ]?\d{4})/g, m =>
 /* ---------- icons ---------- */
 const I = (d, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const NAV = I('<path d="M3 11l18-8-8 18-2-8-8-2z"/>');
+const TS_I = I('<rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M8 8h8M8 12h5"/><circle cx="15.5" cy="16" r="3.2"/><path d="M15.5 14.6v1.5l1 .7"/>', 24);
 const HOME_I = I('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>');
 // "Go home": directions to the shop, like Navigate on a job (2026-12-17).
 const SHOP_ADDR = '3415 SE Grace Ave, Battle Ground, WA 98604';
@@ -1451,6 +1452,11 @@ function tsWeek() {
     <p class="tsn">Hours are paid time, after lunch. Tap a person to see every line and fix anything.</p>
   </div></div>`);
 }
+// Timesheets tab: the page behind is a plain header, and the timesheet itself opens as the page on top (same one as before).
+function tsScreen() {
+  $('#app').innerHTML = desk() ? dBar('Timesheets', {}) : `<header class="band">${TOPO('lab')}<div class="w"><div class="top">${LOGO}</div><div class="hi"><h1>Timesheets</h1></div></div></header>`;
+  if (!$('#sheet .tsw')) { S.ts ||= null; timesheet(); }
+}
 const backTo = b => !b ? closeSheet() : b.startsWith('ts|') ? timesheet() : laborList(...b.split('|'));
 /* ---------- screens ---------- */
 function linkScreen() {
@@ -2739,7 +2745,7 @@ function pageHead(ov) {
   const up = h2.querySelector('.shb'), el = up || sh.querySelector('.done'), act = el?.dataset.act || 'close', sx = el?.dataset.sx, t = h2.cloneNode(true);
   t.querySelector('.shb')?.remove(); t.removeAttribute('id');
   const bk = sx ? `data-sx="${sx}"` : `data-act="${act}"`;
-  if (desk()) { const h = document.createElement('template'); h.innerHTML = dBar(t.innerHTML, { lead: `<button class="icb" ${bk} aria-label="Back" title="Back (Esc)">${L}</button>`, crumb: [tabName(), 'data-act="crumb"'] }); h.content.firstChild.classList.add('pgh'); return ov.prepend(h.content); }
+  if (desk()) { const h = document.createElement('template'); h.innerHTML = dBar(t.innerHTML, { lead: `<button class="icb" ${bk} aria-label="Back" title="Back (Esc)">${L}</button>`, crumb: S.tab === 'ts' ? null : [tabName(), 'data-act="crumb"'] }); h.content.firstChild.classList.add('pgh'); return ov.prepend(h.content); }
   ov.insertAdjacentHTML('afterbegin', `<header class="band pgh">${TOPO('bar')}<div class="w jp"><div class="jtop"><button class="back" ${sx ? `data-sx="${sx}"` : `data-act="${act}"`}>${L}Back</button></div><h1>${t.innerHTML}</h1></div></header>`);
 }
 function showSheet(html) {
@@ -2859,11 +2865,15 @@ function sideBar() {
   if (!nav.querySelector('.scol')) nav.querySelector('.slg').insertAdjacentHTML('afterend', `<button class="scol" data-act="slim" aria-label="Collapse the sidebar" title="Collapse the sidebar">${I('<path d="M15 6l-6 6 6 6"/>', 18)}</button>`);
   if (canEdit() && !nav.querySelector('[data-tab=labor]')) nav.querySelector('[data-tab=jobs]').insertAdjacentHTML('afterend', `<button data-tab="labor">${I('<path d="M4 20V4M4 20h16"/><path d="M8.5 16v-4M13 16V8M17.5 16v-6"/>', 24)}${OFFICE}</button>`);
   if (!canEdit()) nav.querySelector('[data-tab=labor]')?.remove();
+  // Timesheets: its own tab (2026-12-18), right after Overview. Editors only, like Overview.
+  if (canEdit() && !nav.querySelector('[data-tab=ts]')) nav.querySelector('[data-tab=labor]').insertAdjacentHTML('afterend', `<button data-tab="ts">${TS_I}Timesheets</button>`);
+  if (!canEdit()) nav.querySelector('[data-tab=ts]')?.remove();
   // Phone, editors: the Add button sits in the middle of the tab bar (like Punchlist) instead of floating over the page.
   const tp = canEdit() && !desk(), pb = nav.querySelector('.tplus');
   if (tp && !pb) nav.querySelector('[data-tab=cal]').insertAdjacentHTML('afterend', `<button class="tplus" data-act="addmenu" aria-haspopup="dialog">${PLUS}Add</button>`); else if (!tp) pb?.remove();
   nav.classList.toggle('tp', tp); salesChrome(); navOrder(nav); placePlus(nav);
   nav.style.setProperty('--tn', nav.querySelectorAll('button[data-tab]:not([hidden])').length);
+  nav.classList.toggle('t6', !desk() && nav.querySelectorAll('button[data-tab]:not([hidden])').length + (tp ? 1 : 0) >= 6);  // six slots on a phone: tighter labels so they all fit
   nav.querySelectorAll('button[data-tab]').forEach(b => { b.title = b.textContent.trim().replace(/\d+$/, ''); });
   // Payroll badge: how many people from last week still need a review.
   const lb = nav.querySelector('[data-tab=labor]');
@@ -3332,7 +3342,7 @@ function render2() {
   if (desk() && S.tab === 'jobs') { document.querySelectorAll('#tabs button').forEach(b => b.toggleAttribute('aria-current', b.dataset.tab === 'jobs')); return deskJobs(); }
   document.querySelectorAll('#tabs button[data-tab]').forEach(b => b.toggleAttribute('aria-current', false));
   document.querySelectorAll('#tabs button[data-tab]:not([hidden])').forEach((b, i) => { b.toggleAttribute('aria-current', false); if (b.dataset.tab === S.tab) { b.setAttribute('aria-current', 'page'); $('#tabs').style.setProperty('--ti', i); $('#tabs').style.setProperty('--tg', i >= 2 && $('#tabs.tp') ? '100%' : '0px'); } });
-  if (S.job) jobScreen(); else if (S.tab === 'week') weekScreen(); else if (S.tab === 'jobs') jobsScreen(); else if (S.tab === 'cal') calScreen(); else if (S.tab === 'labor' && canEdit()) laborScreen(); else if (isSalesTab(S.tab)) salesScreen(); else todayScreen();
+  if (S.job) jobScreen(); else if (S.tab === 'week') weekScreen(); else if (S.tab === 'jobs') jobsScreen(); else if (S.tab === 'cal') calScreen(); else if (S.tab === 'labor' && canEdit()) laborScreen(); else if (S.tab === 'ts' && canEdit()) tsScreen(); else if (isSalesTab(S.tab)) salesScreen(); else todayScreen();
   salesChrome();
 }
 document.addEventListener('click', e => {
@@ -3385,7 +3395,7 @@ document.addEventListener('click', e => {
   if (d.rfot && S.rf) { S.rf.ot = d.rfot === '1' ? 'true' : 'false'; return ratesForm(); }
   if (d.rfsal && S.rf) { const a = S.rf.salary, i = a.indexOf(d.rfsal); i < 0 ? a.push(d.rfsal) : a.splice(i, 1); return ratesForm(); }
   if (d.hadd) { S.hdate = d.hadd; const r = hoursForm(null); S.hdate = null; return r; }
-  if (d.act === 'tsclose') { S.lsheet = null; S.ts = null; return closeSheet(); }
+  if (d.act === 'tsclose') { S.lsheet = null; S.ts = null; closeSheet(); if (S.tab === 'ts') { S.tab = S.tsPrev && S.tsPrev !== 'ts' ? S.tsPrev : 'today'; render('tab'); } return; }
   if (d.act === 'tsrev') return setReview(S.ts.w, S.ts.who, !reviewed(S.ts.w, S.ts.who));
   if (d.tlcopy) return tlCopy(d.tlcopy);
   if (d.act === 'tsfixln') { S.ts.jump = true; return timesheet(); }
@@ -3464,7 +3474,7 @@ document.addEventListener('click', e => {
   if (d.edmode) { S.ed.off = d.edmode === 'off'; S.ed.err = ''; return drawEditor(); }
   if (d.crew && S.ed) { const c = S.ed.crew, i = c.indexOf(d.crew); i < 0 ? c.push(d.crew) : c.splice(i, 1); b.setAttribute('aria-pressed', i < 0); return; }
   if (d.tab) { buzz(); if (desk() && salesOn() && isSalesTab(d.tab) !== (side() === 'sales')) { store.set('tab_' + side(), S.tab); store.set('side', isSalesTab(d.tab) ? 'sales' : 'field'); S.q = ''; }
-    const left = leavePages(); if (d.tab === S.tab && !S.job) return left ? undefined : scrollTo({ top: 0, behavior: motionOK.matches ? 'smooth' : 'auto' }); navTab(d.tab); S.tab = d.tab; S.job = null; scrollTo(0, 0); return render('tab'); }
+    const left = leavePages(); if (d.tab === S.tab && !S.job) return left ? undefined : scrollTo({ top: 0, behavior: motionOK.matches ? 'smooth' : 'auto' }); navTab(d.tab); if (d.tab === 'ts') S.tsPrev = S.tab; S.tab = d.tab; S.job = null; scrollTo(0, 0); return render('tab'); }
   if (d.job) return openJobFrom(d.job, b.closest('[data-vt], .jl, .as, .card'));
   if (d.day) { S.sel = d.day; if (d.day.slice(0, 7) !== S.month.slice(0, 7)) S.month = d.day.slice(0, 8) + '01'; return render(); }
   const act = d.act;
