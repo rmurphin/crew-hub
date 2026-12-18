@@ -822,7 +822,7 @@ function laborScreen() {
         ['people', 'People', `<div class="card">${Object.keys(ppl).length ? Object.entries(ppl).sort((a, b) => b[1].h - a[1].h).map(([n, v]) =>
       row(`data-tsp="${esc(n)}"`, `<i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>`, esc(n), [(S.data.pay || {})[n] ? usd(S.data.pay[n]) + '/hr' : 'No pay rate yet', v.ot ? `<span class="ott">${hrs(v.ot)} OT</span>` : v.pw && hrs(v.pw) + ' PW'].filter(Boolean).join(' · '), v.h, v.c, avColor(n))).join('') : `<div class="empty">No hours yet this ${R.unit}.</div>`}</div>
     ${ptoLabor()}`, ptoN],
-        ['pay', 'Payroll', `<button class="btn lrb tsb" data-act="tsopen">${PENCIL}Edit timesheets</button><div class="sec">Payroll reports</div>${payList}<button class="btn lrb" data-act="lrates">${DOLLAR}Pay rates and rules</button>`],
+        ['pay', 'Payroll', `<div class="sec">Payroll reports</div>${payList}<button class="btn lrb" data-act="lrates">${DOLLAR}Pay rates and rules</button>`],
         ['veh', 'Vehicles', vehLabor() || '<div class="card"><div class="empty">No vehicles yet.</div></div>']]); })()}
   </div></main>`;
 }
@@ -839,7 +839,7 @@ function laborDesk({ R, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, 
   $('#app').innerHTML = `<header class="band dlh">${TOPO('lab')}<div class="w"><div class="dtool">
       <div class="dmn"><button class="icb" data-act="lprev" aria-label="Previous ${R.unit}">${L}</button><button class="icb" data-act="lnext" aria-label="Next ${R.unit}"${thisMonth ? ' disabled' : ''}>${RIGHT}</button>
         <h1>${R.title}</h1>${thisMonth ? `<span class="mt">${R.sub}</span>` : `<button class="jt" data-act="lnow">Back to this ${R.unit}</button>`}</div>
-      <div class="dact">${lperSeg()}<button class="dbtn" data-act="rpall">${CLIP}Reports</button><button class="dbtn" data-act="lrates">${DOLLAR}Pay rates</button><button class="dbtn" data-act="hadd">${PLUS}Add hours</button><button class="dbtn${S.dEdit ? '' : ' pri'}" data-act="tsopen">${PENCIL}Timesheets</button>${dEditBtns('ov')}<button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></div></div></div></header>
+      <div class="dact">${lperSeg()}<button class="dbtn" data-act="rpall">${CLIP}Reports</button><button class="dbtn" data-act="lrates">${DOLLAR}Pay rates</button><button class="dbtn" data-act="hadd">${PLUS}Add hours</button>${dEditBtns('ov')}<button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></div></div></div></header>
   <main class="w dlab">${dGrid('ov', { okpi: `<section class="dkpi"><div class="dk big"><span>Labor cost · ${mName}${thisMonth ? ' so far' : ''}</span><b>${money(Ct)}</b>${salesOn() ? `<button class="lnk cgo" data-cx="costs">All costs, not just labor ›</button>` : ''}${H ? `<div class="cbar"><i style="flex:${t.Reg.c || .001};background:${C_REG}"></i><i style="flex:${t.PW.c || .001};background:${C_PW}"></i></div>` : ''}</div>
       ${kpi('Regular', money0(t.Reg.c), hrsL(t.Reg.h), C_REG)}${kpi('Prevailing wage', money0(t.PW.c), hrsL(t.PW.h), C_PW)}${kpi('Hours', hrs(H), Object.keys(ppl).length + ' people')}${kpi('Overtime', hrs(ot), ot ? 'over 40 hrs a week' : 'none yet')}</section>`,
     nl: nlLabor(true),
