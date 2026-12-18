@@ -103,6 +103,7 @@ const linkify = t => esc(t).replace(/(\(?\d{3}\)?[-. ]?\d{3}[-. ]?\d{4})/g, m =>
 /* ---------- icons ---------- */
 const I = (d, s = 20) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const NAV = I('<path d="M3 11l18-8-8 18-2-8-8-2z"/>');
+const TS_I = I('<rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M8 8h8M8 12h5"/><circle cx="15.5" cy="16" r="3.2"/><path d="M15.5 14.6v1.5l1 .7"/>', 24);
 const HOME_I = I('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>');
 // "Go home": directions to the shop, like Navigate on a job (2026-12-17).
 const SHOP_ADDR = '3415 SE Grace Ave, Battle Ground, WA 98604';
@@ -821,7 +822,7 @@ function laborScreen() {
         ['people', 'People', `<div class="card">${Object.keys(ppl).length ? Object.entries(ppl).sort((a, b) => b[1].h - a[1].h).map(([n, v]) =>
       row(`data-tsp="${esc(n)}"`, `<i class="av" style="background:${avColor(n)}">${esc(n[0])}</i>`, esc(n), [(S.data.pay || {})[n] ? usd(S.data.pay[n]) + '/hr' : 'No pay rate yet', v.ot ? `<span class="ott">${hrs(v.ot)} OT</span>` : v.pw && hrs(v.pw) + ' PW'].filter(Boolean).join(' · '), v.h, v.c, avColor(n))).join('') : `<div class="empty">No hours yet this ${R.unit}.</div>`}</div>
     ${ptoLabor()}`, ptoN],
-        ['pay', 'Payroll', `<button class="btn lrb tsb" data-act="tsopen">${PENCIL}Edit timesheets</button><div class="sec">Payroll reports</div>${payList}<button class="btn lrb" data-act="lrates">${DOLLAR}Pay rates and rules</button>`],
+        ['pay', 'Payroll', `<div class="sec">Payroll reports</div>${payList}<button class="btn lrb" data-act="lrates">${DOLLAR}Pay rates and rules</button>`],
         ['veh', 'Vehicles', vehLabor() || '<div class="card"><div class="empty">No vehicles yet.</div></div>']]); })()}
   </div></main>`;
 }
@@ -838,7 +839,7 @@ function laborDesk({ R, t, H, Ct, ot, fix, live, thisMonth, mName, weeks, jobs, 
   $('#app').innerHTML = `<header class="band dlh">${TOPO('lab')}<div class="w"><div class="dtool">
       <div class="dmn"><button class="icb" data-act="lprev" aria-label="Previous ${R.unit}">${L}</button><button class="icb" data-act="lnext" aria-label="Next ${R.unit}"${thisMonth ? ' disabled' : ''}>${RIGHT}</button>
         <h1>${R.title}</h1>${thisMonth ? `<span class="mt">${R.sub}</span>` : `<button class="jt" data-act="lnow">Back to this ${R.unit}</button>`}</div>
-      <div class="dact">${lperSeg()}<button class="dbtn" data-act="rpall">${CLIP}Reports</button><button class="dbtn" data-act="lrates">${DOLLAR}Pay rates</button><button class="dbtn" data-act="hadd">${PLUS}Add hours</button><button class="dbtn${S.dEdit ? '' : ' pri'}" data-act="tsopen">${PENCIL}Timesheets</button>${dEditBtns('ov')}<button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></div></div></div></header>
+      <div class="dact">${lperSeg()}<button class="dbtn" data-act="rpall">${CLIP}Reports</button><button class="dbtn" data-act="lrates">${DOLLAR}Pay rates</button><button class="dbtn" data-act="hadd">${PLUS}Add hours</button>${dEditBtns('ov')}<button class="icb" data-act="settings" aria-label="Settings">${GEAR}</button></div></div></div></header>
   <main class="w dlab">${dGrid('ov', { okpi: `<section class="dkpi"><div class="dk big"><span>Labor cost · ${mName}${thisMonth ? ' so far' : ''}</span><b>${money(Ct)}</b>${salesOn() ? `<button class="lnk cgo" data-cx="costs">All costs, not just labor ›</button>` : ''}${H ? `<div class="cbar"><i style="flex:${t.Reg.c || .001};background:${C_REG}"></i><i style="flex:${t.PW.c || .001};background:${C_PW}"></i></div>` : ''}</div>
       ${kpi('Regular', money0(t.Reg.c), hrsL(t.Reg.h), C_REG)}${kpi('Prevailing wage', money0(t.PW.c), hrsL(t.PW.h), C_PW)}${kpi('Hours', hrs(H), Object.keys(ppl).length + ' people')}${kpi('Overtime', hrs(ot), ot ? 'over 40 hrs a week' : 'none yet')}</section>`,
     nl: nlLabor(true),
@@ -1450,6 +1451,11 @@ function tsWeek() {
       <div class="tg" style="--n:${days.length}"><div class="tghd"><span class="tgp">Person</span>${days.map(d => `<span class="tgd${d === today() ? ' td' : ''}"><b>${fmtDay(d, { weekday: 'short' })}</b><small>${+d.slice(5, 7)}/${+d.slice(8)}</small></span>`).join('')}<span class="tgw"><b>Week</b><small>paid</small></span></div>${body}</div></div>
     <p class="tsn">Hours are paid time, after lunch. Tap a person to see every line and fix anything.</p>
   </div></div>`);
+}
+// Timesheets tab: the page behind is a plain header, and the timesheet itself opens as the page on top (same one as before).
+function tsScreen() {
+  $('#app').innerHTML = desk() ? dBar('Timesheets', {}) : `<header class="band">${TOPO('lab')}<div class="w"><div class="top">${LOGO}</div><div class="hi"><h1>Timesheets</h1></div></div></header>`;
+  if (!$('#sheet .tsw')) { S.ts ||= null; timesheet(); }
 }
 const backTo = b => !b ? closeSheet() : b.startsWith('ts|') ? timesheet() : laborList(...b.split('|'));
 /* ---------- screens ---------- */
@@ -2739,7 +2745,7 @@ function pageHead(ov) {
   const up = h2.querySelector('.shb'), el = up || sh.querySelector('.done'), act = el?.dataset.act || 'close', sx = el?.dataset.sx, t = h2.cloneNode(true);
   t.querySelector('.shb')?.remove(); t.removeAttribute('id');
   const bk = sx ? `data-sx="${sx}"` : `data-act="${act}"`;
-  if (desk()) { const h = document.createElement('template'); h.innerHTML = dBar(t.innerHTML, { lead: `<button class="icb" ${bk} aria-label="Back" title="Back (Esc)">${L}</button>`, crumb: [tabName(), 'data-act="crumb"'] }); h.content.firstChild.classList.add('pgh'); return ov.prepend(h.content); }
+  if (desk()) { const h = document.createElement('template'); h.innerHTML = dBar(t.innerHTML, { lead: `<button class="icb" ${bk} aria-label="Back" title="Back (Esc)">${L}</button>`, crumb: S.tab === 'ts' ? null : [tabName(), 'data-act="crumb"'] }); h.content.firstChild.classList.add('pgh'); return ov.prepend(h.content); }
   ov.insertAdjacentHTML('afterbegin', `<header class="band pgh">${TOPO('bar')}<div class="w jp"><div class="jtop"><button class="back" ${sx ? `data-sx="${sx}"` : `data-act="${act}"`}>${L}Back</button></div><h1>${t.innerHTML}</h1></div></header>`);
 }
 function showSheet(html) {
@@ -2819,7 +2825,7 @@ let navT = 0;
 function render(nav) {
   applyAccent();
   if (S.splashHold) { S.splashDirty = true; return; }  // no redraws while the opening animation plays
-  render2(); const fab = canEdit() && S.me && (!S.job || (desk() && S.tab === 'jobs')) && ['today', 'week', 'cal', 'jobs', 'labor', ...SALES_TABS].includes(S.tab) && !!S.data && desk();  // phones use the + in the tab bar
+  render2(); const fab = canEdit() && S.me && (!S.job || (desk() && S.tab === 'jobs')) && ['today', 'week', 'cal', 'jobs', 'labor', ...SALES_TABS].includes(S.tab) && !!S.data;  // floats over the page on phones too (2026-12-18: out of the tab bar so the tabs space evenly)
   if (fab) $('#app').insertAdjacentHTML('beforeend', `<button class="fab" data-act="addmenu" aria-haspopup="dialog">${PLUS}Add</button>`);
   const a = $('#app'); a.className = '';
   if (fab) a.classList.add('has-fab');
@@ -2859,11 +2865,14 @@ function sideBar() {
   if (!nav.querySelector('.scol')) nav.querySelector('.slg').insertAdjacentHTML('afterend', `<button class="scol" data-act="slim" aria-label="Collapse the sidebar" title="Collapse the sidebar">${I('<path d="M15 6l-6 6 6 6"/>', 18)}</button>`);
   if (canEdit() && !nav.querySelector('[data-tab=labor]')) nav.querySelector('[data-tab=jobs]').insertAdjacentHTML('afterend', `<button data-tab="labor">${I('<path d="M4 20V4M4 20h16"/><path d="M8.5 16v-4M13 16V8M17.5 16v-6"/>', 24)}${OFFICE}</button>`);
   if (!canEdit()) nav.querySelector('[data-tab=labor]')?.remove();
-  // Phone, editors: the Add button sits in the middle of the tab bar (like Punchlist) instead of floating over the page.
-  const tp = canEdit() && !desk(), pb = nav.querySelector('.tplus');
-  if (tp && !pb) nav.querySelector('[data-tab=cal]').insertAdjacentHTML('afterend', `<button class="tplus" data-act="addmenu" aria-haspopup="dialog">${PLUS}Add</button>`); else if (!tp) pb?.remove();
+  // Timesheets: its own tab (2026-12-18), right after Overview. Editors only, like Overview.
+  if (canEdit() && !nav.querySelector('[data-tab=ts]')) nav.querySelector('[data-tab=labor]').insertAdjacentHTML('afterend', `<button data-tab="ts">${TS_I}Timesheets</button>`);
+  if (!canEdit()) nav.querySelector('[data-tab=ts]')?.remove();
+  // Phone, editors: Add floats over the page again (Riley 2026-12-18); the tab bar keeps only even tabs. .tp keeps the gray selected-tab look.
+  const tp = canEdit() && !desk(); nav.querySelector('.tplus')?.remove();
   nav.classList.toggle('tp', tp); salesChrome(); navOrder(nav); placePlus(nav);
   nav.style.setProperty('--tn', nav.querySelectorAll('button[data-tab]:not([hidden])').length);
+  nav.classList.toggle('t6', !desk() && nav.querySelectorAll('button[data-tab]:not([hidden])').length >= 5);  // five or more tabs on a phone: tighter labels so they all fit
   nav.querySelectorAll('button[data-tab]').forEach(b => { b.title = b.textContent.trim().replace(/\d+$/, ''); });
   // Payroll badge: how many people from last week still need a review.
   const lb = nav.querySelector('[data-tab=labor]');
@@ -3331,8 +3340,8 @@ function render2() {
   sideBar();
   if (desk() && S.tab === 'jobs') { document.querySelectorAll('#tabs button').forEach(b => b.toggleAttribute('aria-current', b.dataset.tab === 'jobs')); return deskJobs(); }
   document.querySelectorAll('#tabs button[data-tab]').forEach(b => b.toggleAttribute('aria-current', false));
-  document.querySelectorAll('#tabs button[data-tab]:not([hidden])').forEach((b, i) => { b.toggleAttribute('aria-current', false); if (b.dataset.tab === S.tab) { b.setAttribute('aria-current', 'page'); $('#tabs').style.setProperty('--ti', i); $('#tabs').style.setProperty('--tg', i >= 2 && $('#tabs.tp') ? '100%' : '0px'); } });
-  if (S.job) jobScreen(); else if (S.tab === 'week') weekScreen(); else if (S.tab === 'jobs') jobsScreen(); else if (S.tab === 'cal') calScreen(); else if (S.tab === 'labor' && canEdit()) laborScreen(); else if (isSalesTab(S.tab)) salesScreen(); else todayScreen();
+  document.querySelectorAll('#tabs button[data-tab]:not([hidden])').forEach((b, i) => { b.toggleAttribute('aria-current', false); if (b.dataset.tab === S.tab) { b.setAttribute('aria-current', 'page'); $('#tabs').style.setProperty('--ti', i); $('#tabs').style.setProperty('--tg', i >= 2 && $('#tabs .tplus') ? '100%' : '0px'); } });
+  if (S.job) jobScreen(); else if (S.tab === 'week') weekScreen(); else if (S.tab === 'jobs') jobsScreen(); else if (S.tab === 'cal') calScreen(); else if (S.tab === 'labor' && canEdit()) laborScreen(); else if (S.tab === 'ts' && canEdit()) tsScreen(); else if (isSalesTab(S.tab)) salesScreen(); else todayScreen();
   salesChrome();
 }
 document.addEventListener('click', e => {
@@ -3385,7 +3394,7 @@ document.addEventListener('click', e => {
   if (d.rfot && S.rf) { S.rf.ot = d.rfot === '1' ? 'true' : 'false'; return ratesForm(); }
   if (d.rfsal && S.rf) { const a = S.rf.salary, i = a.indexOf(d.rfsal); i < 0 ? a.push(d.rfsal) : a.splice(i, 1); return ratesForm(); }
   if (d.hadd) { S.hdate = d.hadd; const r = hoursForm(null); S.hdate = null; return r; }
-  if (d.act === 'tsclose') { S.lsheet = null; S.ts = null; return closeSheet(); }
+  if (d.act === 'tsclose') { S.lsheet = null; S.ts = null; closeSheet(); if (S.tab === 'ts') { S.tab = S.tsPrev && S.tsPrev !== 'ts' ? S.tsPrev : 'today'; render('tab'); } return; }
   if (d.act === 'tsrev') return setReview(S.ts.w, S.ts.who, !reviewed(S.ts.w, S.ts.who));
   if (d.tlcopy) return tlCopy(d.tlcopy);
   if (d.act === 'tsfixln') { S.ts.jump = true; return timesheet(); }
@@ -3464,7 +3473,7 @@ document.addEventListener('click', e => {
   if (d.edmode) { S.ed.off = d.edmode === 'off'; S.ed.err = ''; return drawEditor(); }
   if (d.crew && S.ed) { const c = S.ed.crew, i = c.indexOf(d.crew); i < 0 ? c.push(d.crew) : c.splice(i, 1); b.setAttribute('aria-pressed', i < 0); return; }
   if (d.tab) { buzz(); if (desk() && salesOn() && isSalesTab(d.tab) !== (side() === 'sales')) { store.set('tab_' + side(), S.tab); store.set('side', isSalesTab(d.tab) ? 'sales' : 'field'); S.q = ''; }
-    const left = leavePages(); if (d.tab === S.tab && !S.job) return left ? undefined : scrollTo({ top: 0, behavior: motionOK.matches ? 'smooth' : 'auto' }); navTab(d.tab); S.tab = d.tab; S.job = null; scrollTo(0, 0); return render('tab'); }
+    const left = leavePages(); if (d.tab === S.tab && !S.job) return left ? undefined : scrollTo({ top: 0, behavior: motionOK.matches ? 'smooth' : 'auto' }); navTab(d.tab); if (d.tab === 'ts') S.tsPrev = S.tab; S.tab = d.tab; S.job = null; scrollTo(0, 0); return render('tab'); }
   if (d.job) return openJobFrom(d.job, b.closest('[data-vt], .jl, .as, .card'));
   if (d.day) { S.sel = d.day; if (d.day.slice(0, 7) !== S.month.slice(0, 7)) S.month = d.day.slice(0, 8) + '01'; return render(); }
   const act = d.act;

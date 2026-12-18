@@ -2178,6 +2178,16 @@ td .ie[data-ie$="|note"]{display:table;margin-top:1px}td .ie[data-ie$="|note"] s
 .clk.on .cbtns .cbtn.ghost{flex:0 0 auto;white-space:nowrap;padding:0 8px}
 .clk.on .cbtns .cbtn{white-space:nowrap}
 @media (max-width:374px){.cbtn.gohome svg{display:none}.clk.on .cbtns .cbtn.ghost{padding:0 5px}}
+/* Six tabs on a phone (Timesheets tab, 2026-12-18): narrower edges, smaller labels, all on one line */
+html:not(.desk) .tabbar.t6{left:8px;right:8px;padding:5px}
+html:not(.desk) .tabbar.t6 .tbi{top:5px;bottom:5px;left:5px}
+html:not(.desk) .tabbar.t6.tp .tbi{width:calc((100% - 10px) / (var(--tn,4) + 1))}
+html:not(.desk) .tabbar.t6 button{min-width:0;font-size:10.5px;letter-spacing:-.01em;white-space:nowrap;gap:3px}
+html:not(.desk) .tabbar.t6 button svg{width:22px;height:22px}
+@media (max-width:374px){html:not(.desk) .tabbar.t6 button{font-size:10px;letter-spacing:-.02em}}
+/* Phone: Add floats again, tabs share the bar evenly */
+html:not(.desk) .tabbar.tp:not(:has(.tplus)) .tbi{width:calc((100% - 12px) / var(--tn,4))}
+html:not(.desk) .tabbar.t6.tp:not(:has(.tplus)) .tbi{width:calc((100% - 10px) / var(--tn,4))}
 </style>
 </head>
 <body>
