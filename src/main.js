@@ -257,6 +257,8 @@ async function load(manual) {
     if (DEMO && /[?&]view\b/.test(location.search)) { d.demoUser = 'Sharon'; d.viewOnly = true; }
     if (DEMO) { d.me = d.demoUser; d.canEdit = !/[?&]crew\b/.test(location.search); if (!d.canEdit) { d.myHours = (d.hours || []).filter(h => h.who === d.me).map(({ rate, ...h }) => h); d.myPto = (d.pto || []).filter(p => p.who === d.me); delete d.hours; delete d.pay; delete d.pto; } }
     else if (__PREVIEW__) { d.me = (d.mockKeys || {})[S.key] || null; d.canEdit = (d.mockEditors || []).includes(d.me); if (!d.canEdit) { d.myReceipts = (d.receipts || []).filter(r => r.by === d.me); delete d.receipts; } } // preview only: sample data carries test codes
+    // A day scheduled on the Overhead job is a shop day: everyone sees it as Shop and signs in to Shop, never to Overhead (2026-12-18).
+    { const oh = new Set(['P-00', ...(d.jobs || []).filter(isOH).map(j => j.id)]); (d.schedule || []).forEach(r => { if (oh.has(r.job)) r.job = 'SHOP'; }); }
     if (!d.canEdit && d.jobs) d.jobs = d.jobs.filter(j => !isOH(j));
     if (d.sales) { Object.assign(d, (SQ.length || S.sBusy) && S.data?.bids ? { bids: S.data.bids, cos: S.data.cos, people: S.data.people, propCfg: S.data.propCfg, costs: S.data.costs, costCt: S.data.costCt, chgs: S.data.chgs } : d.sales); delete d.sales; }  // Sales side (office only)
     if (d.bids) d.bids = d.bids.filter(b => b && b.id).map(bidFill);  // bids typed in the sheet or imported may leave fields out
