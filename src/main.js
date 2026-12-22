@@ -1455,8 +1455,15 @@ function tsWeek() {
 // Timesheets tab: the page behind is a plain header, and the timesheet itself opens as the page on top (same one as before).
 function tsScreen() {
   $('#app').innerHTML = desk() ? dBar('Timesheets', {}) : `<header class="band">${TOPO('lab')}<div class="w"><div class="top">${LOGO}</div><div class="hi"><h1>Timesheets</h1></div></div></header>`;
-  if (!$('#sheet .tsw')) { S.ts ||= null; timesheet(); }
+  // Only when nothing is open: a refresh (or the layout switch that printing sets off) must not replace the payroll report or a form.
+  if (!$('#sheet .ov:not(.out)')) { S.ts ||= null; timesheet(); }
 }
+// Ctrl+P on the Timesheets week prints the payroll report for that week, not the screen, then goes back.
+addEventListener('beforeprint', () => {
+  if (!S.ts || S.ts.who || !$('#sheet .ov:not(.out) .tsw')) return;
+  S.fromTs = true; payReport(S.ts.w); const t = document.title; document.title = S.payTitle || t;
+  addEventListener('afterprint', () => { document.title = t; S.fromTs = false; timesheet(); }, { once: true });
+});
 const backTo = b => !b ? closeSheet() : b.startsWith('ts|') ? timesheet() : laborList(...b.split('|'));
 /* ---------- screens ---------- */
 function linkScreen() {
