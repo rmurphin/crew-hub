@@ -575,14 +575,16 @@ function build_() {
     });
   };
 
-  // Schedule: from two months back to six months out.
-  var today = new Date(), from = day(new Date(today.getTime() - 60 * 864e5)), to = day(new Date(today.getTime() + 183 * 864e5));
+  // Schedule: from two months back to twelve months out.
+  var today = new Date(), from = day(new Date(today.getTime() - 60 * 864e5)), to = day(new Date(today.getTime() + 366 * 864e5));
   var schedule = [], rows = rows_(ss, 'Schedule'), off = {};
   var jobOf = function (r) { return jobId(r.job !== undefined ? r.job : r['job id']); };
   rows.forEach(function (r) { var d = day(r.date); if (d && !jobOf(r) && txt_(r, 'notes')) off[d] = true; });
-  var days = function (a, b) {  // Mon-Fri keys from a to b, at most 6 months
+  var days = function (a, b) {  // Mon-Fri keys from a to b, only the part inside that window
+    if (a < from) a = from;
+    if (b > to) b = to;
     var out = [], t = Date.UTC(+a.slice(0, 4), +a.slice(5, 7) - 1, +a.slice(8, 10)), end = Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10));
-    for (var n = 0; t <= end && n < 190; t += 864e5, n++) { var w = new Date(t).getUTCDay(); if (w !== 0 && w !== 6) out.push(new Date(t).toISOString().slice(0, 10)); }
+    for (; t <= end; t += 864e5) { var w = new Date(t).getUTCDay(); if (w !== 0 && w !== 6) out.push(new Date(t).toISOString().slice(0, 10)); }
     return out;
   };
   rows.forEach(function (r) {
